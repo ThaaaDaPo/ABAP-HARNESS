@@ -5,6 +5,7 @@ import { projektOrdner } from "../einstellungen.ts";
 import { McpVerbindung } from "./mcp-verbindung.ts";
 
 const stellvertreterSap = {
+  art: "stdio" as const,
   befehl: process.execPath,
   argumente: ["--experimental-strip-types", "--disable-warning=ExperimentalWarning", "mcp/stellvertreter-sap/server.ts"],
   umgebung: {},

@@ -12,18 +12,27 @@ interface AufgabenZeile {
   modell: string;
   denkaufwand: string;
   kontext: ModellWahl["kontext"];
-  herkunft: "chat" | "workflow";
+  herkunft: Herkunft;
   agent_id: string;
   workflow_lauf: number | null;
+  eltern_aufgabe: string | null;
 }
+
+/**
+ * - chat:     David ist dabei
+ * - workflow: Teil eines Workflow-Laufs (Agent, Orchestrator oder beauftragter Agent darin)
+ * - auftrag:  ein Agent, den ein Orchestrator im Chat beauftragt hat; gehört zu diesem Chat
+ */
+export type Herkunft = "chat" | "workflow" | "auftrag";
 
 export interface AufgabeIntern extends Aufgabe {
   /** Id der Agenten-Sitzung, damit sie nach einem Neustart fortgesetzt werden kann. */
   sitzungId: string | null;
-  /** "chat": David ist dabei. "workflow": Teil eines Workflow-Laufs (Aufgabe des Laufs oder KI-Schritt). */
-  herkunft: "chat" | "workflow";
+  herkunft: Herkunft;
   /** Nummer des Workflow-Laufs, zu dem die Aufgabe gehört. Null bei Chats. */
   workflowLauf: number | null;
+  /** Bei Herkunft "auftrag": der Chat, dessen Orchestrator den Agenten beauftragt hat */
+  elternAufgabe: string | null;
 }
 
 function ausZeile(zeile: AufgabenZeile): AufgabeIntern {
@@ -34,6 +43,7 @@ function ausZeile(zeile: AufgabenZeile): AufgabeIntern {
     sitzungId: zeile.sitzung_id,
     herkunft: zeile.herkunft,
     workflowLauf: zeile.workflow_lauf,
+    elternAufgabe: zeile.eltern_aufgabe,
     erstelltAm: zeile.erstellt_am,
     agentId: zeile.agent_id,
     modellWahl: { modell: zeile.modell, denkaufwand: zeile.denkaufwand, kontext: zeile.kontext },
@@ -42,7 +52,7 @@ function ausZeile(zeile: AufgabenZeile): AufgabeIntern {
 
 /** Ohne interne Felder, für die Oberfläche. */
 export function oeffentlich(aufgabe: AufgabeIntern): Aufgabe {
-  const { sitzungId: _sitzung, herkunft: _herkunft, workflowLauf: _lauf, ...rest } = aufgabe;
+  const { sitzungId: _sitzung, herkunft: _herkunft, workflowLauf: _lauf, elternAufgabe: _eltern, ...rest } = aufgabe;
   return rest;
 }
 
@@ -53,6 +63,21 @@ export function legeAufgabeAn(db: Datenbank, titel: string, agentId: string, wor
     `INSERT INTO aufgaben (id, titel, status, sitzung_id, erstellt_am, agent_id, herkunft, workflow_lauf) VALUES (?, ?, 'bereit', NULL, ?, ?, ?, ?)`,
   ).run(id, titel, new Date().toISOString(), agentId, workflowLauf === null ? "chat" : "workflow", workflowLauf);
   return holeAufgabe(db, id)!;
+}
+
+/** Aufgabe für einen Agenten, den ein Orchestrator im Chat beauftragt. Sie erscheint nicht in der Chat-Liste. */
+export function legeAuftragAn(db: Datenbank, titel: string, agentId: string, chatId: string): AufgabeIntern {
+  const id = randomUUID();
+  db.prepare(
+    `INSERT INTO aufgaben (id, titel, status, sitzung_id, erstellt_am, agent_id, herkunft, eltern_aufgabe) VALUES (?, ?, 'bereit', NULL, ?, ?, 'auftrag', ?)`,
+  ).run(id, titel, new Date().toISOString(), agentId, chatId);
+  return holeAufgabe(db, id)!;
+}
+
+/** Die Aufträge eines Chats (Herkunft "auftrag"), neueste zuerst. */
+export function holeAuftraegeDesChats(db: Datenbank, chatId: string): AufgabeIntern[] {
+  const zeilen = db.prepare(`SELECT * FROM aufgaben WHERE eltern_aufgabe = ? ORDER BY erstellt_am DESC`).all(chatId) as unknown as AufgabenZeile[];
+  return zeilen.map(ausZeile);
 }
 
 /** Die Aufgabe des Laufs entsteht vor dem Lauf und bekommt seine Nummer danach. */

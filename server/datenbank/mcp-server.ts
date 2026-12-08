@@ -1,5 +1,5 @@
 // Eingetragene MCP-Server lesen und schreiben. Die Regeln je Tool stehen in tool-regeln.ts.
-import type { McpServerDaten, McpTool } from "../../gemeinsam/typen.ts";
+import type { McpArt, McpServerDaten, McpTool } from "../../gemeinsam/typen.ts";
 import type { Datenbank } from "./datenbank.ts";
 
 interface ServerZeile {
@@ -13,6 +13,9 @@ interface ServerZeile {
   tools_gelesen_am: string | null;
   lese_fehler: string | null;
   eingebaut: number;
+  art: McpArt;
+  url: string;
+  kopfzeilen: string;
 }
 
 /** Ein Server, wie er in der Datenbank steht – ohne Regeln. */
@@ -28,10 +31,13 @@ function ausZeile(zeile: ServerZeile): GespeicherterServer {
   return {
     schluessel: zeile.schluessel,
     name: zeile.name,
+    art: zeile.art,
     befehl: zeile.befehl,
     argumente: JSON.parse(zeile.argumente),
     umgebung: JSON.parse(zeile.umgebung),
     arbeitsordner: zeile.arbeitsordner,
+    url: zeile.url,
+    kopfzeilen: JSON.parse(zeile.kopfzeilen),
     tools: JSON.parse(zeile.tools),
     toolsGelesenAm: zeile.tools_gelesen_am,
     leseFehler: zeile.lese_fehler,
@@ -51,28 +57,36 @@ export function holeServer(db: Datenbank, schluessel: string): GespeicherterServ
 
 export function legeServerAn(db: Datenbank, daten: McpServerDaten, eingebaut = false): void {
   db.prepare(
-    `INSERT INTO mcp_server (schluessel, name, befehl, argumente, umgebung, arbeitsordner, tools, erstellt_am, eingebaut)
-     VALUES (?, ?, ?, ?, ?, ?, '[]', ?, ?)`,
+    `INSERT INTO mcp_server (schluessel, name, art, befehl, argumente, umgebung, arbeitsordner, url, kopfzeilen, tools, erstellt_am, eingebaut)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)`,
   ).run(
     daten.schluessel,
     daten.name,
+    daten.art ?? "stdio",
     daten.befehl,
     JSON.stringify(daten.argumente),
     JSON.stringify(daten.umgebung),
     daten.arbeitsordner,
+    daten.url ?? "",
+    JSON.stringify(daten.kopfzeilen ?? {}),
     new Date().toISOString(),
     eingebaut ? 1 : 0,
   );
 }
 
-/** Ändert Name und Startbefehl. Der Schlüssel bleibt, weil die Regeln daran hängen. */
+/** Ändert Name, Art und Start- bzw. Verbindungsangaben. Der Schlüssel bleibt, weil die Regeln daran hängen. */
 export function aendereServer(db: Datenbank, daten: McpServerDaten): void {
-  db.prepare(`UPDATE mcp_server SET name = ?, befehl = ?, argumente = ?, umgebung = ?, arbeitsordner = ? WHERE schluessel = ?`).run(
+  db.prepare(
+    `UPDATE mcp_server SET name = ?, art = ?, befehl = ?, argumente = ?, umgebung = ?, arbeitsordner = ?, url = ?, kopfzeilen = ? WHERE schluessel = ?`,
+  ).run(
     daten.name,
+    daten.art ?? "stdio",
     daten.befehl,
     JSON.stringify(daten.argumente),
     JSON.stringify(daten.umgebung),
     daten.arbeitsordner,
+    daten.url ?? "",
+    JSON.stringify(daten.kopfzeilen ?? {}),
     daten.schluessel,
   );
 }

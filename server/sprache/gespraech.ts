@@ -3,6 +3,10 @@
 //   gestreamte Antwort in Sätze zerlegen → jeden Satz sofort sprechen → Audio an den Browser.
 // Spricht David dazwischen oder sagt etwas Neues, wird die laufende Runde abgebrochen: Die neue
 // Äußerung gilt. Jede Runde hat eine Nummer; was zu einer alten Runde gehört, wird verworfen.
+//
+// Im Chat (E-112) meldet die App außerdem, was der Agent des Chats getan hat oder braucht („Meldung der
+// App“). Solche Meldungen warten, bis gerade keine Runde läuft und David nicht spricht – dann sagt der
+// Sprachassistent sie in einer eigenen Runde an.
 import type { Ereignis, GespraechsZustand, SprachEreignis } from "../../gemeinsam/typen.ts";
 import type { AgentenSitzung } from "../laufzeit/laufzeit.ts";
 import type { Erkenner, Sprachende, Sprecher } from "./bausteine.ts";
@@ -18,7 +22,11 @@ export interface GespraechsUmgebung {
   melde: (ereignis: SprachEreignis) => void;
   /** Verbrauch eines Modellaufrufs, mit der Runde, zu der er gehört */
   verbrauch: (ereignis: Extract<Ereignis, { art: "verbrauch" }>, runde: number) => void;
+  /** Stand des Chats für die erste Äußerung – damit der Sprachassistent weiß, worum es gerade geht */
+  kontext?: () => string;
 }
+
+type Eingabe = { audio: Float32Array } | { text: string } | { meldung: string; anzeige: string };
 
 /** Wie lange beim Unterbrechen höchstens auf das Ende der alten Runde gewartet wird */
 const abbruchWartezeitMs = 3000;
@@ -39,6 +47,10 @@ export class Gespraech {
   private aeusserungEnde = 0;
   private ersterText: number | null = null;
   private ersterTon: number | null = null;
+  /** Meldungen der App, die noch angesagt werden müssen */
+  private meldungen: { meldung: string; anzeige: string }[] = [];
+  /** Den Stand des Chats bekommt der Sprachassistent einmal, mit der ersten Äußerung */
+  private kontextGegeben = false;
 
   constructor(id: string, umgebung: GespraechsUmgebung) {
     this.id = id;
@@ -56,6 +68,24 @@ export class Gespraech {
     }
     this.hoerteSprache = hoertSprache;
     for (const aeusserung of aeusserungen) void this.neueRunde({ audio: aeusserung });
+    // David hat aufgehört zu sprechen, ohne dass eine Äußerung entstand: Wartendes jetzt ansagen
+    if (!hoertSprache && aeusserungen.length === 0) this.sageMeldungAn();
+  }
+
+  /** Nummer der laufenden (bzw. letzten) Runde */
+  get aktuelleRunde(): number {
+    return this.runde;
+  }
+
+  /** Meldung der App: wird angesagt, sobald gerade nichts läuft. `anzeige`: kurze Zeile für die Oberfläche. */
+  meldeApp(meldung: string, anzeige: string): void {
+    this.meldungen.push({ meldung, anzeige });
+    this.sageMeldungAn();
+  }
+
+  private sageMeldungAn(): void {
+    if (this.laufendeRunde || this.hoerteSprache || this.meldungen.length === 0) return;
+    void this.neueRunde(this.meldungen.shift()!);
   }
 
   /** Getippter Text statt Sprache – zum Ausprobieren ohne Mikrofon */
@@ -86,7 +116,7 @@ export class Gespraech {
     this.runde++;
   }
 
-  private async neueRunde(eingabe: { audio: Float32Array } | { text: string }): Promise<void> {
+  private async neueRunde(eingabe: Eingabe): Promise<void> {
     await this.unterbreche();
     const runde = ++this.runde;
     const aktuell = () => runde === this.runde;
@@ -98,13 +128,17 @@ export class Gespraech {
     if (this.laufendeRunde === ablauf) {
       this.laufendeRunde = null;
       if (aktuell()) this.setzeZustand("hoert");
+      this.sageMeldungAn();
     }
   }
 
-  private async fuehreRundeAus(runde: number, eingabe: { audio: Float32Array } | { text: string }, aktuell: () => boolean): Promise<void> {
+  private async fuehreRundeAus(runde: number, eingabe: Eingabe, aktuell: () => boolean): Promise<void> {
     this.aeusserungEnde = Date.now();
     let text: string;
-    if ("audio" in eingabe) {
+    if ("meldung" in eingabe) {
+      this.umgebung.melde({ art: "app_meldung", runde, text: eingabe.anzeige });
+      text = `[Meldung der App]\n${eingabe.meldung}`;
+    } else if ("audio" in eingabe) {
       this.setzeZustand("erkennt");
       text = await this.umgebung.erkenner.erkenne(eingabe.audio);
       if (!aktuell()) return;
@@ -115,6 +149,12 @@ export class Gespraech {
       text = eingabe.text.trim();
       this.umgebung.melde({ art: "erkannt", runde, text, dauerMs: 0 });
       if (!text) return;
+    }
+
+    // Mit der ersten Äußerung erfährt der Sprachassistent, wo der Chat gerade steht
+    if (!this.kontextGegeben && this.umgebung.kontext && !("meldung" in eingabe)) {
+      this.kontextGegeben = true;
+      text = `[Stand des Chats]\n${this.umgebung.kontext()}\n\n[Der Nutzer sagt]\n${text}`;
     }
 
     this.setzeZustand("denkt");

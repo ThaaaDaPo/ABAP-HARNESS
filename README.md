@@ -7,8 +7,15 @@ Stand: **Phase 1, Schritt 4** – Agenten mit eigenem Auftrag, Modell, MCP-Serve
 Instructions und Skills; Chats mit Live-Ansicht (Markdown), Agent und Modell je Chat wählbar,
 Chats laufen gleichzeitig; Freigaben und Rückfragen im Chat; Verbrauchsanzeige; Einrichtungsseite;
 Simulation und Copilot-Anbindung. Dazu **Phase 3**: der ADT-MCP zum Entwickeln von ABAP, und
-**Phase 4**: Workflows mit Postfach und Zeitsteuerung, und die Seite **Sprechen** mit einem Voice
-Agent (siehe unten).
+**Workflows**: grafischer Builder mit fünf Bausteinen, Postfach und Zeitsteuerung, und **Sprechen** mit einem Voice
+Agent (siehe unten). Seit 2026-12-07 außerdem: **Dateien anhängen** (fast jede Art, im Chat und in
+Workflows), lesbares **Postfach** mit Filter und Suche, **Verbrauch live**, eigener **Arbeitsordner je
+Aufgabe**, **MCP-Server über HTTP/SSE** und die **SAP-Anmeldung im Hintergrund** – siehe
+[docs/13-luecken-geschlossen.md](docs/13-luecken-geschlossen.md).
+Seit 2026-12-08: **neue, dunkle Oberfläche** – Seitenleiste mit allen Chats, Chat in Runden (leise
+Prozess-Zeile mit der aktuellen Aktion, Antwort groß darunter), Code-Änderungen mit **Keep/Undo** unter
+der Antwort, **Fragedialog** für Rückfragen, Modell/Thinking Effort/Context Window unter dem
+Eingabefeld und das **Mikrofon im Chat** – siehe [docs/14-oberflaeche-neu.md](docs/14-oberflaeche-neu.md).
 Planung und Entscheidungen stehen in [docs/](docs/).
 
 ## Starten
@@ -37,13 +44,28 @@ ein Drehbuch ab ([server/laufzeit/simulation/drehbuch.json](server/laufzeit/simu
      Danach werden Agenten in der App eingestellt.
 3. `npm start`, dann die Seite **Einrichtung** öffnen: Sie zeigt, ob alles da ist.
 
-Der Agent darf Dateien nur im Workspace-Ordner lesen und schreiben. Shell-Befehle und
-Internetzugriff sind gesperrt.
+Der Agent darf Dateien nur in seinem Arbeitsordner lesen und schreiben: Jede Aufgabe (Chat, beauftragter
+Agent, Aufgabe eines Workflows) hat einen eigenen unter `<workspaceOrdner>/aufgaben/<id>`. Shell-Befehle
+und Internetzugriff sind gesperrt.
+
+### Dateien anhängen
+
+Im Chat über **Datei …**, durch Ziehen auf das Eingabefeld oder Einfügen (Screenshot). Text und
+Quelltext, Word, Excel, PowerPoint und OpenDocument liest die App aus, PNG/JPEG/GIF/WebP gehen als
+Bild ans Modell; andere Dateien werden abgelegt und benannt. **PDFs nimmt die App nicht an** (E-103).
+Die Dateien liegen im Arbeitsordner unter `eingaben/`. Bis 25 MB je Datei, 10 Dateien je Nachricht. In
+Workflows ebenso über ein Input-Feld „Datei“. Wird ein Chat gelöscht, geht sein Arbeitsordner mit; Reste
+früher gelöschter Chats räumt **Einrichtung → Arbeitsordner** auf.
+
+Antworten des Agenten und Abschnitte eines Workflow-Ergebnisses lassen sich über ⧉ kopieren (Markdown;
+Tabellen so, dass sie sich in Excel einfügen lassen).
 
 ### Agenten, MCP-Server und Regeln
 
-Auf der Seite **MCP-Server** werden Server mit ihrem Startbefehl eingetragen; die App liest
-deren Tools aus. Auf der Seite **Agenten** bekommt jeder Agent seine Server (anhaken) und je Tool
+Auf der Seite **MCP-Server** werden Server mit ihrem Startbefehl eingetragen – oder, wenn sie schon
+laufen, mit Adresse (HTTP oder das ältere SSE) und Kopfzeilen; die App liest deren Tools aus.
+`{workspace}` in Argumenten, Umgebung oder Arbeitsordner wird durch den Arbeitsordner der Aufgabe
+ersetzt. Auf der Seite **Agenten** bekommt jeder Agent seine Server (anhaken) und je Tool
 eine Regel:
 
 | Regel | Wirkung |
@@ -56,12 +78,17 @@ eine Regel:
 Server, die einem Agenten nicht zugeordnet sind, kann er nicht benutzen. Welcher Agent einen Chat
 bearbeitet, steht über dem Chat und lässt sich jederzeit wechseln.
 
+Unter **Darf beauftragen** hakt man Agenten an, die dieser Agent beauftragen darf – dann ist er ein
+**Orchestrator**: Im Chat gibt er anderen Agenten Aufträge (je Auftrag eine Karte mit Stand,
+Ergebnis und Verlauf; Freigaben der Beauftragten erscheinen im selben Chat), und im Workflow passt er
+in den Orchestrator-Baustein. Die Höchstzahl der Aufträge gilt im Chat je Nachricht.
+
 ### ABAP entwickeln (ADT-MCP)
 
 Eingebaut ist der Server **ADT (ABAP entwickeln)** ([mcp/adt/](mcp/adt/)). Unter **MCP-Server →
 ADT** stellst du SAP-Adresse, Mandant und die Pakete ein, in denen der Agent ändern darf (Start:
-`$TMP`). Angemeldet wird nur per SSO: Die App öffnet Edge, du meldest dich dort an (ggf.
-Zertifikat). Ohne SAP gibt es ein Übungssystem. Damit ein Agent ABAP entwickeln kann, auf der
+`$TMP`). Angemeldet wird nur per SSO: Die App meldet sich zuerst unsichtbar an (eigenes Edge-Profil,
+Zertifikat wird automatisch gewählt); klappt das nicht, öffnet sie Edge und du meldest dich dort an. Ohne SAP gibt es ein Übungssystem. Damit ein Agent ABAP entwickeln kann, auf der
 Seite **Agenten** den Server ADT anhaken und die Regeln setzen. Speichert der Agent ins System,
 zeigt der Chat darunter den Vergleich vorher/nachher nebeneinander mit dem Knopf **Rückgängig**
 (bei neu angelegten Objekten **Objekt löschen**). Details:
@@ -69,25 +96,35 @@ zeigt der Chat darunter den Vergleich vorher/nachher nebeneinander mit dem Knopf
 
 ### Workflows
 
-Auf der Seite **Workflows** stehen feste Abläufe aus dem Workflow-Ordner (`workflowOrdner`, Standard
-`daten/workflows`, je Workflow eine Datei `<kennung>.workflow.json`). Ein Workflow besteht aus
-Schritten: **Tool** (MCP-Tool fest aufrufen, ohne KI, mit eigener Regel), **KI** (ein Agent
-bearbeitet einen Auftrag, optional mit festen Ergebnisfeldern), **Wenn**, **Für jedes**, **Variable
-setzen**, **Workflow** (anderen aufrufen) und **Beenden**. Platzhalter wie `{{tickets}}` oder
-`{{eingaben.status}}` verbinden die Schritte. Gestartet wird manuell, durch einen Agenten (auf der
-Agenten-Seite zuordnen) oder nach Zeitplan. Freigaben kommen ins **Postfach** – oder in den Chat,
-wenn ein Agent den Workflow dort gestartet hat. Jeder Lauf hat ein Protokoll je Schritt und lässt
-sich nach einem Neustart fortsetzen. Beim ersten Start entsteht das Beispiel *Tickets einschätzen*.
-Details: [docs/10-phase-4.md](docs/10-phase-4.md).
+Auf der Seite **Workflows** baut man Abläufe grafisch aus genau fünf Bausteinen: **Start** (Auslöser:
+manuell, zeitgesteuert, durch einen Agenten), **Input** (Texte, Dateien, Parameter beim Start),
+**Agent** (ein vorhandener Agent erledigt eine Aufgabe mit seinen Tools, Skills und Regeln),
+**Orchestrator** (ein Orchestrator-Agent verfolgt ein Ziel und beauftragt dafür selbst seine Agenten) und
+**Output** (Ergebnis als Markdown, Tabelle oder Datei). Jeder Agent bekommt die Eingaben und die
+Ergebnisse der Bausteine davor automatisch – ohne Platzhalter oder Ausdrücke. Agent und Orchestrator
+können für jedes Element einer Liste einzeln laufen (Stapel, begrenzt parallel). Freigaben bleiben
+Sache der Plattform: Sie kommen ins **Postfach** – oder in den Chat, wenn ein Agent den Workflow dort
+gestartet hat –, und es wartet nur die betroffene Teilausführung. *Ausführen* zeigt den Status live an
+den Bausteinen, beim Orchestrator auch, wen er beauftragt hat. Nach einem Neustart lässt sich ein Lauf
+fortsetzen, ohne Tool-Aufrufe doppelt auszuführen; fehlgeschlagene Elemente eines Stapels lassen sich
+einzeln wiederholen. Ein **Probelauf** verlangt für jedes verändernde Tool eine Freigabe. Wartet ein
+Lauf oder ist er fertig, gibt es eine Windows-Benachrichtigung (einmal unten links einschalten), und
+„Workflows“ in der Navigation zeigt, wie viele Läufe auf dich warten. Gespeichert wird je Workflow eine Datei
+`<kennung>.workflow.json` im Workflow-Ordner (`workflowOrdner`, Standard `daten/workflows`); Dateien
+aus früheren Versionen erscheinen als „nicht kompatibel“. Beim ersten Start entstehen drei Beispiele.
+Details: [docs/12-workflow-builder.md](docs/12-workflow-builder.md).
 
 ### Sprechen (Voice Agent)
 
-Auf der Seite **Sprechen** redet man mit dem mitgelieferten Agenten **Sprachassistent** – auf
-Deutsch, ohne Tools, zum Ausprobieren (noch nicht im Chat). Erkennung (Parakeet v3) und Stimme
-(Piper Thorsten) laufen lokal über `sherpa-onnx-node`; die Antworten kommen vom gewählten Modell.
-Die Modelle (rund 530 MB) lädt die App beim Start nach `daten/modelle`, wenn sie fehlen; klappt der
-Download nicht, steht auf der Seite, wie es von Hand geht. Edge fragt beim Start nach dem Mikrofon.
-Details: [docs/11-sprechen.md](docs/11-sprechen.md).
+Das **Mikrofon** unter dem Eingabefeld eines Chats startet ein Gespräch mit dem mitgelieferten
+**Sprachassistenten**. Er antwortet schnell und ist nur der Kommunikationsweg: Arbeit gibt er als
+Nachricht an den Agenten des Chats weiter (der kann ein Orchestrator sein), fragt den Stand ab und sagt
+an, wenn der Agent fertig ist oder eine Freigabe wartet. Freigeben darf er nur auf ausdrückliches Wort.
+Erkennung (Parakeet v3) und Stimme (Piper Thorsten) laufen lokal über `sherpa-onnx-node`; die Antworten
+kommen vom gewählten Modell. Die Modelle (rund 530 MB) lädt die App beim Start nach `daten/modelle`,
+wenn sie fehlen; klappt der Download nicht, zeigt das Sprach-Panel, wie es von Hand geht. Edge fragt
+beim ersten Mal nach dem Mikrofon. Details: [docs/14-oberflaeche-neu.md](docs/14-oberflaeche-neu.md)
+und [docs/11-sprechen.md](docs/11-sprechen.md).
 
 Beim ersten Start sind zwei Stellvertreter-Server eingetragen (SAP, Jira/Confluence) mit
 Beispieldaten. Sie funktionieren in der Simulation und mit echtem Copilot und können gelöscht
@@ -99,7 +136,7 @@ werden.
 |---|---|
 | `npm start` | App starten |
 | `npm run entwickeln` | wie `start`, startet bei Änderungen am Server neu |
-| `npm test` | prüft Tool-Gateway, MCP-Client, Berechtigungsregeln, Postfach, Warteschlange, Agenten, Instructions, Verbrauch, den ADT-MCP samt Rückgängig, die Workflows und das Sprechen (ohne Modelle) |
+| `npm test` | prüft Tool-Gateway, MCP-Client (stdio, HTTP, SSE), Berechtigungsregeln, Postfach, Warteschlange, Übergabenotiz, angehängte Dateien, Agenten, Instructions, Verbrauch, den ADT-MCP samt Rückgängig, Keep und Entwürfen, die Workflows (Ablauf, Stapel, Freigaben, Fortsetzen, Wiederholen, Probelauf, Orchestrator, Beispiele), den Orchestrator im Chat, Fragedialog und das Sprechen samt Weitergeben (ohne Modelle) |
 | `npm run typpruefung` | TypeScript-Prüfung von Server und Oberfläche |
 
 ## Ordner
@@ -112,25 +149,33 @@ server/                 Backend (Node, TypeScript – wird ohne Bau-Schritt dire
   agenten/              Agenten verwalten: Standard-Agent beim ersten Start, prüfen, kopieren, löschen
   instructions/         Instructions-Ordner lesen und bearbeiten (*.instructions.md, Skills mit SKILL.md)
   einrichtung/          Prüfungen für die Einrichtungsseite
-  adt/                  ADT in der App: Konfiguration, SSO-Anmeldung über Edge, eingebauter Server, Rückgängig
+  adt/                  ADT in der App: Konfiguration, SSO-Anmeldung über Edge (auch im Hintergrund), eingebauter Server, Keep/Undo, Entwürfe
+  arbeitsordner/        Arbeitsordner je Aufgabe (<workspace>/aufgaben/<id>), der Platzhalter {workspace}, Löschen und Aufräumen
+  dateien/              Angehängte Dateien: ablegen, Art erkennen, Text auslesen (Office über eigenen ZIP-Leser), Text für den Agenten
   laufzeit/             Agenten-Laufzeit, austauschbar
     laufzeit.ts         die gemeinsame Schnittstelle
     copilot/            echtes Copilot SDK, Berechtigungsregeln, Gateway-Hooks
     simulation/         Drehbuch statt Modell
   gateway/              Tool-Gateway: entscheidet je Aufruf nach der Regel des Tools
-  mcp/                  MCP-Server verwalten, eigener kleiner MCP-Client, Aufrufe ohne Agent, Stellvertreter
+  mcp/                  MCP-Server verwalten, eigener kleiner MCP-Client (transport/: stdio, HTTP, SSE), Aufrufe ohne Agent, Stellvertreter
   postfach/             Aktionen im Postfach (freigeben, verwerfen, antworten), Plattform-Tools des Agenten
-  chat/                 Ablauf Nachricht → Warteschlange → Agent → Anzeige, Live-Verteilung
-  workflows/            Workflows: Dateien, Prüfung, Platzhalter, Ablauf, Schritte je Art, Zeitsteuerung
-  sprache/              Voice Agent: Modelle laden, Erkennung/Stimme/VAD (sherpa-onnx), Gesprächsablauf
+  chat/                 Ablauf Nachricht → Warteschlange → Agent → Anzeige, Live-Verteilung, Übergabenotiz
+  workflows/            Workflows: Engine (motor.ts), Ausführer je Baustein, ergebnis_melden, Dateien, Zeitsteuerung
+  beauftragung/         Orchestrator als Fähigkeit von Agenten: agent_beauftragen im Chat und im Workflow
+  ablauf/               Ablauf-Baum: wer in einem Lauf bzw. bei Aufträgen im Chat was getan hat (aus dem Gespeicherten)
+  sprache/              Voice Agent: Modelle laden, Erkennung/Stimme/VAD (sherpa-onnx), Gesprächsablauf, Werkzeuge zum Weitergeben an den Chat
   http/                 HTTP-Server und Routen
 oberflaeche/            React-Oberfläche
   seiten/               ganze Seiten
-  komponenten/          Bausteine der Seiten (workflow/: Editor, Schrittliste, Lauf-Ansicht)
-  sprache/              Mikrofon, Wiedergabe und Gesprächslogik der Seite „Sprechen“
-  live/                 Live-Ereignisse vom Server
-gemeinsam/              Typen, die Server und Oberfläche teilen
-mcp/                    MCP-Server, je einer pro Unterordner (Stellvertreter, später ADT)
+  komponenten/          Bausteine der Seiten (chat/: Runden, Prozess, Fragedialog, Änderungen, Modell-Leiste,
+                        Sprach-Panel; workflow/: Builder, Fläche, Panels je Baustein, Lauf-Ansicht;
+                        ablauf/: Ablauf-Baum für Lauf-Ansicht und Chat)
+  sprache/              Mikrofon, Wiedergabe und Gesprächslogik des Sprach-Panels
+  stil.css              dunkles Design, alle Farben als Variablen oben
+  live/                 Live-Ereignisse vom Server (eine gemeinsame Verbindung für alle Übersichts-Hinweise)
+gemeinsam/              Typen und Logik, die Server und Oberfläche teilen (z. B. lesbare Argumente in Postfach und Tool-Karten)
+  workflow/             Kern des Workflow-Moduls für beide Seiten: Datenmodell, Bausteinkatalog, Prüfung, Ergebnis-Schemas
+mcp/                    MCP-Server, je einer pro Unterordner (Stellvertreter, ADT)
 pruefpaket/             Phase 0: Prüfung von Copilot und ADT auf dem Firmenrechner
 docs/                   Planung, Entscheidungen, offene Fragen
 daten/                  Datenbank, Standard-Workspace, Standard-Instructions- und -Workflow-Ordner, Sprachmodelle (wird angelegt, nicht im Repo)
@@ -145,5 +190,11 @@ Neben den Paketen aus `package.json` lädt npm plattformabhängige Pakete. Unter
 Neu in Schritt 4 (Markdown im Chat): `marked` 18.2.1, `dompurify` 3.4.18 und dessen Abhängigkeit
 `@types/trusted-types` 2.0.7. Neu in Phase 3 (ADT): `abap-adt-api` 10.0.0 und `playwright-core`
 1.65.0 – beide kamen schon mit dem Prüfpaket über Nexus. Phase 4 (Workflows) braucht keine neuen Pakete.
+Neu für den Workflow-Builder (reines JavaScript, keine Plattformpakete): `@xyflow/react` 13.0.3 mit
+`@xyflow/system` 1.0.1, `zustand` 5.1.0, `classcat` 5.0.5, `react-compiler-runtime` 1.0.0, `d3-color`
+3.1.1, `d3-dispatch` 3.0.2, `d3-drag` 3.0.1, `d3-ease` 3.0.2, `d3-interpolate` 3.0.2, `d3-selection`
+3.0.1, `d3-timer` 3.0.2, `d3-transition` 3.0.2, `d3-zoom` 3.0.1 und die Typen `@types/d3-color` 3.1.3,
+`@types/d3-drag` 3.0.7, `@types/d3-interpolate` 3.0.4, `@types/d3-selection` 3.0.13,
+`@types/d3-transition` 3.0.9, `@types/d3-zoom` 3.0.9.
 Neu fürs Sprechen: `sherpa-onnx-node` 1.13.8 und unter Windows `sherpa-onnx-win-x64` 1.13.8 (rund
 23 MB, bringt die fertige Bibliothek mit). Bewusst nicht 2.x: Dort fehlt die Aussprache für Piper-Stimmen.

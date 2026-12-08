@@ -5,36 +5,62 @@ import type { McpServerDaten } from "../../gemeinsam/typen.ts";
 import { startAngaben } from "./mcp-dienst.ts";
 import { McpVerbindung, type AufrufErgebnis } from "./mcp-verbindung.ts";
 
+/**
+ * Unbenutzte Verbindungen schließen: Weil {workspace} je Aufgabe anders ist, gibt es z. B. vom ADT-MCP
+ * je Aufgabe einen eigenen Prozess – die sollen sich nicht über den ganzen Tag ansammeln.
+ */
+const leerlaufMs = 10 * 60_000;
+
+interface Offen {
+  verbindung: Promise<McpVerbindung>;
+  /** Laufende Aufrufe – solange einer läuft, wird nicht geschlossen */
+  laufend: number;
+  uhr: NodeJS.Timeout | null;
+}
+
 export class McpAufrufer {
   /**
    * Offene Verbindungen, damit nicht jeder Aufruf einen neuen Prozess startet (beim SAP-MCP
-   * hieße das jedes Mal ein neues Cookie). Schlüssel ist der Startbefehl: Ändert David ihn,
-   * wird ein neuer Prozess gestartet.
+   * hieße das jedes Mal ein neues Cookie). Schlüssel sind die Startangaben: Ändert David den Befehl
+   * oder läuft der Aufruf für eine andere Aufgabe, gibt es einen eigenen Prozess.
    */
-  private verbindungen = new Map<string, Promise<McpVerbindung>>();
+  private verbindungen = new Map<string, Offen>();
 
-  async rufeAuf(server: McpServerDaten, tool: string, argumente: unknown): Promise<AufrufErgebnis> {
-    const angaben = startAngaben(server);
+  /** `workspaceOrdner`: Arbeitsordner der Aufgabe, für die aufgerufen wird (ersetzt {workspace}). */
+  async rufeAuf(server: McpServerDaten, tool: string, argumente: unknown, workspaceOrdner: string): Promise<AufrufErgebnis> {
+    const angaben = startAngaben(server, workspaceOrdner);
     const schluessel = JSON.stringify(angaben);
-    let verbindung = this.verbindungen.get(schluessel);
-    if (!verbindung) {
-      verbindung = McpVerbindung.oeffne(angaben);
-      this.verbindungen.set(schluessel, verbindung);
+    let offen = this.verbindungen.get(schluessel);
+    if (!offen) {
+      offen = { verbindung: McpVerbindung.oeffne(angaben), laufend: 0, uhr: null };
+      this.verbindungen.set(schluessel, offen);
     }
+    if (offen.uhr) clearTimeout(offen.uhr);
+    offen.laufend++;
     try {
-      return await (await verbindung).rufeAuf(tool, argumente);
+      return await (await offen.verbindung).rufeAuf(tool, argumente);
     } catch (fehler) {
       // Kaputte Verbindung vergessen, beim nächsten Aufruf wird neu gestartet.
-      this.verbindungen.delete(schluessel);
-      verbindung.then((v) => v.schliesse()).catch(() => {});
+      this.schliesse(schluessel);
       throw fehler;
+    } finally {
+      offen.laufend--;
+      if (offen.laufend === 0 && this.verbindungen.get(schluessel) === offen) {
+        offen.uhr = setTimeout(() => this.schliesse(schluessel), leerlaufMs);
+        offen.uhr.unref();
+      }
     }
   }
 
+  private schliesse(schluessel: string): void {
+    const offen = this.verbindungen.get(schluessel);
+    if (!offen) return;
+    this.verbindungen.delete(schluessel);
+    if (offen.uhr) clearTimeout(offen.uhr);
+    offen.verbindung.then((v) => v.schliesse()).catch(() => {});
+  }
+
   async schliesseAlle(): Promise<void> {
-    for (const verbindung of this.verbindungen.values()) {
-      await verbindung.then((v) => v.schliesse()).catch(() => {});
-    }
-    this.verbindungen.clear();
+    for (const schluessel of [...this.verbindungen.keys()]) this.schliesse(schluessel);
   }
 }

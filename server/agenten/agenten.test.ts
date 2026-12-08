@@ -4,13 +4,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { holeAgent, standardAgentId } from "../datenbank/agenten.ts";
+import { aendereAgent, holeAgent, standardAgentId } from "../datenbank/agenten.ts";
 import { holeAufgabe } from "../datenbank/aufgaben.ts";
 import { holeEreignisse } from "../datenbank/ereignisse.ts";
 import { regelFuer, setzeRegel } from "../datenbank/tool-regeln.ts";
 import { summeDerAufgabe, verbrauchsUebersicht } from "../datenbank/verbrauch.ts";
 import { aufbauen, warteBis } from "../testhilfe.ts";
-import { kopiere, legeNeuenAn, loesche } from "./agenten-dienst.ts";
+import { kopiere, legeNeuenAn, loesche, pruefeEingabe } from "./agenten-dienst.ts";
 
 test("Agent im laufenden Chat wechseln: nächste Nachricht mit Auftrag, Servern und Modell des neuen Agenten", async () => {
   const { db, chat, sitzungsStarts, status } = aufbauen();
@@ -130,4 +130,21 @@ test("Abbrechen hinterlässt einen Hinweis im Verlauf", async () => {
     holeEreignisse(db, id).flatMap((e) => (e.art === "abbruch" ? [e.text] : [])),
     ["Von dir abgebrochen."],
   );
+});
+
+test("Darf beauftragen: nur vorhandene Agenten, nie sich selbst, Höchstzahl 1 bis 50; Löschen nimmt den Agenten aus den Listen", () => {
+  const { db } = aufbauen();
+  const helfer = legeNeuenAn(db, { name: "Helfer" });
+  const leitung = legeNeuenAn(db, { name: "Leitung" });
+  const eingabe = (mehr: object) => ({ name: "Leitung", auftrag: "", mcpServer: [], ...mehr });
+  const daten = pruefeEingabe(db, eingabe({ beauftragt: [helfer.id, leitung.id, helfer.id], maxAuftraege: "5" }), leitung.id);
+  assert.deepEqual(daten.beauftragt, [helfer.id], "ohne sich selbst und ohne Doppelte");
+  assert.equal(daten.maxAuftraege, 5);
+  assert.equal(pruefeEingabe(db, eingabe({}), leitung.id).maxAuftraege, 12, "Vorgabe");
+  assert.throws(() => pruefeEingabe(db, eingabe({ beauftragt: ["gibtsnicht"] })), /Unbekannte Agenten: gibtsnicht/);
+  assert.throws(() => pruefeEingabe(db, eingabe({ maxAuftraege: 51 })), /1 bis 50/);
+
+  aendereAgent(db, leitung.id, daten);
+  loesche(db, helfer.id);
+  assert.deepEqual(holeAgent(db, leitung.id)?.beauftragt, []);
 });

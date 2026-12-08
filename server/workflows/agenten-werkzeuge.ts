@@ -3,18 +3,32 @@
 //   Mit warten: false kehrt es sofort zurück; im Chat bekommt der Agent eine Nachricht, sobald der
 //   Lauf fertig ist (E-71).
 // - workflow_stand: wo ein Lauf gerade steht, bzw. sein Ergebnis.
-import type { WorkflowDefinition } from "../../gemeinsam/typen.ts";
+import { eingabeFelder } from "../../gemeinsam/workflow/pruefen.ts";
+import type { EingabeFeld, WorkflowDefinition } from "../../gemeinsam/workflow/typen.ts";
 import type { AufgabeIntern } from "../datenbank/aufgaben.ts";
 import { holeLauf } from "../datenbank/workflow-laeufe.ts";
 import type { PlattformTool } from "../postfach/plattform-tools.ts";
 import { beschreibeLauf, type WorkflowDienst } from "./workflow-dienst.ts";
 
+const artText: Record<EingabeFeld["art"], string> = {
+  text: "Text",
+  langtext: "Text",
+  zahl: "Zahl",
+  ja_nein: "true/false",
+  auswahl: "Auswahl",
+  datei: "Datei als { dateiname, inhalt }",
+};
+
 /** Wie die Workflows in der Tool-Beschreibung erscheinen – danach entscheidet der Agent. */
 function verzeichnis(workflows: { id: string; definition: WorkflowDefinition }[]): string {
   return workflows
     .map(({ id, definition }) => {
-      const eingaben = definition.eingaben
-        .map((e) => `${e.name} (${e.typ}${e.pflicht ? ", Pflicht" : ""}${e.standard ? `, Standard ${e.standard}` : ""})${e.beschreibung ? `: ${e.beschreibung}` : ""}`)
+      const eingaben = eingabeFelder(definition)
+        .map((e) => {
+          const art = e.art === "auswahl" ? `eins von ${(e.werte ?? []).join(", ")}` : artText[e.art];
+          const standard = e.standard !== undefined && e.standard !== "" ? `, Standard ${JSON.stringify(e.standard)}` : "";
+          return `${e.name} (${art}${e.pflicht ? ", Pflicht" : ""}${standard})${e.beschreibung ? `: ${e.beschreibung}` : ""}`;
+        })
         .join("; ");
       return `- ${id} – ${definition.name}: ${definition.beschreibung}${eingaben ? `\n  Eingaben: ${eingaben}` : ""}`;
     })
@@ -27,8 +41,8 @@ export function workflowWerkzeuge(dienst: WorkflowDienst, aufgabe: AufgabeIntern
     {
       name: "workflow_starten",
       beschreibung:
-        "Startet einen festen Workflow der Plattform. Ein Workflow läuft Schritt für Schritt genau so ab, wie der Nutzer ihn " +
-        "festgelegt hat – nimm ihn, wenn er zur Aufgabe passt, statt die Schritte selbst zu machen. Freigaben darin entscheidet der Nutzer. " +
+        "Startet einen Workflow der Plattform. Ein Workflow läuft so ab, wie der Nutzer ihn festgelegt hat – nimm ihn, wenn er zur " +
+        "Aufgabe passt, statt die Schritte selbst zu machen. Freigaben darin entscheidet der Nutzer. Ergebnis: die Abschnitte seiner Outputs. " +
         `Verfügbare Workflows:\n${verzeichnis(workflows)}`,
       parameter: {
         type: "object",

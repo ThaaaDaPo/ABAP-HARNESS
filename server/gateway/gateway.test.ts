@@ -9,6 +9,7 @@ import { legeAgentAn } from "../datenbank/agenten.ts";
 import { oeffneDatenbank } from "../datenbank/datenbank.ts";
 import { legeServerAn, speichereTools } from "../datenbank/mcp-server.ts";
 import { setzeRegel, standardTool } from "../datenbank/tool-regeln.ts";
+import type { NutzerEntscheidung } from "../postfach/entscheidungen.ts";
 import { ToolGateway } from "./gateway.ts";
 
 /** Frische Datenbank mit einem Server "jira" und einer leeren Aufgabe. */
@@ -21,7 +22,7 @@ function aufbauen() {
     { name: "ticket_loeschen", beschreibung: "", nurLesend: false },
   ]);
   // Der Agent darf den Server benutzen (Agenten-Seite)
-  const agent = { auftrag: "", modellWahl: { modell: "", denkaufwand: "", kontext: "standard" as const }, instructions: [], skills: [], workflows: [] };
+  const agent = { auftrag: "", modellWahl: { modell: "", denkaufwand: "", kontext: "standard" as const }, instructions: [], skills: [], workflows: [], beauftragt: [], maxAuftraege: 12 };
   legeAgentAn(db, { ...agent, name: "Standard", mcpServer: ["jira"] }, "standard");
   legeAgentAn(db, { ...agent, name: "Ohne Server", mcpServer: [] }, "ohne");
   const gemeldet: Ereignis[] = [];
@@ -77,15 +78,28 @@ test("Erlauben: wird ausgeführt, nichts im Postfach", async () => {
   assert.equal(postfach().length, 0);
 });
 
-test("Freigabe ohne wartenden Nutzer: wird nicht ausgeführt, Vorschlag liegt im Postfach, Agent bekommt die Nummer", async () => {
-  const { gateway, gemeldet, postfach } = aufbauen();
-  const entscheidung = await gateway.vorAufruf({ server: "jira", tool: "ticket_lesen" }, { schluessel: "ABAP-1" });
-  assert.equal(entscheidung.ausfuehren, false);
-  assert.match((entscheidung as { grund: string }).grund, /Vorschlag #1/);
+test("Freigabe: Der Aufruf wartet auf David, der Vorschlag liegt im Postfach; freigegeben läuft er genau einmal", async () => {
+  const { db, gemeldet, postfach } = aufbauen();
+  let loese = (_e: NutzerEntscheidung) => {};
+  const gateway = new ToolGateway({ db, agentId: "standard", aufgabeId: "a1", melde: (e) => gemeldet.push(e), warteAufNutzer: () => new Promise((r) => (loese = r)) });
+  const adresse = { server: "jira", tool: "ticket_lesen" };
+  const entscheidung = gateway.vorAufruf(adresse, { schluessel: "ABAP-1" });
+  await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(postfach(), [{ art: "freigabe", tool: "ticket_lesen", argumente: '{"schluessel":"ABAP-1"}', ergebnis: null }]);
   assert.deepEqual(gemeldet, [{ art: "postfach", postfachNr: 1, eintragsArt: "freigabe", toolName: "jira-ticket_lesen" }]);
-  // Die zweite Sperre lässt den Aufruf auch nicht durch
-  assert.equal(gateway.darfAusfuehren({ server: "jira", tool: "ticket_lesen" }), false);
+  // Solange David nicht entschieden hat, lässt die zweite Sperre nichts durch
+  assert.equal(gateway.darfAusfuehren(adresse), false);
+  loese({ art: "freigegeben" });
+  assert.deepEqual(await entscheidung, { ausfuehren: true });
+  assert.equal(gateway.darfAusfuehren(adresse), true);
+  assert.equal(gateway.darfAusfuehren(adresse), false);
+});
+
+test("Freigabe, wo niemand freigeben kann (nur Regeln nachschlagen): abgelehnt, nichts im Postfach", async () => {
+  const { gateway, postfach } = aufbauen();
+  const entscheidung = await gateway.vorAufruf({ server: "jira", tool: "ticket_lesen" }, {});
+  assert.equal(entscheidung.ausfuehren, false);
+  assert.equal(postfach().length, 0);
 });
 
 test("Melden: wird ausgeführt, danach Meldung mit Ergebnis im Postfach", async () => {

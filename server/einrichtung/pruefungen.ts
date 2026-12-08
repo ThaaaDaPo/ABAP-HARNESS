@@ -37,7 +37,7 @@ export async function pruefeEinrichtung(
     pruefeInstructions(einstellungen.instructionsOrdner),
     pruefeOrdner("Workflow-Ordner", einstellungen.workflowOrdner, "workflowOrdner"),
     ...pruefeAdt(ladeKonfiguration(db), sso),
-    ...(mcpStarten ? await starteMcpServer(db) : letzterMcpStand(db)),
+    ...(mcpStarten ? await starteMcpServer(db, einstellungen.workspaceOrdner) : letzterMcpStand(db)),
   ];
   return {
     pruefungen,
@@ -172,17 +172,17 @@ function letzterMcpStand(db: Datenbank): Pruefung[] {
 }
 
 /** Startet jeden Server kurz und liest seine Tools – ohne etwas zu speichern. */
-async function starteMcpServer(db: Datenbank): Promise<Pruefung[]> {
+async function starteMcpServer(db: Datenbank, workspaceOrdner: string): Promise<Pruefung[]> {
   const ergebnisse: Pruefung[] = [];
   for (const server of holeAlleServer(db)) {
     const titel = `MCP-Server ${server.name}`;
     let verbindung: McpVerbindung | null = null;
     try {
-      verbindung = await McpVerbindung.oeffne(startAngaben(server));
+      verbindung = await McpVerbindung.oeffne(startAngaben(server, workspaceOrdner));
       const tools = await verbindung.listeTools();
       ergebnisse.push({ titel, ok: true, text: `Erreichbar, ${tools.length} Tools.` });
     } catch (fehler) {
-      ergebnisse.push({ titel, ok: false, text: (fehler as Error).message, hinweis: "Startbefehl auf der Seite MCP-Server prüfen." });
+      ergebnisse.push({ titel, ok: false, text: (fehler as Error).message, hinweis: server.art === "http" || server.art === "sse" ? "Adresse und Kopfzeilen auf der Seite MCP-Server prüfen." : "Startbefehl auf der Seite MCP-Server prüfen." });
     } finally {
       verbindung?.schliesse();
     }

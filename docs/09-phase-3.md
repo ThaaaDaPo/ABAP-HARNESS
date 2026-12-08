@@ -84,6 +84,12 @@ heißen für den Agenten `adt-…`.
   `deleteObject`).
 - Drehbuch: Stichwort *Report* legt `ZHARNESS_DEMO` an, ändert, speichert und aktiviert – zum
   Ausprobieren von Vergleich, Rückgängig und Löschen im Übungssystem.
+- **Seit 2026-12-08 (E-108, E-109)**: Vergleich und Rückgängig stehen nicht mehr als Karte am
+  Tool-Aufruf, sondern je Objekt **unter der Antwort** mit **Keep** (speichern, falls nötig, und
+  aktivieren) und **Undo**; dazu Entwürfe (geändert, nicht gespeichert). Tools `behalten`,
+  `entwurf_vergleich`, `entwurf_verwerfen` in [behalten.ts](../mcp/adt/behalten.ts), ebenfalls nur mit
+  `--app`. Stichwort *Entwurf* im Drehbuch ändert ohne zu speichern. Siehe
+  [14-oberflaeche-neu](14-oberflaeche-neu.md).
 
 Auf dem Privatrechner geprüft (nur Übungssystem und Simulation, in einer getrennten Kopie mit
 eigenem Datenordner): alle vier Drehbuch-Abläufe über den echten MCP-Prozess und das Gateway,
@@ -139,12 +145,15 @@ Neu und ungeprüft:
 
 - „Rückgängig“ gibt es im Chat, im Postfach (Workflows) erst mit Phase 4.
 - Rückgängig betrifft nur Änderungen über `adt-speichern`/`adt-anlegen`. Was der Agent nur im
-  Workspace geändert und nicht gespeichert hat, zeigt kein Vergleich (E-65).
-- Transporte und Pakete außer `$TMP` erst nach Abstimmung (E-13, E-28).
-- Parallele Chats teilen sich den Workspace; arbeiten zwei Chats am selben Objekt, schützt die
-  Konflikterkennung beim Speichern, nicht aber die Dateien im Workspace.
-- Das Zertifikat in Edge muss bei jeder Anmeldung angeklickt werden (Edge-Richtlinie
-  `AutoSelectCertificateForUrls` wäre ein Weg, noch nicht untersucht).
+  Workspace geändert und nicht gespeichert hat, zeigt kein Vergleich (E-65) – so gewollt, das ist
+  nicht der Stand im SAP (E-97).
+- Transporte und Pakete außer `$TMP` erst nach Abstimmung (E-13, E-28); vorerst alles in `$TMP` (E-95).
+- ~~Parallele Chats teilen sich den Workspace~~ → seit 2026-12-07 hat jede Aufgabe ihren eigenen
+  Arbeitsordner; der ADT-MCP bekommt ihn mit `--workspace {workspace}` (V-38). „Rückgängig“ sucht die
+  Änderung in allen Arbeitsordnern und im alten gemeinsamen Ordner.
+- ~~Das Zertifikat in Edge muss bei jeder Anmeldung angeklickt werden~~ → seit 2026-12-07 Anmeldung im
+  Hintergrund mit eigenem Edge-Profil und automatischer Zertifikatswahl, sichtbar nur, wenn das nicht
+  klappt (E-96, V-43). Abnahme: [13-luecken-geschlossen](13-luecken-geschlossen.md), Punkt 4–5.
 
 ### Pakete für Nexus
 

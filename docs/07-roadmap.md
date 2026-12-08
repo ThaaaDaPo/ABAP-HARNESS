@@ -77,12 +77,49 @@ aus Tool-, KI- und Steuerschritten (E-66 bis E-72), Start manuell, durch einen A
 Zeitplan. Läuft nur, wenn der Rechner an und die SAP-Anmeldung gültig ist. Freigaben im
 **Postfach** (E-52), bei Läufen aus einem Chat im Chat (E-68).
 
+**2026-12-01 neu gebaut als grafischer Workflow-Builder** (E-79 bis E-81), **2026-12-03 radikal
+vereinfacht** (E-82 bis E-89): fünf Bausteine (Start, Input, Agent, Orchestrator, Output),
+Stapelverarbeitung, Freigaben als Plattformfunktion, Fortsetzen ohne doppelte Ausführung. Am selben
+Tag ausgebaut (E-90, E-91): Benachrichtigungen, fehlgeschlagene Elemente wiederholen, Probelauf,
+Orchestrator als Fähigkeit von Agenten. Stand und Abnahme: [12-workflow-builder](12-workflow-builder.md).
+
 ## Zwischendurch – Sprechen (Voice Agent)
 
-Eigene Seite „Sprechen“ mit lokalem Erkennen und Sprechen, Antworten über Copilot (E-73 bis E-78).
-Stand und Abnahme-Checkliste: [11-sprechen](11-sprechen.md).
+Lokales Erkennen und Sprechen, Antworten über Copilot (E-73 bis E-78), erst auf eigener Seite.
+Stand und Abnahme-Checkliste: [11-sprechen](11-sprechen.md). Seit 2026-12-08 **im Chat** als
+Sprachassistent, der Arbeit an den Agenten des Chats weitergibt (E-112).
+
+## Zwischendurch – Neue Oberfläche (2026-12-08)
+
+Dunkles Design, Seitenleiste mit Chats, Chat in Runden mit Prozess-Zeile, Keep/Undo unter der Antwort,
+Fragedialog, Modell-Leiste unter der Eingabe, Sprechen im Chat (E-107 bis E-113).
+Stand und Abnahme-Checkliste: [14-oberflaeche-neu](14-oberflaeche-neu.md).
 
 ## Phase 5 – Orchestrator und parallele Läufe
+
+Weitgehend vorgezogen (2026-12-03): Der Orchestrator ist eine Fähigkeit von Agenten und arbeitet im
+Chat und im Workflow (E-84, E-91); parallele Teilausführungen gibt es über die Stapelverarbeitung
+(E-86). Parallele Zweige im Workflow und Fortsetzen unterbrochener Aufträge im Chat braucht es laut
+David nicht (E-98, E-99); dass ein Orchestrator mehrere Agenten gleichzeitig arbeiten lässt, ist mit
+Tests abgesichert.
+
+## Zwischendurch – Lücken geschlossen (2026-12-07)
+
+Postfach lesbar (Darstellung je Typ, Filter, Suche), Übergabenotiz, Instructions/Skills löschen und
+umbenennen, Verbrauch live, Arbeitsordner je Aufgabe, MCP-Server über HTTP/SSE, alte Freigabewege
+ausgebaut, SAP-Anmeldung im Hintergrund, Dateien fast aller Art im Chat und in Workflows (E-94 bis
+E-101). Am Abend nachgebessert (E-102 bis E-106): lesbare Tool-Karten im Chat, PDF wieder raus,
+Arbeitsordner gelöschter Chats aufräumen, Kopier-Icon an Antworten und Workflow-Ergebnissen.
+Stand und Abnahme: [13-luecken-geschlossen](13-luecken-geschlossen.md).
+
+Später denkbar (aus Claudes Liste vom 2026-12-03, vorerst nicht beauftragt): Kostenschätzung vor dem
+Start, neuer Workflow aus Vorlage, Übersicht je Workflow (Läufe, Erfolgsquote, Kosten, Dauer),
+Rückmeldung zum Ergebnis, Versionsverlauf der Workflow-Dateien. (Binärdateien als Eingabe: gebaut, E-100.)
+Laut David erst, wenn er die Workflows getestet hat (E-106).
+
+Für später gemerkt (David, 2026-12-07, E-105): **Chat verzweigen** („ab hier anders weiter“),
+**Suche über alle Chats**, **Chat als Markdown exportieren** – jetzt noch nicht nötig. Der **Voice Agent
+im Chat** (N2) ist mit der neuen Oberfläche gebaut (E-112).
 
 ## Übergabe an den Firmenrechner
 

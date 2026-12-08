@@ -1,7 +1,7 @@
 // Startet Workflows nach ihrem Zeitplan. Läuft nur, solange die App läuft (E-07).
 // Verpasste Zeitpunkte werden verworfen, nicht nachgeholt (E-70): War der Rechner aus oder im
 // Ruhezustand, startet der Workflow erst zum nächsten regulären Zeitpunkt – das spart Credits.
-import type { Zeitplan } from "../../gemeinsam/typen.ts";
+import type { Zeitplan } from "../../gemeinsam/workflow/typen.ts";
 
 /** So oft wird nachgesehen */
 const takt = 30_000;

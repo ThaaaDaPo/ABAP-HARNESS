@@ -73,6 +73,39 @@ export function InstructionsSeite() {
     }
   }
 
+  /** Umbenennen und Löschen: bei Skills der Ordner, bei Instructions die Datei */
+  async function benenneUm() {
+    if (!datei || (entwurf !== null && entwurf !== inhalt && !confirm("Ungespeicherte Änderungen verwerfen?"))) return;
+    const art = skill ? "skill" : "instruction";
+    const alt = skill ? skill.pfad.split("/").pop()! : datei.split("/").pop()!.replace(/\.instructions\.md$/, "");
+    const name = prompt(`Neuer Name (bisher ${alt}). Zuordnungen bei den Agenten ziehen mit:`, alt);
+    if (!name || name.trim() === alt) return;
+    setFehler(null);
+    try {
+      const antwort = await api.benenneInstructionUm(art, skill ? skill.pfad : datei, name.trim());
+      setUebersicht(antwort.uebersicht);
+      setDatei(antwort.pfad);
+    } catch (e) {
+      setFehler((e as Error).message);
+    }
+  }
+
+  async function loesche() {
+    if (!datei) return;
+    const was = skill
+      ? `den Skill „${skill.name}“ mit seinem ganzen Ordner ${skill.pfad}${skill.dateien.length > 0 ? ` (samt ${skill.dateien.join(", ")})` : ""}`
+      : `die Instruction ${datei}`;
+    const hinweis = zugeordnet.length > 0 ? `\nSie ist zugeordnet bei: ${zugeordnet.join(", ")} – die Zuordnung entfällt.` : "";
+    if (!confirm(`Wirklich ${was} löschen? Das lässt sich in der App nicht rückgängig machen.${hinweis}`)) return;
+    setFehler(null);
+    try {
+      setUebersicht(await api.loescheInstruction(skill ? "skill" : "instruction", skill ? skill.pfad : datei));
+      setDatei(null);
+    } catch (e) {
+      setFehler((e as Error).message);
+    }
+  }
+
   const skill = uebersicht?.skills.find((s) => `${s.pfad}/SKILL.md` === datei) ?? null;
   const instruction = uebersicht?.instructions.find((i) => i.pfad === datei) ?? null;
   const zugeordnet = skill?.agenten ?? instruction?.agenten ?? [];
@@ -126,9 +159,17 @@ export function InstructionsSeite() {
               <h2>{skill ? skill.name : datei}</h2>
               <div className="knopfreihe">
                 {entwurf === null ? (
-                  <button className="knopf" onClick={() => setEntwurf(inhalt)}>
-                    Bearbeiten
-                  </button>
+                  <>
+                    <button className="knopf" onClick={() => setEntwurf(inhalt)}>
+                      Bearbeiten
+                    </button>
+                    <button className="knopf" onClick={benenneUm}>
+                      Umbenennen
+                    </button>
+                    <button className="knopf" onClick={loesche}>
+                      Löschen
+                    </button>
+                  </>
                 ) : (
                   <>
                     <button className="knopf haupt" onClick={speichere} disabled={beschaeftigt || entwurf === inhalt}>

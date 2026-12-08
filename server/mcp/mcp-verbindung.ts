@@ -1,17 +1,13 @@
-// Eigener kleiner MCP-Client (stdio, zeilenweise JSON-RPC), ohne Zusatzpaket.
+// Eigener kleiner MCP-Client (JSON-RPC), ohne Zusatzpaket – über stdio, HTTP oder SSE (transport/).
 // Wird gebraucht, um die Tools eines Servers auszulesen, und in der Simulation, um sie aufzurufen.
-// Im Copilot-Modus startet Copilot die Server selbst; dieser Client ist dann nur fürs Auslesen da.
-import { spawn, type ChildProcess } from "node:child_process";
-import readline from "node:readline";
-import type { McpTool, ToolParameter } from "../../gemeinsam/typen.ts";
+// Im Copilot-Modus startet bzw. verbindet Copilot die Server selbst; dieser Client ist dann fürs
+// Auslesen da und für Aufrufe, die die Plattform selbst ausführt (Freigabe ohne wartenden Agenten).
+import type { McpTool } from "../../gemeinsam/typen.ts";
+import { SseTransport, StreamableHttpTransport } from "./transport/http.ts";
+import { StdioTransport } from "./transport/stdio.ts";
+import type { StartAngaben, Transport, TransportEmpfaenger } from "./transport/transport.ts";
 
-export interface StartAngaben {
-  befehl: string;
-  argumente: string[];
-  umgebung: Record<string, string>;
-  /** Absoluter Pfad */
-  arbeitsordner: string;
-}
+export type { StartAngaben } from "./transport/transport.ts";
 
 export interface AufrufErgebnis {
   text: string;
@@ -30,47 +26,15 @@ const standardZeitlimit = 120_000;
 /** Ein Tool-Aufruf kann auf die SSO-Anmeldung in Edge warten (ADT-MCP, bis 3 Minuten) und dann noch arbeiten. */
 const aufrufZeitlimit = 300_000;
 
-/** Fügt ein Argument für cmd.exe zusammen; Leerzeichen brauchen Anführungszeichen. */
-function fuerCmd(teil: string): string {
-  return /[\s"&|<>^]/.test(teil) ? `"${teil.replace(/"/g, '\\"')}"` : teil;
-}
-
-/**
- * Startet den Prozess. Unter Windows über cmd.exe, weil Befehle wie `npx` dort .cmd-Dateien
- * sind und Node die ohne Shell nicht startet.
- */
-function starteProzess(angaben: StartAngaben): ChildProcess {
-  const optionen = {
-    cwd: angaben.arbeitsordner,
-    // Die eigene Umgebung mitgeben, sonst fehlt z. B. PATH
-    env: { ...process.env, ...angaben.umgebung },
-    stdio: ["pipe", "pipe", "pipe"] as ["pipe", "pipe", "pipe"],
-    windowsHide: true,
-  };
-  if (process.platform === "win32") {
-    const zeile = [angaben.befehl, ...angaben.argumente].map(fuerCmd).join(" ");
-    return spawn(zeile, { ...optionen, shell: true });
-  }
-  return spawn(angaben.befehl, angaben.argumente, optionen);
-}
-
-/** Die Parameter aus dem inputSchema eines Tools – nur, was der Workflow-Editor zum Vorbelegen braucht. */
-function parameterAus(schema: any): ToolParameter[] {
-  const pflicht: string[] = Array.isArray(schema?.required) ? schema.required : [];
-  return Object.entries(schema?.properties ?? {}).map(([name, angaben]: [string, any]) => ({
-    name,
-    typ: typeof angaben?.type === "string" ? angaben.type : "",
-    beschreibung: String(angaben?.description ?? ""),
-    pflicht: pflicht.includes(name),
-  }));
+function erstelleTransport(angaben: StartAngaben, empfaenger: TransportEmpfaenger): Transport {
+  if (angaben.art === "stdio") return new StdioTransport(angaben, empfaenger);
+  return angaben.art === "http" ? new StreamableHttpTransport(angaben, empfaenger) : new SseTransport(angaben, empfaenger);
 }
 
 export class McpVerbindung {
-  private prozess: ChildProcess;
+  private transport: Transport;
   private naechsteId = 1;
   private wartend = new Map<number, Wartend>();
-  /** Die letzten Zeilen der Fehlerausgabe des Servers – für verständliche Fehlermeldungen. */
-  private fehlerAusgabe: string[] = [];
   private beendet: Error | null = null;
 
   /** Startet den Server und führt die MCP-Begrüßung durch. */
@@ -82,7 +46,7 @@ export class McpVerbindung {
         capabilities: {},
         clientInfo: { name: "abap-harness", version: "0.1.0" },
       });
-      verbindung.benachrichtige("notifications/initialized");
+      await verbindung.benachrichtige("notifications/initialized");
       return verbindung;
     } catch (fehler) {
       verbindung.schliesse();
@@ -91,18 +55,9 @@ export class McpVerbindung {
   }
 
   private constructor(angaben: StartAngaben) {
-    this.prozess = starteProzess(angaben);
-
-    readline.createInterface({ input: this.prozess.stdout! }).on("line", (zeile) => this.beiZeile(zeile));
-    readline.createInterface({ input: this.prozess.stderr! }).on("line", (zeile) => {
-      this.fehlerAusgabe.push(zeile);
-      if (this.fehlerAusgabe.length > 5) this.fehlerAusgabe.shift();
-    });
-
-    this.prozess.on("error", (fehler) => this.alleScheitern(new Error(`Server startet nicht: ${fehler.message}`)));
-    this.prozess.on("exit", (code) => {
-      const ausgabe = this.fehlerAusgabe.join(" | ");
-      this.alleScheitern(new Error(`Server wurde beendet (Code ${code})${ausgabe ? `: ${ausgabe}` : ""}`));
+    this.transport = erstelleTransport(angaben, {
+      nachricht: (nachricht) => this.beiNachricht(nachricht),
+      beendet: (fehler) => this.alleScheitern(fehler),
     });
   }
 
@@ -117,7 +72,6 @@ export class McpVerbindung {
           name: String(tool.name),
           beschreibung: String(tool.description ?? ""),
           nurLesend: tool.annotations?.readOnlyHint === true,
-          parameter: parameterAus(tool.inputSchema),
         });
       }
       cursor = seite?.nextCursor;
@@ -133,9 +87,7 @@ export class McpVerbindung {
   }
 
   schliesse(): void {
-    // Erst die Eingabe schließen – ordentliche Server beenden sich dann selbst.
-    this.prozess.stdin?.end();
-    setTimeout(() => this.prozess.kill(), 1000).unref();
+    this.transport.schliesse();
   }
 
   private anfrage(methode: string, parameter: unknown, zeitlimitMs = standardZeitlimit): Promise<any> {
@@ -147,32 +99,29 @@ export class McpVerbindung {
         scheitert(new Error(`Keine Antwort auf ${methode} nach ${zeitlimitMs / 1000} s`));
       }, zeitlimitMs);
       this.wartend.set(id, { erledigt, scheitert, zeitlimit });
-      this.schreibe({ jsonrpc: "2.0", id, method: methode, params: parameter });
+      // Kommt die Nachricht gar nicht an (HTTP-Fehler, Server weg), scheitert die Anfrage sofort.
+      this.transport.sende({ jsonrpc: "2.0", id, method: methode, params: parameter }).catch((fehler: Error) => {
+        const offen = this.wartend.get(id);
+        if (!offen) return;
+        this.wartend.delete(id);
+        clearTimeout(offen.zeitlimit);
+        offen.scheitert(fehler);
+      });
     });
   }
 
-  private benachrichtige(methode: string): void {
-    this.schreibe({ jsonrpc: "2.0", method: methode });
+  private benachrichtige(methode: string): Promise<void> {
+    return this.transport.sende({ jsonrpc: "2.0", method: methode });
   }
 
-  private schreibe(nachricht: object): void {
-    this.prozess.stdin?.write(JSON.stringify(nachricht) + "\n");
-  }
-
-  private beiZeile(zeile: string): void {
-    let nachricht: any;
-    try {
-      nachricht = JSON.parse(zeile);
-    } catch {
-      return; // Manche Server schreiben Protokollzeilen auf stdout – ignorieren
-    }
-
+  private beiNachricht(nachricht: any): void {
     // Anfragen des Servers an uns (z. B. roots/list) beantworten wir nicht inhaltlich,
     // aber mit einer Antwort, damit der Server nicht wartet.
-    if (nachricht.method && nachricht.id !== undefined) {
-      this.schreibe({ jsonrpc: "2.0", id: nachricht.id, error: { code: -32601, message: "Nicht unterstützt" } });
+    if (nachricht?.method && nachricht.id !== undefined) {
+      void this.transport.sende({ jsonrpc: "2.0", id: nachricht.id, error: { code: -32601, message: "Nicht unterstützt" } }).catch(() => {});
       return;
     }
+    if (nachricht?.id === undefined) return; // Benachrichtigung – brauchen wir nicht
 
     const wartend = this.wartend.get(nachricht.id);
     if (!wartend) return;

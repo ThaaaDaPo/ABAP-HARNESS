@@ -1,4 +1,4 @@
-// HTTP-Schnittstelle der Seite „Sprechen“. Das Mikrofon kommt als rohe Float32-Daten (16 kHz),
+// HTTP-Schnittstelle fürs Sprechen im Chat. Das Mikrofon kommt als rohe Float32-Daten (16 kHz),
 // alles andere als JSON. Live-Ereignisse je Gespräch über Server-Sent Events.
 import express, { Router } from "express";
 import { Fehler } from "../fehler.ts";
@@ -17,8 +17,11 @@ export function routenSprache(sprache: SprachDienst): Router {
     antwort.json(sprache.status());
   });
 
-  router.post("/gespraeche", async (_anfrage, antwort) => {
-    antwort.status(201).json({ id: await sprache.neuesGespraech() });
+  // Ein Gespräch gehört zu einem Chat (E-112)
+  router.post("/gespraeche", async (anfrage, antwort) => {
+    const aufgabeId = String(anfrage.body?.aufgabeId ?? "");
+    if (!aufgabeId) throw new Fehler(400, "Bitte den Chat angeben.");
+    antwort.status(201).json({ id: await sprache.neuesGespraech(aufgabeId) });
   });
 
   // Schließt der Browser die Verbindung (Seite verlassen, Fenster zu), endet das Gespräch.

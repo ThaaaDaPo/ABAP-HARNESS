@@ -7,6 +7,7 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { McpServerDaten } from "../../gemeinsam/typen.ts";
+import { workspacePlatzhalter } from "../arbeitsordner/arbeitsordner.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import { aendereServer, holeServer, legeServerAn } from "../datenbank/mcp-server.ts";
 import { projektOrdner, type Einstellungen } from "../einstellungen.ts";
@@ -34,7 +35,8 @@ export async function richteAdtEin(db: Datenbank, einstellungen: Einstellungen):
     name: "ADT (ABAP entwickeln)",
     // Derselbe Node, mit dem die App läuft – mit vollem Pfad, unabhängig von PATH
     befehl: process.execPath,
-    argumente: [...nodeMitTypeScript, path.join(projektOrdner, "mcp", "adt", "server.ts"), "--zugang", zugangsDatei],
+    // {workspace}: Arbeitsordner der Aufgabe – ausgecheckte Quelltexte und Änderungssätze liegen je Aufgabe
+    argumente: [...nodeMitTypeScript, path.join(projektOrdner, "mcp", "adt", "server.ts"), "--zugang", zugangsDatei, "--workspace", workspacePlatzhalter],
     umgebung: {},
     arbeitsordner: "",
   };
@@ -45,6 +47,6 @@ export async function richteAdtEin(db: Datenbank, einstellungen: Einstellungen):
   }
   if (vorhanden) aendereServer(db, daten);
   else legeServerAn(db, daten, true);
-  await leseTools(db, adtSchluessel);
+  await leseTools(db, adtSchluessel, einstellungen.workspaceOrdner);
   return schluessel;
 }

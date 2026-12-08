@@ -11,6 +11,8 @@ import { Gespraech } from "./gespraech.ts";
 import { fuerSprache, SatzSammler } from "./saetze.ts";
 import { richteSprachAgentenEin, schnellesModell, sprachAgentId } from "./sprach-agent.ts";
 import { alsWav } from "./wav.ts";
+import { erstelleSprachWerkzeuge } from "./sprach-werkzeuge.ts";
+import { holeEreignisse } from "../datenbank/ereignisse.ts";
 
 test("Sätze kommen heraus, sobald sie fertig sind – Abkürzungen und Zahlen beenden keinen Satz", () => {
   const sammler = new SatzSammler();
@@ -165,4 +167,44 @@ test("Gespräch: Neue Äußerung unterbricht die laufende Antwort – deren Rest
   assert.deepEqual(fertig.map((e) => [e.runde, e.text]), [[3, "Gern."]], "nur die neue Runde wird fertig");
   const nachUnterbrechung = ereignisse.slice(ereignisse.findIndex((e) => e.art === "unterbrochen"));
   assert.ok(!vonArt(nachUnterbrechung, "audio").some((a) => a.runde === 1), "kein Audio der alten Runde mehr");
+});
+
+test("Gespräch: Meldungen der App werden angesagt, sobald gerade nichts läuft – mit Hinweis für die Oberfläche", async () => {
+  const { gespraech, ereignisse, gesendet } = gespraechMitPlatzhaltern({ "Wie spät ist es?": "Acht Uhr.", "[Meldung der App]\nDer Agent ist fertig.": "Der Agent ist fertig." }, 10);
+  gespraech.nimmAudio(new Float32Array([1]));
+  await warteBis(() => vonArt(ereignisse, "audio").length >= 1);
+  gespraech.meldeApp("Der Agent ist fertig.", "Agent fertig");
+  await warteBis(() => vonArt(ereignisse, "antwort_fertig").length === 2);
+  assert.deepEqual(gesendet, ["Wie spät ist es?", "[Meldung der App]\nDer Agent ist fertig."], "die Meldung wartet, bis die Runde vorbei ist");
+  assert.deepEqual(vonArt(ereignisse, "app_meldung").map((e) => e.text), ["Agent fertig"]);
+});
+
+test("Sprachassistent im Chat (E-112): Auftrag an den Agenten weitergeben, Stand abfragen, Rückfrage beantworten", async () => {
+  let antwort = "";
+  const { db, chat, postfach, gesendet, status } = aufbauen(async (text, sitzung) => {
+    if (!text.includes("Report")) return;
+    antwort = await sitzung.plattformTools.find((t) => t.name === "rueckfrage_stellen")!.fuehreAus({ frage: "In welches Paket?" });
+  });
+  const { id } = await chat.neueAufgabe();
+  const gemeldet: SprachEreignis[] = [];
+  const werkzeuge = erstelleSprachWerkzeuge({ db, chat, postfach, aufgabeId: id, melde: (e) => gemeldet.push(e), runde: () => 3 });
+  const rufe = (name: string, argumente: Record<string, unknown> = {}) => Promise.resolve(werkzeuge.find((w) => w.name === name)!.fuehreAus(argumente));
+
+  assert.match(await rufe("an_agent_geben", { auftrag: "" }), /leer/);
+  assert.match(await rufe("an_agent_geben", { auftrag: "Leg einen Report an" }), /Übergeben/);
+  assert.deepEqual(gemeldet, [{ art: "uebergeben", runde: 3, auftrag: "Leg einen Report an" }]);
+  await warteBis(() => status(id) === "wartet");
+  assert.deepEqual(gesendet, ["Leg einen Report an"], "der Agent des Chats bekommt den Auftrag als Nachricht");
+  const nachricht = holeEreignisse(db, id).find((e) => e.art === "nutzer_nachricht");
+  assert.equal(nachricht?.art === "nutzer_nachricht" && nachricht.quelle, "sprache", "im Chat als „per Sprache“ markiert");
+
+  const stand = await rufe("stand_abfragen");
+  const nr = postfach.fuerAufgabe(id)[0].nr;
+  assert.match(stand, new RegExp(`Rückfrage #${nr}: In welches Paket\\?`));
+  assert.match(stand, /wartet auf eine Entscheidung/);
+
+  assert.match(await rufe("entscheiden", { nr: 999, entscheidung: "freigeben" }), /keinen Eintrag #999/);
+  assert.match(await rufe("entscheiden", { nr, entscheidung: "antworten", text: "$TMP" }), /übergeben/);
+  await warteBis(() => status(id) === "bereit");
+  assert.equal(antwort, "Antwort des Nutzers:\n$TMP");
 });

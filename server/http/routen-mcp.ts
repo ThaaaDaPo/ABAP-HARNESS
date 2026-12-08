@@ -8,7 +8,7 @@ import { holeServer, loescheServer } from "../datenbank/mcp-server.ts";
 import { Fehler } from "../fehler.ts";
 import * as mcp from "../mcp/mcp-dienst.ts";
 
-export function routenMcp(db: Datenbank, chat: ChatDienst): Router {
+export function routenMcp(db: Datenbank, chat: ChatDienst, workspaceOrdner: string): Router {
   const router = Router();
   const alleServer = () => mcp.holeServerUebersicht(db);
 
@@ -27,7 +27,7 @@ export function routenMcp(db: Datenbank, chat: ChatDienst): Router {
   router.post("/", async (anfrage, antwort) => {
     const daten = mcp.pruefeEingabe(anfrage.body);
     mcp.legeAn(db, daten);
-    await mcp.leseTools(db, daten.schluessel);
+    await mcp.leseTools(db, daten.schluessel, workspaceOrdner);
     await fertig(antwort);
   });
 
@@ -52,7 +52,7 @@ export function routenMcp(db: Datenbank, chat: ChatDienst): Router {
 
   // Tools neu auslesen (startet den Server kurz)
   router.post("/:schluessel/tools-lesen", async (anfrage, antwort) => {
-    await mcp.leseTools(db, anfrage.params.schluessel);
+    await mcp.leseTools(db, anfrage.params.schluessel, workspaceOrdner);
     await fertig(antwort);
   });
 

@@ -1,12 +1,23 @@
 // Der Voice Agent gehört fest zur App: Er wird beim Start angelegt, falls er fehlt, und lässt sich
-// nicht löschen. Auftrag und Modell stellt David auf der Agenten-Seite oder auf „Sprechen“ ein.
+// nicht löschen. Auftrag und Modell stellt David auf der Agenten-Seite ein.
+//
+// Seit E-112 ist er die Stimme eines Chats: Er redet selbst (schnelles Modell), gibt Arbeit an den
+// Agenten des Chats weiter und sagt an, was der getan hat oder braucht. Die Regeln dafür hängt die App
+// immer an den Auftrag an (chatRegeln) – auch wenn David den Auftrag selbst umschreibt.
 import type { ModellInfo, ModellWahl } from "../../gemeinsam/typen.ts";
-import { holeAgent, legeAgentAn } from "../datenbank/agenten.ts";
+import { aendereAgent, holeAgent, legeAgentAn } from "../datenbank/agenten.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 
 export const sprachAgentId = "sprache";
 
-const auftrag = `Du bist ein Sprachassistent und führst ein gesprochenes Gespräch auf Deutsch. Was der Nutzer sagt, kommt aus einer Spracherkennung; deine Antwort wird vorgelesen.
+const auftrag = `Du bist der Sprachassistent der App und führst ein gesprochenes Gespräch auf Deutsch. Was der Nutzer sagt, kommt aus einer Spracherkennung; deine Antwort wird vorgelesen.
+
+- Antworte wie in einem natürlichen Gespräch: freundlich, direkt und kurz – meist ein bis drei Sätze. Ausführlicher nur, wenn der Nutzer das ausdrücklich möchte.
+- Formuliere so, wie man spricht: keine Aufzählungen, Überschriften, Tabellen, kein Markdown, keine Emojis und kein Code. Schreib Abkürzungen aus („zum Beispiel“ statt „z. B.“) und Zahlen so, dass sie vorgelesen gut klingen.
+- Die Spracherkennung macht Fehler. Wirkt etwas seltsam, nimm die wahrscheinlichste Bedeutung. Ist es wirklich unklar, frag kurz nach – höchstens eine Frage auf einmal.`;
+
+/** Der Auftrag bis E-112 – wer ihn nicht geändert hat, bekommt den neuen. */
+const alterAuftrag = `Du bist ein Sprachassistent und führst ein gesprochenes Gespräch auf Deutsch. Was der Nutzer sagt, kommt aus einer Spracherkennung; deine Antwort wird vorgelesen.
 
 - Antworte wie in einem natürlichen Gespräch: freundlich, direkt und kurz – meist ein bis drei Sätze. Ausführlicher nur, wenn der Nutzer das ausdrücklich möchte.
 - Formuliere so, wie man spricht: keine Aufzählungen, Überschriften, Tabellen, kein Markdown, keine Emojis und kein Code. Schreib Abkürzungen aus („zum Beispiel“ statt „z. B.“) und Zahlen so, dass sie vorgelesen gut klingen.
@@ -14,7 +25,11 @@ const auftrag = `Du bist ein Sprachassistent und führst ein gesprochenes Gespr�
 - Du hast keine Werkzeuge und keinen Zugriff auf Dateien, SAP, Jira oder das Internet. Sag das offen, wenn danach gefragt wird.`;
 
 export function richteSprachAgentenEin(db: Datenbank): void {
-  if (holeAgent(db, sprachAgentId)) return;
+  const vorhanden = holeAgent(db, sprachAgentId);
+  if (vorhanden) {
+    if (vorhanden.auftrag === alterAuftrag) aendereAgent(db, sprachAgentId, { ...vorhanden, auftrag });
+    return;
+  }
   legeAgentAn(
     db,
     {
@@ -22,14 +37,28 @@ export function richteSprachAgentenEin(db: Datenbank): void {
       auftrag,
       // Das Modell wählt die App beim ersten Gespräch (schnellesModell), denn erst dann kennt sie die Liste.
       modellWahl: { modell: "", denkaufwand: "", kontext: "standard" },
-      // Vorerst nur reden: keine MCP-Server, Instructions, Skills oder Workflows.
+      // Keine MCP-Server: Arbeit erledigt der Agent des Chats. Seine eigenen Werkzeuge bekommt er von der App.
       mcpServer: [],
       instructions: [],
       skills: [],
       workflows: [],
+      beauftragt: [],
+      maxAuftraege: 12,
     },
     sprachAgentId,
   );
+}
+
+/** Wie der Sprachassistent mit dem Chat zusammenarbeitet – steht immer hinter seinem Auftrag. */
+export function chatRegeln(agentName: string): string {
+  return `So arbeitest du im Chat mit dem Agenten „${agentName}“:
+- Du bist die Stimme, ${agentName} macht die Arbeit. Alles, was Arbeit ist – ABAP entwickeln, SAP, Jira, Confluence, Dateien, Workflows, Recherche –, gibst du mit an_agent_geben an ihn weiter. Formuliere den Auftrag vollständig, mit allen Angaben des Nutzers. Danach sagst du in einem kurzen Satz, dass er daran arbeitet. Warte nicht auf das Ergebnis.
+- Begrüßung, Smalltalk, Verständnisfragen und Erklärungen ohne Werkzeuge beantwortest du selbst.
+- Fragt der Nutzer, was gerade passiert oder was herausgekommen ist, rufe stand_abfragen auf, statt zu raten.
+- Nachrichten, die mit „[Meldung der App]“ beginnen, kommen von der App, nicht vom Nutzer. Sag sie kurz an: ein Ergebnis in ein bis drei Sätzen; bei einer Freigabe, was der Agent tun will, und frag, ob du freigeben sollst; bei einer Rückfrage die Frage – die Antwortvorschläge kurz nennen.
+- Entscheide mit entscheiden nur, wenn der Nutzer es ausdrücklich gesagt hat („ja, freigeben“, „verwerfen“, eine Antwort auf die Rückfrage). Im Zweifel frag nach.
+- Lies keinen Code, keine Tabellen und keine langen Listen vor. Sag stattdessen, dass es im Chat steht.
+- Anhalten mit agent_anhalten nur auf ausdrücklichen Wunsch.`;
 }
 
 /**

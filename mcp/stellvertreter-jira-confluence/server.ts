@@ -14,6 +14,19 @@ const tickets: Record<string, { titel: string; status: string; beschreibung: str
     status: "Offen",
     beschreibung: "Für ZCL_KUNDEN_SERVICE eine Confluence-Seite mit Zweck und Methoden anlegen.",
   },
+  // Für den Referenz-Workflow „Jira Ticket Quality Check“: ein klares und ein vages offenes Ticket
+  "ABAP-125": {
+    titel: "Lieferdatum im Auftragsreport",
+    status: "Offen",
+    beschreibung:
+      "Report ZSD_AUFTRAEGE soll je Position das bestätigte Lieferdatum (VBEP-EDATU) als neue Spalte nach der Menge zeigen. " +
+      "Akzeptanz: Spalte erscheint, ist sortierbar, leer bei Positionen ohne Einteilung.",
+  },
+  "ABAP-126": {
+    titel: "Performance verbessern",
+    status: "Offen",
+    beschreibung: "Das Programm ist zu langsam. Bitte schneller machen.",
+  },
 };
 
 const statusWerte = ["Offen", "In Arbeit", "Review", "Erledigt"];

@@ -1,9 +1,11 @@
 // Einstieg: npm start
-import { richteAdtEin } from "./adt/adt-einrichten.ts";
+import path from "node:path";
+import { adtOrdner, richteAdtEin } from "./adt/adt-einrichten.ts";
 import { AenderungenDienst } from "./adt/aenderungen-dienst.ts";
 import { ladeKonfiguration } from "./adt/adt-konfiguration.ts";
 import { SsoAnmeldung } from "./adt/sso-anmeldung.ts";
 import { richteStandardAgentenEin } from "./agenten/agenten-dienst.ts";
+import { ChatAuftraege } from "./beauftragung/chat-auftraege.ts";
 import { ChatDienst } from "./chat/chat-dienst.ts";
 import { oeffneDatenbank } from "./datenbank/datenbank.ts";
 import { ladeEinstellungen } from "./einstellungen.ts";
@@ -13,6 +15,7 @@ import { McpAufrufer } from "./mcp/mcp-aufrufer.ts";
 import { richteStellvertreterEin } from "./mcp/stellvertreter.ts";
 import { PostfachDienst } from "./postfach/postfach-dienst.ts";
 import { WorkflowDienst } from "./workflows/workflow-dienst.ts";
+import { beispiele } from "./workflows/beispiel.ts";
 import { richteOrdnerEin } from "./workflows/workflow-ordner.ts";
 import { SprachDienst } from "./sprache/sprach-dienst.ts";
 import { richteSprachAgentenEin } from "./sprache/sprach-agent.ts";
@@ -20,28 +23,31 @@ import { Zeitsteuerung } from "./workflows/zeitsteuerung.ts";
 
 const einstellungen = ladeEinstellungen();
 const db = oeffneDatenbank(einstellungen.datenOrdner);
-await richteStellvertreterEin(db);
+await richteStellvertreterEin(db, einstellungen.workspaceOrdner);
 // Danach, damit der Standard-Agent beim allerersten Start auch die Stellvertreter bekommt.
 richteStandardAgentenEin(db, einstellungen);
-// Der Voice Agent wird immer mitgeliefert (Seite „Sprechen“).
+// Der Voice Agent wird immer mitgeliefert (Sprechen im Chat).
 richteSprachAgentenEin(db);
 // ADT-MCP (mcp/adt/) als eingebauter Server; er bekommt keinen Agenten automatisch.
 const adtSchluessel = await richteAdtEin(db, einstellungen);
 // Die SSO-Anmeldung am SAP-System gibt es einmal für alle ADT-MCP-Prozesse.
-const sso = new SsoAnmeldung(() => ladeKonfiguration(db));
+const sso = new SsoAnmeldung(() => ladeKonfiguration(db), path.join(adtOrdner(einstellungen), "edge-profil"));
 // Ruft MCP-Tools ohne Agent auf: in der Simulation und beim Freigeben im Postfach
 const aufrufer = new McpAufrufer();
 const laufzeit = await erstelleLaufzeit(einstellungen, aufrufer);
 const chat = new ChatDienst(db, laufzeit, einstellungen);
 const postfach = new PostfachDienst(db, chat, aufrufer);
-// Workflows (Phase 4): Dateien im Workflow-Ordner, Läufe in der Datenbank, Start auch nach Zeitplan
-richteOrdnerEin(einstellungen.workflowOrdner);
+// Workflows: Dateien im Workflow-Ordner, Läufe in der Datenbank, Start auch nach Zeitplan. Beim ersten
+// Start entstehen die drei Beispiel-Workflows.
+richteOrdnerEin(einstellungen.workflowOrdner, beispiele());
 const workflows = new WorkflowDienst(db, einstellungen.workflowOrdner, chat, aufrufer);
+// Orchestratoren im Chat: agent_beauftragen für Agenten, die andere beauftragen dürfen
+new ChatAuftraege(db, chat);
 const zeitsteuerung = new Zeitsteuerung(workflows.zeitplanQuelle());
 // Vergleich und Rückgängig für Änderungen des ADT-MCP im Chat
 const aenderungen = new AenderungenDienst(db, einstellungen, chat, aufrufer);
-// Sprechen: Erkennung und Stimme lokal; fehlende Modelle lädt die App beim Start im Hintergrund.
-const sprache = new SprachDienst(db, laufzeit, einstellungen);
+// Sprechen im Chat: Erkennung und Stimme lokal; fehlende Modelle lädt die App beim Start im Hintergrund.
+const sprache = new SprachDienst(db, laufzeit, einstellungen, chat, postfach);
 sprache.ladeModelleImHintergrund();
 const { app, vite } = await erstelleHttpServer(
   einstellungen,
@@ -59,7 +65,7 @@ const server = app.listen(einstellungen.port, "127.0.0.1", () => {
   console.log(`ABAP-HARNESS läuft: http://localhost:${einstellungen.port}`);
   console.log(`Modus: ${laufzeit.name}   Workspace: ${einstellungen.workspaceOrdner}`);
   // Läufe, die beim Beenden liefen, sind unterbrochen (lassen sich fortsetzen); ihre offenen
-  // Freigaben sind hinfällig. Danach kommt dran, was im Chat noch in der Warteschlange lag.
+  // Freigaben bleiben bestehen. Danach kommt dran, was im Chat noch in der Warteschlange lag.
   workflows.raeumeNachNeustartAuf();
   chat.starte();
   zeitsteuerung.starte();

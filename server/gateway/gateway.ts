@@ -5,8 +5,13 @@
 //
 // Freigabe im Chat (E-54): Der Aufruf wartet, bis David entschieden hat. Gibt er frei, läuft das
 // Tool ganz normal und der Agent bekommt das echte Ergebnis.
-// Freigabe ohne David (Workflows, später): Der Aufruf wird nicht ausgeführt, sondern als Vorschlag
-// abgelegt, und der Agent arbeitet weiter (E-44, E-45).
+// In Workflows wartet der Aufruf ebenso (E-72). Lehnt David dort ab, erfährt der Agent es als Ergebnis
+// des Aufrufs und reagiert darauf – der Lauf geht weiter (im Chat dagegen endet die Aufgabe). Ebenso bei
+// Agenten, die ein Orchestrator im Chat beauftragt hat.
+// Probelauf eines Workflows: Was sonst ohne Rückfrage liefe (erlauben, melden), braucht eine Freigabe –
+// außer bei Tools, die laut Server nur lesen (MCP-Angabe readOnlyHint).
+// Der frühere Weg ohne Warten (Vorschlag ablegen, weiterarbeiten, E-44/E-45) ist ausgebaut: Jeder
+// Aufruf wartet, im Chat wie im Workflow.
 import type { Ereignis, ToolRegel } from "../../gemeinsam/typen.ts";
 import { hatServer } from "../datenbank/agenten.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
@@ -35,10 +40,14 @@ export interface GatewayKontext {
   /** Für die Anzeige im Chat, wenn ein Vorschlag oder eine Meldung entsteht. */
   melde: (ereignis: Ereignis) => void;
   /**
-   * Nur im Chat: wartet, bis David über den Vorschlag entschieden hat. Fehlt es (Workflow),
-   * wird nicht gewartet, sondern der Vorschlag abgelegt und der Aufruf abgelehnt.
+   * Wartet, bis David über den Vorschlag entschieden hat (im Chat oder im Postfach). Fehlt nur, wo das
+   * Gateway bloß Regeln nachschlägt (Postfach-Dienst, Sprechen) – ein Aufruf mit Freigabe wird dort abgelehnt.
    */
   warteAufNutzer?: (nr: number) => Promise<NutzerEntscheidung>;
+  /** Workflow oder Auftrag eines Orchestrators: Eine Ablehnung beendet nicht die Aufgabe, der Agent soll darauf reagieren. */
+  reagiertSelbst?: boolean;
+  /** Probelauf eines Workflows: jedes verändernde Tool nur mit Freigabe */
+  probelauf?: boolean;
 }
 
 export class ToolGateway {
@@ -67,10 +76,17 @@ export class ToolGateway {
 
   regel(adresse: ToolAdresse): ToolRegel {
     // Ein Server, der nicht (mehr) eingetragen ist, hat keine Regeln – also gesperrt.
-    if (!holeServer(this.kontext.db, adresse.server)) return "verbieten";
+    const server = holeServer(this.kontext.db, adresse.server);
+    if (!server) return "verbieten";
     // Ebenso ein Server, den der Agent nicht benutzen darf (Agenten-Seite).
     if (!hatServer(this.kontext.db, this.kontext.agentId, adresse.server)) return "verbieten";
-    return regelFuer(this.kontext.db, this.kontext.agentId, adresse.server, adresse.tool);
+    const regel = regelFuer(this.kontext.db, this.kontext.agentId, adresse.server, adresse.tool);
+    if (this.kontext.probelauf && (regel === "erlauben" || regel === "melden")) {
+      // Unbekannte Tools (nie ausgelesen) gelten als verändernd – im Zweifel lieber fragen.
+      const nurLesend = server.tools.find((t) => t.name === adresse.tool)?.nurLesend === true;
+      if (!nurLesend) return "freigabe";
+    }
+    return regel;
   }
 
   /**
@@ -85,17 +101,23 @@ export class ToolGateway {
         return { ausfuehren: true };
 
       case "freigabe": {
+        if (!this.kontext.warteAufNutzer) return { ausfuehren: false, grund: `Nicht ausgeführt: ${name} braucht eine Freigabe, und hier kann niemand freigeben.` };
         const nr = this.legeAb("freigabe", adresse, argumente, undefined, aufrufId);
-        const { warteAufNutzer } = this.kontext;
-        if (!warteAufNutzer) return { ausfuehren: false, grund: ohneNutzerAbgelegt(nr) };
-
-        const entscheidung = await warteAufNutzer(nr);
+        const entscheidung = await this.kontext.warteAufNutzer(nr);
         if (entscheidung.art === "freigegeben") {
           this.freigegeben.set(aufrufId ?? name, nr);
           this.durchlassen.set(name, (this.durchlassen.get(name) ?? 0) + 1);
           return { ausfuehren: true };
         }
         if (entscheidung.art === "verworfen") {
+          if (this.kontext.reagiertSelbst) {
+            return {
+              ausfuehren: false,
+              grund:
+                `Nicht ausgeführt: Der Nutzer hat Vorschlag #${nr} abgelehnt. Wiederhole den Aufruf nicht und suche keinen anderen Weg dafür. ` +
+                `Mach ohne diesen Schritt weiter, soweit das sinnvoll ist, und sage in deinem Ergebnis deutlich, dass er abgelehnt wurde.`,
+            };
+          }
           return { ausfuehren: false, grund: `Nicht ausgeführt: Der Nutzer hat Vorschlag #${nr} verworfen. Die Aufgabe ist abgebrochen.` };
         }
         return {
@@ -164,15 +186,4 @@ export class ToolGateway {
     });
     return nr;
   }
-}
-
-/** Was der Agent erfährt, wenn niemand auf den Vorschlag wartet (Workflow). */
-function ohneNutzerAbgelegt(nr: number): string {
-  return (
-    `Nicht ausgeführt: Der Aufruf ist als Vorschlag #${nr} abgelegt und wartet auf Freigabe durch den Nutzer. ` +
-    `Wiederhole ihn nicht – nach der Freigabe führt die Plattform ihn selbst aus. ` +
-    `Ist deine Aufgabe damit erledigt, schließe mit einer kurzen Zusammenfassung ab und nenne Vorschlag #${nr}. ` +
-    `Brauchst du das Ergebnis, um weiterzumachen, erledige erst alles, was nicht davon abhängt, ` +
-    `rufe dann auf_freigabe_warten mit vorschlag ${nr} auf und beende deine Antwort.`
-  );
 }

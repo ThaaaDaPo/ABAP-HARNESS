@@ -170,7 +170,7 @@ bestätigt. Nicht einzeln zurückgemeldet:
 - Regel *verbieten* auf *erlauben* zurückgestellt: Das Tool wird erst angeboten, wenn die
   Sitzung neu aufgebaut wird. Das passiert automatisch bei der nächsten Nachricht, sofern der
   Agent gerade nicht arbeitet.
-- MCP-Server über HTTP werden noch nicht unterstützt.
+- ~~MCP-Server über HTTP werden noch nicht unterstützt.~~ → erledigt 2026-12-07 ([13](13-luecken-geschlossen.md)).
 
 ## Stand Schritt 3 (2026-11-24)
 
@@ -423,9 +423,9 @@ Regeln stellt David in der App ein.
 
 ### Bekannte Lücken nach Schritt 3
 
-- Darstellung je Typ (Confluence-Vorschau, Jira-Statuswechsel) fehlt; Argumente stehen als JSON.
-- Postfach ohne Filter und Suche.
-- Keine Übergabenotiz (V-10, Weg 2): Wiederaufnahme nur über die gespeicherte Sitzung.
+- ~~Darstellung je Typ (Confluence-Vorschau, Jira-Statuswechsel) fehlt; Argumente stehen als JSON.~~ → erledigt 2026-12-07 ([13](13-luecken-geschlossen.md)).
+- ~~Postfach ohne Filter und Suche.~~ → erledigt 2026-12-07 ([13](13-luecken-geschlossen.md)).
+- ~~Keine Übergabenotiz (V-10, Weg 2): Wiederaufnahme nur über die gespeicherte Sitzung.~~ → erledigt 2026-12-07 ([13](13-luecken-geschlossen.md)).
 - Änderungsmeldungen mit Vorher/Nachher und „Rückgängig“ (E-31) kommen mit ADT in Phase 3.
 - Abbrechen hinterlässt weiterhin keinen Hinweis im Verlauf.
 
@@ -588,12 +588,12 @@ Verbrauchs- und Einrichtungsseite, Markdown mit eingeschleustem HTML/Script/`jav
 
 ### Bekannte Lücken nach Schritt 4
 
-- Parallele Chats teilen sich den Workspace-Ordner – zwei Chats können dieselbe Datei ändern
-  (SAP-Objekte schützt die Sperre in SAP).
-- Der Verbrauch eines Laufs erscheint erst, wenn der Lauf fertig ist, nicht live.
-- Instructions und Skills lassen sich in der App nicht löschen oder umbenennen.
+- ~~Parallele Chats teilen sich den Workspace-Ordner – zwei Chats können dieselbe Datei ändern
+  (SAP-Objekte schützt die Sperre in SAP).~~ → Arbeitsordner je Aufgabe, erledigt 2026-12-07 ([13](13-luecken-geschlossen.md)).
+- ~~Der Verbrauch eines Laufs erscheint erst, wenn der Lauf fertig ist, nicht live.~~ → erledigt 2026-12-07 ([13](13-luecken-geschlossen.md)).
+- ~~Instructions und Skills lassen sich in der App nicht löschen oder umbenennen.~~ → erledigt 2026-12-07 ([13](13-luecken-geschlossen.md)).
 - Das verschwindende Eingabefeld (Nachprüfung) ließ sich hier nicht nachstellen.
-- Weiter offen aus Schritt 3: Darstellung je Typ (Confluence-Vorschau, Jira-Statuswechsel).
+- ~~Weiter offen aus Schritt 3: Darstellung je Typ (Confluence-Vorschau, Jira-Statuswechsel).~~ → erledigt 2026-12-07 ([13](13-luecken-geschlossen.md)).
 
 ### Pakete für Nexus (neu in Schritt 4)
 

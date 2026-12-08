@@ -15,6 +15,7 @@ import type { AenderungenDienst } from "../adt/aenderungen-dienst.ts";
 import type { SsoAnmeldung } from "../adt/sso-anmeldung.ts";
 import { routenAdt } from "./routen-adt.ts";
 import { routenAgenten } from "./routen-agenten.ts";
+import { routenArbeitsordner } from "./routen-arbeitsordner.ts";
 import { routenAufgaben } from "./routen-aufgaben.ts";
 import { routenInstructions } from "./routen-instructions.ts";
 import { routenMcp } from "./routen-mcp.ts";
@@ -36,7 +37,8 @@ export async function erstelleHttpServer(
   sprache: SprachDienst,
 ) {
   const app = express();
-  app.use(express.json({ limit: "2mb" }));
+  // Groß genug für angehängte Dateien als Base64 (zusammen höchstens 60 MB, siehe dateien/ablage.ts)
+  app.use(express.json({ limit: "80mb" }));
 
   app.get("/api/status", (_anfrage, antwort) => {
     const status: StatusAntwort = { modus: einstellungen.modus, workspaceOrdner: einstellungen.workspaceOrdner };
@@ -51,12 +53,13 @@ export async function erstelleHttpServer(
   app.use("/api/aufgaben", routenAufgaben(db, chat, postfach));
   app.use("/api/agenten", routenAgenten(db, chat));
   app.use("/api/instructions", routenInstructions(db, chat, einstellungen.instructionsOrdner));
-  app.use("/api/mcp", routenMcp(db, chat));
+  app.use("/api/mcp", routenMcp(db, chat, einstellungen.workspaceOrdner));
   app.use("/api/adt", routenAdt(db, einstellungen, chat, adt.sso, adt.schluessel, adt.aenderungen));
   app.use("/api/postfach", routenPostfach(postfach));
-  app.use("/api/workflows", routenWorkflows(workflows, einstellungen.workflowOrdner, chat));
+  app.use("/api/workflows", routenWorkflows(workflows, einstellungen.workflowOrdner, chat, einstellungen.workspaceOrdner));
   app.use("/api/workflow-laeufe", routenLaeufe(workflows, db));
   app.use("/api/sprache", routenSprache(sprache));
+  app.use("/api/arbeitsordner", routenArbeitsordner(db, einstellungen.workspaceOrdner));
 
   app.get("/api/verbrauch", (_anfrage, antwort) => {
     antwort.json(verbrauchsUebersicht(db));

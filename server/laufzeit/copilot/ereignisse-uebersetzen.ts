@@ -11,6 +11,21 @@ export function uebersetze(ereignis: SessionEvent): Ereignis[] {
       if (ereignis.data.parentToolCallId) return [];
       return [{ art: "agent_schreibt", textTeil: ereignis.data.deltaContent }];
 
+    // Denken des Modells (Reasoning): live Stück für Stück, am Ende der ganze Gedankengang zum Speichern.
+    // Wie beim Text blenden wir Unteragenten aus (agentId gesetzt).
+    case "assistant.reasoning_delta":
+      if (ereignis.agentId || !ereignis.data.deltaContent) return [];
+      return [{ art: "agent_denkt", textTeil: ereignis.data.deltaContent }];
+
+    case "assistant.reasoning":
+      if (ereignis.agentId || !ereignis.data.content.trim()) return [];
+      return [{ art: "gedanke", text: ereignis.data.content }];
+
+    // Ein kurzer Satz, was der Agent gerade vorhat – für die Zeile „aktuelle Aktion“ im Chat
+    case "assistant.intent":
+      if (ereignis.agentId || !ereignis.data.intent.trim()) return [];
+      return [{ art: "absicht", text: ereignis.data.intent }];
+
     case "assistant.message":
       if (ereignis.data.parentToolCallId || !ereignis.data.content.trim()) return [];
       return [{ art: "agent_nachricht", text: ereignis.data.content }];

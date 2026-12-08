@@ -1,4 +1,4 @@
-// MCP-Server-Seite: links die eingetragenen Server, rechts der gewählte mit Startbefehl und Tools.
+// MCP-Server-Seite: links die eingetragenen Server, rechts der gewählte mit Startbefehl bzw. Adresse und Tools.
 // Welcher Agent welchen Server benutzen darf und mit welchen Regeln, steht auf der Agenten-Seite.
 import { useEffect, useState } from "react";
 import type { McpServer, McpServerDaten } from "../../gemeinsam/typen.ts";
@@ -129,7 +129,9 @@ export function McpSeite() {
             ) : (
               <div className="server-kopf">
                 <code>
-                  {aktuell.befehl} {aktuell.argumente.join(" ")}
+                  {aktuell.art === "http" || aktuell.art === "sse"
+                    ? `${aktuell.art.toUpperCase()} ${aktuell.url}`
+                    : `${aktuell.befehl} ${aktuell.argumente.join(" ")}`}
                 </code>
                 <div className="knopfreihe">
                   <button className="knopf" onClick={() => aendere(() => api.leseMcpTools(aktuell.schluessel))} disabled={beschaeftigt}>

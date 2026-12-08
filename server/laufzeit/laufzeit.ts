@@ -29,11 +29,6 @@ export interface SitzungsEinstellungen {
   /** Namen der Skills, die dieser Agent nicht benutzen soll (nicht zugeordnet) */
   abgeschalteteSkills: string[];
   /**
-   * Freigaben und Rückfragen warten im Aufruf auf David (E-54) – im Chat und in KI-Schritten von
-   * Workflows. Sonst (alte Aufgaben ohne Lauf) wird der Vorschlag abgelegt und der Agent arbeitet weiter.
-   */
-  wartetImAufruf: boolean;
-  /**
    * Voice Agent: nur reden. Keine Tools, keine MCP-Server, keine Skills; der Auftrag ersetzt den
    * Systemprompt von Copilot ganz (kürzer = schnellere Antwort, und er ist aufs Programmieren ausgelegt).
    */
@@ -46,8 +41,11 @@ export type EreignisEmpfaenger = (ereignis: Ereignis) => void;
 export interface AgentenSitzung {
   /** Damit lässt sich die Sitzung später fortsetzen. */
   readonly id: string;
-  /** Schickt eine Nachricht und kehrt zurück, wenn der Agent fertig ist. */
-  sende(text: string): Promise<void>;
+  /**
+   * Schickt eine Nachricht und kehrt zurück, wenn der Agent fertig ist. `bilder`: absolute Pfade von
+   * Bildern (PNG, JPEG, GIF, WebP), die als Bild ans Modell gehen.
+   */
+  sende(text: string, bilder?: string[]): Promise<void>;
   abbrechen(): Promise<void>;
   /** Gibt die Sitzung im Speicher frei. Sie bleibt gespeichert und kann fortgesetzt werden. */
   trennen(): Promise<void>;

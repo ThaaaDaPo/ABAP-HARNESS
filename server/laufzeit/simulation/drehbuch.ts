@@ -12,7 +12,9 @@ export type DrehbuchSchritt =
   | { tool: string; argumente: unknown; ergebnis?: string; fehlgeschlagen?: boolean }
   /** Schreibt eine Datei im Workspace – wie das Datei-Werkzeug von Copilot (z. B. ausgecheckten ABAP-Code ändern) */
   | { datei: string; inhalt: string }
-  | { warten: number };
+  | { warten: number }
+  /** Das Modell denkt nach (Reasoning) – erscheint im Chat im Prozess, nicht in der Antwort */
+  | { denken: string };
 
 interface DrehbuchEintrag {
   beschreibung: string;

@@ -38,4 +38,12 @@ export class WartendeEntscheidungen {
   vonAufgabe(aufgabeId: string): number[] {
     return [...this.wartend].filter(([, w]) => w.aufgabeId === aufgabeId).map(([nr]) => nr);
   }
+
+  /**
+   * Nummern, auf die ein Aufruf dieser Aufgabe wartet – auch wenn David woanders entscheidet (Workflow
+   * aus dem Chat, beauftragter Agent). Gebraucht, wenn genau diese Aufgabe abgebrochen wird.
+   */
+  vonHerkunft(herkunftId: string): number[] {
+    return [...this.wartend].filter(([, w]) => w.herkunftId === herkunftId).map(([nr]) => nr);
+  }
 }

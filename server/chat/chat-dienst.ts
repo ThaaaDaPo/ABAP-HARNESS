@@ -8,13 +8,19 @@
 // Freigaben und Rückfragen im Chat (E-54): Der Agent wartet mitten im Tool-Aufruf auf David. Hat
 // David entschieden, geht der Aufruf an genau der Stelle weiter.
 //
-// Workflows (Phase 4): KI-Schritte sind ebenfalls Aufgaben und laufen hier (arbeiteAn). Ihre Freigaben
-// warten genauso im Aufruf – entschieden wird im Postfach oder, wenn ein Agent den Workflow im Chat
-// gestartet hat, in diesem Chat (E-68).
+// Workflows: Agenten und Orchestratoren eines Laufs sind ebenfalls Aufgaben und laufen hier (arbeiteAn).
+// Ihre Freigaben warten genauso im Aufruf – entschieden wird im Postfach oder, wenn ein Agent den
+// Workflow im Chat gestartet hat, in diesem Chat (E-68). Lehnt David dort ab, endet nicht die Aufgabe:
+// Der Agent erfährt es als Ergebnis des Aufrufs und reagiert darauf.
+//
+// Aufträge im Chat: Ein Orchestrator (Agent, der andere beauftragen darf) gibt Agenten Aufträge. Jeder
+// beauftragte Agent arbeitet als eigene Aufgabe mit Herkunft "auftrag"; seine Freigaben erscheinen im
+// Chat des Orchestrators und werden wie im Workflow behandelt (Ablehnen → er reagiert selbst). Bricht
+// David den Chat ab oder löscht ihn, gilt das auch für die beauftragten Agenten.
 import { randomUUID } from "node:crypto";
 import type { AufgabenStatus, Ereignis, ModellInfo, ModellWahl } from "../../gemeinsam/typen.ts";
 import { holeAgent, standardAgentId } from "../datenbank/agenten.ts";
-import { chatDesLaufs } from "../datenbank/workflow-laeufe.ts";
+import { chatDesLaufs, istProbelauf } from "../datenbank/workflow-laeufe.ts";
 import * as aufgaben from "../datenbank/aufgaben.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import { holeEreignisse, sollGespeichertWerden, speichereEreignis } from "../datenbank/ereignisse.ts";
@@ -25,23 +31,48 @@ import * as warteschlange from "../datenbank/warteschlange.ts";
 import { ToolGateway } from "../gateway/gateway.ts";
 import type { Einstellungen } from "../einstellungen.ts";
 import { instructionsText, skillsFuerSitzung } from "../instructions/instructions-ordner.ts";
+import { arbeitsordnerDer, loescheArbeitsordner } from "../arbeitsordner/arbeitsordner.ts";
+import { legeDateiAb, type Abgelegt } from "../dateien/ablage.ts";
+import { anhangsText } from "../dateien/anhang-text.ts";
 import type { AgentenLaufzeit, AgentenSitzung, SitzungsEinstellungen } from "../laufzeit/laufzeit.ts";
 import { WartendeEntscheidungen, type NutzerEntscheidung } from "../postfach/entscheidungen.ts";
 import { erstellePlattformTools, type PlattformTool } from "../postfach/plattform-tools.ts";
 import { Fehler } from "../fehler.ts";
 import { meldeUebersicht, verteile } from "./live-verteiler.ts";
+import { uebergabenotiz } from "./uebergabenotiz.ts";
 
 const neuerTitel = "Neuer Chat";
 
-/** Was die Workflows dem Chat-Dienst hinzufügen. Steht als Schnittstelle hier, damit es keinen Kreis gibt. */
+/** Ereignisse, die im Ablauf-Baum etwas ändern (nicht: Text-Stücke beim Schreiben, Modell, Verbrauch) */
+const ablaufRelevant = new Set<Ereignis["art"]>(["tool_start", "tool_ende", "agent_nachricht", "postfach", "postfach_aktion", "abbruch", "fehler", "status"]);
+
+/**
+ * Was Workflows und Aufträge dem Chat-Dienst hinzufügen. Steht als Schnittstelle hier, damit es keinen
+ * Kreis gibt. Es kann mehrere geben (Workflows, Aufträge im Chat).
+ */
 export interface ChatErgaenzung {
-  /** Zusätzliche Tools der Sitzung (workflow_starten, ergebnis_melden …) */
+  /** Zusätzliche Tools der Sitzung (workflow_starten, ergebnis_melden, agent_beauftragen …) */
   zusatzWerkzeuge(aufgabe: aufgaben.AufgabeIntern): PlattformTool[];
   /** Nach jedem gemeldeten Modellaufruf, z. B. für das Credit-Limit eines Laufs */
-  verbrauchGemeldet(aufgabeId: string): void;
+  verbrauchGemeldet?(aufgabeId: string): void;
+  /** Vorgaben für die Sitzung (zusätzlicher Text). Es gilt die erste Ergänzung, die welche liefert. */
+  sitzungsVorgaben?(aufgabe: aufgaben.AufgabeIntern): SitzungsVorgaben | null;
+  /** Der Status einer Aufgabe hat sich geändert (z. B. wartet auf David) */
+  statusGeaendert?(aufgabeId: string, status: AufgabenStatus): void;
 }
 
-/** Ergebnis eines Laufs für einen KI-Schritt */
+export interface SitzungsVorgaben {
+  /** Ersetzt den Auftrag des Agenten (ersetzeAuftrag) oder wird angehängt */
+  systemText: string;
+  ersetzeAuftrag: boolean;
+}
+
+/** Workflow oder Auftrag eines Orchestrators: Eine Ablehnung beendet nicht die Aufgabe, der Agent reagiert selbst. */
+function reagiertSelbst(aufgabe: aufgaben.AufgabeIntern | null): boolean {
+  return !!aufgabe && (aufgabe.workflowLauf !== null || aufgabe.herkunft === "auftrag");
+}
+
+/** Ergebnis eines Laufs für einen Workflow-Schritt */
 export interface SchrittAntwort {
   /** Letzte Antwort des Agenten */
   text: string;
@@ -67,7 +98,9 @@ export class ChatDienst {
   private abgebrochenNachLauf = new Set<string>();
   /** Je laufendem Chat: Kennung des Laufs und Agent – damit der Verbrauch einer Nachricht zusammenbleibt */
   private laeufe = new Map<string, { lauf: string; agentId: string }>();
-  private ergaenzung: ChatErgaenzung | null = null;
+  private ergaenzungen: ChatErgaenzung[] = [];
+  /** Übergabenotiz für die nächste Nachricht, wenn die gespeicherte Sitzung nicht fortzusetzen war (V-10) */
+  private uebergaben = new Map<string, string>();
 
   constructor(db: Datenbank, laufzeit: AgentenLaufzeit, einstellungen: Einstellungen) {
     this.db = db;
@@ -75,8 +108,8 @@ export class ChatDienst {
     this.einstellungen = einstellungen;
   }
 
-  setzeErgaenzung(ergaenzung: ChatErgaenzung): void {
-    this.ergaenzung = ergaenzung;
+  ergaenze(ergaenzung: ChatErgaenzung): void {
+    this.ergaenzungen.push(ergaenzung);
   }
 
   /** Nach dem Start: Was beim Beenden lief, bekommt einen Hinweis und seinen Status neu; was eingereiht war, kommt dran. */
@@ -98,10 +131,14 @@ export class ChatDienst {
     return aufgabe;
   }
 
-  /** Löscht den Chat mit Verlauf, Postfach-Einträgen, Warteschlange und gespeicherter Sitzung. */
+  /** Löscht den Chat mit Verlauf, Postfach-Einträgen, Warteschlange, gespeicherter Sitzung und Arbeitsordner. */
   async loescheAufgabe(aufgabeId: string): Promise<void> {
     const aufgabe = aufgaben.holeAufgabe(this.db, aufgabeId);
     if (!aufgabe) throw new Fehler(404, "Aufgabe nicht gefunden");
+    // Die Agenten, die der Orchestrator dieses Chats beauftragt hat, gehören zum Chat
+    for (const auftrag of aufgaben.holeAuftraegeDesChats(this.db, aufgabeId)) {
+      if (this.laufend.has(auftrag.id)) await this.brecheAb(auftrag.id);
+    }
     // Wartet der Agent hier auf David, gilt der Vorschlag als verworfen und der Lauf endet.
     const wartetHier = this.wartetAufDavid(aufgabeId);
     if (this.laufend.has(aufgabeId) && !wartetHier) throw new Fehler(409, "Der Agent arbeitet gerade an diesem Chat. Bitte erst abbrechen.");
@@ -115,6 +152,8 @@ export class ChatDienst {
     if (aufgabe.sitzungId) await this.laufzeit.loescheSitzung(aufgabe.sitzungId).catch(() => {});
 
     aufgaben.loescheAufgabe(this.db, aufgabeId);
+    loescheArbeitsordner(this.einstellungen.workspaceOrdner, aufgabeId);
+    for (const auftrag of aufgaben.holeAuftraegeDesChats(this.db, aufgabeId)) await this.loescheAufgabe(auftrag.id);
     meldeUebersicht({ bereich: "aufgaben" });
     meldeUebersicht({ bereich: "postfach" });
   }
@@ -172,36 +211,60 @@ export class ChatDienst {
     if (wahl.kontext === "lang" && !modell.langerKontext) throw new Fehler(400, `${modell.name} hat keinen langen Kontext.`);
   }
 
-  /**
-   * Nimmt die Nachricht an und reiht sie für den Agenten ein. Kehrt sofort zurück;
-   * was der Agent tut, kommt über die Live-Anzeige.
-   */
-  nimmNachrichtAn(aufgabeId: string, text: string): void {
+  /** Wirft, wenn der Chat gerade keine Nachricht annehmen kann. */
+  private pruefeAnnahme(aufgabeId: string): aufgaben.AufgabeIntern {
     const aufgabe = aufgaben.holeAufgabe(this.db, aufgabeId);
     if (!aufgabe) throw new Fehler(404, "Aufgabe nicht gefunden");
-    // Feste Schritte eines Workflows haben keine KI dahinter – dazu gibt es keinen Änderungswunsch.
-    const alleWartenden = this.entscheidungen.vonAufgabe(aufgabeId);
-    const wartend = alleWartenden.filter((nr) => !holeEintrag(this.db, nr)?.ohneKi);
-    if (alleWartenden.length > 0 && wartend.length === 0) {
-      throw new Fehler(409, "Ein fester Workflow-Schritt wartet auf dich: bitte oben freigeben oder verwerfen. Eine Nachricht ändert daran nichts.");
-    }
+    const wartend = this.entscheidungen.vonAufgabe(aufgabeId);
     if ((this.laufend.has(aufgabeId) && wartend.length === 0) || aufgabe.status === "eingereiht") {
       throw new Fehler(409, "Der Agent ist mit diesem Chat noch beschäftigt. Bitte warten oder abbrechen.");
     }
+    return aufgabe;
+  }
+
+  /**
+   * Angehängte Dateien in den Arbeitsordner des Chats legen und ihren Text auslesen (Office …).
+   * Danach nimmNachrichtAn mit dem Ergebnis aufrufen.
+   */
+  async legeDateienAb(aufgabeId: string, dateien: { name: string; daten: Buffer }[]): Promise<Abgelegt[]> {
+    this.pruefeAnnahme(aufgabeId);
+    const ordner = this.arbeitsordner(aufgabeId);
+    const abgelegt: Abgelegt[] = [];
+    for (const datei of dateien) abgelegt.push(await legeDateiAb(ordner, datei.name, datei.daten));
+    return abgelegt;
+  }
+
+  /**
+   * Nimmt die Nachricht an und reiht sie für den Agenten ein. Kehrt sofort zurück;
+   * was der Agent tut, kommt über die Live-Anzeige. `abgelegt`: angehängte Dateien (legeDateienAb) –
+   * der Agent bekommt ihre Beschreibung und ihren Text hinter der Nachricht, Bilder als Bild.
+   */
+  nimmNachrichtAn(aufgabeId: string, text: string, abgelegt: Abgelegt[] = [], quelle?: "sprache"): void {
+    const aufgabe = this.pruefeAnnahme(aufgabeId);
+    const wartend = this.entscheidungen.vonAufgabe(aufgabeId);
 
     if (aufgabe.titel === neuerTitel) {
-      aufgaben.setzeTitel(this.db, aufgabeId, text.replace(/\s+/g, " ").trim().slice(0, 60));
+      const titel = text || abgelegt.map((a) => a.datei.name).join(", ");
+      aufgaben.setzeTitel(this.db, aufgabeId, titel.replace(/\s+/g, " ").trim().slice(0, 60));
     }
-    this.melde(aufgabeId, { art: "nutzer_nachricht", text });
+    this.melde(aufgabeId, {
+      art: "nutzer_nachricht",
+      text,
+      ...(abgelegt.length > 0 ? { dateien: abgelegt.map((a) => a.datei) } : {}),
+      ...(quelle ? { quelle } : {}),
+    });
+    const fuerAgent = [text, anhangsText(abgelegt)].filter(Boolean).join("\n\n");
+    const bilder = abgelegt.flatMap((a) => (a.bild ? [a.bild] : []));
 
     // Wartet der Agent gerade auf David, ist die Nachricht die Antwort darauf: bei einer Rückfrage
-    // die Antwort, bei einem Vorschlag der Änderungswunsch (E-54).
+    // die Antwort, bei einem Vorschlag der Änderungswunsch (E-54). Bilder gehen dann nicht als Bild mit –
+    // sie liegen aber im Arbeitsordner, und der Text nennt sie.
     if (wartend.length > 0) {
-      for (const nr of wartend) this.entscheide(nr, { art: "antwort", text });
+      for (const nr of wartend) this.entscheide(nr, { art: "antwort", text: fuerAgent });
       return;
     }
 
-    warteschlange.reiheEin(this.db, aufgabeId, this.mitRueckfrageBezug(aufgabeId, text), false);
+    warteschlange.reiheEin(this.db, aufgabeId, this.mitRueckfrageBezug(aufgabeId, fuerAgent), false, bilder);
     this.setzeStatus(aufgabeId, "eingereiht");
     this.arbeiteWeiter();
   }
@@ -237,16 +300,18 @@ export class ChatDienst {
     }
     meldeUebersicht({ bereich: "postfach" });
 
-    // Verworfen: Wer wartet, soll nichts mehr schreiben – laufende Läufe gleich anhalten. Bei einem
-    // Workflow aus dem Chat sind das der Chat und der KI-Schritt, in dem der Aufruf wartet.
-    const betroffen = [...new Set([aufgabeId, wartend.herkunftId])].filter((id) => this.laufend.has(id));
+    // Verworfen im Chat: Wer wartet, soll nichts mehr schreiben – laufende Läufe gleich anhalten.
+    // Wartet der Aufruf in einem Workflow oder bei einem beauftragten Agenten, reagiert der Agent selbst
+    // auf die Ablehnung; der Chat, in dem entschieden wird, wartet ohnehin nur auf dessen Ende.
+    const ausWorkflow = reagiertSelbst(aufgaben.holeAufgabe(this.db, wartend.herkunftId));
+    const betroffen = ausWorkflow ? [] : [...new Set([aufgabeId, wartend.herkunftId])].filter((id) => this.laufend.has(id));
     if (entscheidung.art === "verworfen") for (const id of betroffen) this.abgebrochenNachLauf.add(id);
     wartend.loese(entscheidung);
     if (entscheidung.art === "verworfen") for (const id of betroffen) void this.sitzungen.get(id)?.abbrechen();
     // Hat der Agent mehrere Aufrufe gleichzeitig gestellt, wartet er ggf. noch auf die übrigen.
     if (this.laufend.has(aufgabeId)) this.setzeStatus(aufgabeId, this.wartetAufDavid(aufgabeId) ? "wartet" : "arbeitet");
     else this.aktualisiereStatus(aufgabeId);
-    if (wartend.herkunftId !== aufgabeId && this.laufend.has(wartend.herkunftId) && entscheidung.art !== "verworfen") {
+    if (wartend.herkunftId !== aufgabeId && this.laufend.has(wartend.herkunftId) && (entscheidung.art !== "verworfen" || ausWorkflow)) {
       this.setzeStatus(wartend.herkunftId, "arbeitet");
     }
     return true;
@@ -264,11 +329,24 @@ export class ChatDienst {
     return entscheidung;
   }
 
-  /** Wo über Einträge dieser Aufgabe entschieden wird: im Chat, aus dem ihr Workflow kommt, sonst bei ihr selbst. */
+  /**
+   * Wo über Einträge dieser Aufgabe entschieden wird: im Chat, aus dem ihr Workflow kommt bzw. dessen
+   * Orchestrator sie beauftragt hat – sonst bei ihr selbst.
+   */
   entscheidungsOrt(aufgabeId: string): string {
-    const laufNr = aufgaben.holeAufgabe(this.db, aufgabeId)?.workflowLauf;
-    const chatId = laufNr ? chatDesLaufs(this.db, laufNr) : null;
+    const aufgabe = aufgaben.holeAufgabe(this.db, aufgabeId);
+    const chatId = aufgabe?.elternAufgabe ?? (aufgabe?.workflowLauf ? chatDesLaufs(this.db, aufgabe.workflowLauf) : null);
     return chatId && aufgaben.holeAufgabe(this.db, chatId) ? chatId : aufgabeId;
+  }
+
+  /** Der eigene Arbeitsordner der Aufgabe (<workspace>/aufgaben/<id>) – Grenze für ihre Datei-Werkzeuge. */
+  arbeitsordner(aufgabeId: string): string {
+    return arbeitsordnerDer(this.einstellungen.workspaceOrdner, aufgabeId);
+  }
+
+  /** Kennung des Laufs (eine Nachricht bis der Agent fertig ist), der gerade im Chat steckt – z. B. um Aufträge je Nachricht zu zählen. */
+  aktuellerLauf(aufgabeId: string): string | null {
+    return this.laeufe.get(aufgabeId)?.lauf ?? null;
   }
 
   private wartetAufDavid(aufgabeId: string): boolean {
@@ -289,8 +367,12 @@ export class ChatDienst {
   async brecheAb(aufgabeId: string): Promise<void> {
     if (this.laufend.has(aufgabeId)) {
       this.melde(aufgabeId, { art: "abbruch", text: "Von dir abgebrochen." });
-      // Wartet ein Aufruf auf David, gilt er als verworfen – sonst bliebe er hängen.
-      for (const nr of this.entscheidungen.vonAufgabe(aufgabeId)) this.entscheide(nr, { art: "verworfen" });
+      // Beauftragte Agenten dieses Chats halten zuerst an – sonst arbeiten sie ohne Orchestrator weiter
+      for (const auftrag of aufgaben.holeAuftraegeDesChats(this.db, aufgabeId)) if (this.laufend.has(auftrag.id)) await this.brecheAb(auftrag.id);
+      // Wartet ein Aufruf auf David, gilt er als verworfen – sonst bliebe er hängen. Auch Aufrufe dieser
+      // Aufgabe, über die in einem anderen Chat entschieden wird (einzeln abgebrochener Agent, V-37).
+      const wartend = new Set([...this.entscheidungen.vonAufgabe(aufgabeId), ...this.entscheidungen.vonHerkunft(aufgabeId)]);
+      for (const nr of wartend) this.entscheide(nr, { art: "verworfen" });
       await this.sitzungen.get(aufgabeId)?.abbrechen();
       return;
     }
@@ -323,16 +405,16 @@ export class ChatDienst {
       const naechste = warteschlange.nimmNaechste(this.db, this.laufend);
       if (!naechste) return;
       const aufgabe = aufgaben.holeAufgabe(this.db, naechste.aufgabeId);
-      if (aufgabe) this.starteLauf(aufgabe, naechste.text);
+      if (aufgabe) this.starteLauf(aufgabe, naechste.text, naechste.bilder);
     }
   }
 
   /** Startet den Lauf; das Versprechen ist erfüllt, wenn er fertig ist (Fehler stehen dann im Verlauf). */
-  private starteLauf(aufgabe: aufgaben.AufgabeIntern, text: string): Promise<void> {
+  private starteLauf(aufgabe: aufgaben.AufgabeIntern, text: string, bilder: string[] = []): Promise<void> {
     this.laufend.add(aufgabe.id);
     this.laeufe.set(aufgabe.id, { lauf: randomUUID(), agentId: aufgabe.agentId });
     this.setzeStatus(aufgabe.id, "arbeitet");
-    return this.lasseAgentArbeiten(aufgabe, text)
+    return this.lasseAgentArbeiten(aufgabe, text, bilder)
       .catch((fehler) => this.melde(aufgabe.id, { art: "fehler", meldung: String(fehler?.message ?? fehler) }))
       .finally(() => {
         this.laufend.delete(aufgabe.id);
@@ -343,16 +425,16 @@ export class ChatDienst {
   }
 
   /**
-   * Für KI-Schritte von Workflows: schickt den Text an den Agenten der Aufgabe und wartet, bis er fertig
+   * Für Agenten und Orchestratoren in Workflows: schickt den Text an den Agenten der Aufgabe und wartet, bis er fertig
    * ist. Liefert seine letzte Antwort. Der Verlauf steht wie bei einem Chat in der Aufgabe.
    */
-  async arbeiteAn(aufgabeId: string, text: string): Promise<SchrittAntwort> {
+  async arbeiteAn(aufgabeId: string, text: string, bilder: string[] = []): Promise<SchrittAntwort> {
     const aufgabe = aufgaben.holeAufgabe(this.db, aufgabeId);
     if (!aufgabe) throw new Fehler(404, "Aufgabe nicht gefunden");
     if (this.istBeschaeftigt(aufgabeId)) throw new Fehler(409, "Der Agent arbeitet schon an dieser Aufgabe.");
     this.melde(aufgabeId, { art: "nutzer_nachricht", text });
     const vorher = holeEreignisse(this.db, aufgabeId).at(-1)?.nr ?? 0;
-    await this.starteLauf(aufgabe, text);
+    await this.starteLauf(aufgabe, text, bilder);
 
     const neu = holeEreignisse(this.db, aufgabeId).filter((e) => e.nr > vorher);
     const antwort = neu.findLast((e) => e.art === "agent_nachricht");
@@ -364,7 +446,7 @@ export class ChatDienst {
     };
   }
 
-  /** Nach einem KI-Schritt: Sitzung aus dem Speicher nehmen (bei Copilot hält sie sonst Ressourcen). Sie bleibt gespeichert. */
+  /** Nach einem Workflow-Schritt: Sitzung aus dem Speicher nehmen (bei Copilot hält sie sonst Ressourcen). Sie bleibt gespeichert. */
   async gibSitzungFrei(aufgabeId: string): Promise<void> {
     if (this.laufend.has(aufgabeId)) return;
     const sitzung = this.sitzungen.get(aufgabeId);
@@ -372,13 +454,16 @@ export class ChatDienst {
     await sitzung?.trennen().catch(() => {});
   }
 
-  private async lasseAgentArbeiten(aufgabe: aufgaben.AufgabeIntern, text: string): Promise<void> {
+  private async lasseAgentArbeiten(aufgabe: aufgaben.AufgabeIntern, text: string, bilder: string[]): Promise<void> {
     const sitzung = await this.holeSitzung(aufgabe);
     const agent = this.agentDer(aufgabe);
     this.melde(aufgabe.id, { art: "agent", agentId: agent.id, name: agent.name });
-    // Was David inzwischen ohne den Agenten getan hat (z. B. Rückgängig), steht vor der Nachricht.
+    // Was David inzwischen ohne den Agenten getan hat (z. B. Rückgängig), steht vor der Nachricht –
+    // davor ggf. die Übergabenotiz, wenn die Sitzung neu ist.
     const hinweis = aufgaben.nimmHinweiseFuerAgent(this.db, aufgabe.id);
-    await sitzung.sende(hinweis ? `[Hinweis der App: ${hinweis}]\n\n${text}` : text);
+    const notiz = this.uebergaben.get(aufgabe.id);
+    this.uebergaben.delete(aufgabe.id);
+    await sitzung.sende([notiz, hinweis && `[Hinweis der App: ${hinweis}]`, text].filter(Boolean).join("\n\n"), bilder);
   }
 
   /** Am Ende eines Laufs: was er verbraucht hat, klein unter der Antwort. */
@@ -403,9 +488,22 @@ export class ChatDienst {
 
     const empfaenger = (ereignis: Ereignis) => this.melde(aufgabe.id, ereignis);
     const einstellungen = this.sitzungsEinstellungen(aufgabe);
-    const sitzung = aufgabe.sitzungId
-      ? await this.laufzeit.setzeFort(aufgabe.sitzungId, einstellungen, empfaenger)
-      : await this.laufzeit.starte(einstellungen, empfaenger);
+    let sitzung: AgentenSitzung | null = null;
+    if (aufgabe.sitzungId) {
+      try {
+        sitzung = await this.laufzeit.setzeFort(aufgabe.sitzungId, einstellungen, empfaenger);
+      } catch (fehler) {
+        // Weg 2 (V-10): neue Sitzung, und der Agent bekommt den bisherigen Verlauf als Notiz
+        const grund = String((fehler as Error)?.message ?? fehler);
+        const notiz = uebergabenotiz(holeEreignisse(this.db, aufgabe.id), grund);
+        if (notiz) this.uebergaben.set(aufgabe.id, notiz);
+        this.melde(aufgabe.id, {
+          art: "hinweis",
+          text: `Die bisherige Sitzung ließ sich nicht fortsetzen (${grund}). Der Agent arbeitet in einer neuen Sitzung weiter und bekommt den bisherigen Verlauf als Übergabenotiz.`,
+        });
+      }
+    }
+    sitzung ??= await this.laufzeit.starte(einstellungen, empfaenger);
 
     aufgaben.setzeSitzungId(this.db, aufgabe.id, sitzung.id);
     this.sitzungen.set(aufgabe.id, sitzung);
@@ -438,33 +536,40 @@ export class ChatDienst {
   private sitzungsEinstellungen(aufgabe: aufgaben.AufgabeIntern): SitzungsEinstellungen {
     const aufgabeId = aufgabe.id;
     const agent = this.agentDer(aufgabe);
-    // Im Chat und in KI-Schritten von Workflows warten Freigaben und Rückfragen im Aufruf auf David.
-    // Nur alte Aufgaben ohne Lauf (Herkunft workflow aus der Zeit vor Phase 4) legen ab und arbeiten weiter.
-    const wartetImAufruf = aufgabe.herkunft === "chat" || aufgabe.workflowLauf !== null;
+    // Freigaben und Rückfragen warten immer im Aufruf auf David (E-54). Im Workflow und bei Aufträgen
+    // beendet eine Ablehnung nicht die Aufgabe – der Agent reagiert selbst.
+    const selbst = reagiertSelbst(aufgabe);
+    const probelauf = aufgabe.workflowLauf !== null && istProbelauf(this.db, aufgabe.workflowLauf);
     const kontext = {
       db: this.db,
       aufgabeId,
       melde: (ereignis: Ereignis) => this.melde(aufgabeId, ereignis),
-      ...(wartetImAufruf ? { warteAufNutzer: (nr: number) => this.warteAufEntscheidung(aufgabeId, nr) } : {}),
+      warteAufNutzer: (nr: number) => this.warteAufEntscheidung(aufgabeId, nr),
+      ...(selbst ? { reagiertSelbst: true } : {}),
     };
     // Hat der Chat ein eigenes Modell gewählt, gilt das (E-51); sonst das Standardmodell des Agenten.
     const wahl = aufgabe.modellWahl.modell ? aufgabe.modellWahl : agent.modellWahl;
     const ordner = this.einstellungen.instructionsOrdner;
     const skills = skillsFuerSitzung(ordner, agent.skills);
+    // Text zum Workflow bzw. zum Auftrag; Tools wie ergebnis_melden, agent_beauftragen, workflow_starten
+    const vorgaben = this.ergaenzungen.map((e) => e.sitzungsVorgaben?.(aufgabe) ?? null).find((v) => v !== null) ?? null;
+    const zusatz = this.ergaenzungen.flatMap((e) => e.zusatzWerkzeuge(aufgabe));
     return {
       agentName: agent.name,
       // Zugeordnete Instructions hängen hinter dem Auftrag – so sind sie eindeutig drin (auch in der Simulation sichtbar).
-      auftrag: [agent.auftrag, instructionsText(ordner, agent.instructions)].filter(Boolean).join("\n\n"),
+      auftrag: vorgaben?.ersetzeAuftrag
+        ? vorgaben.systemText
+        : [agent.auftrag, instructionsText(ordner, agent.instructions), vorgaben?.systemText].filter(Boolean).join("\n\n"),
       modell: wahl.modell,
       denkaufwand: wahl.modell ? wahl.denkaufwand : "",
       kontext: wahl.modell ? wahl.kontext : "standard",
-      workspaceOrdner: this.einstellungen.workspaceOrdner,
+      // Jede Aufgabe für sich – gleichzeitig arbeitende Chats und Agenten teilen keine Dateien
+      workspaceOrdner: this.arbeitsordner(aufgabeId),
       mcpServer: holeAlleServer(this.db).filter((s) => agent.mcpServer.includes(s.schluessel)),
-      gateway: new ToolGateway({ ...kontext, agentId: agent.id }),
-      plattformTools: [...erstellePlattformTools(kontext), ...(this.ergaenzung?.zusatzWerkzeuge(aufgabe) ?? [])],
+      gateway: new ToolGateway({ ...kontext, agentId: agent.id, ...(probelauf ? { probelauf } : {}) }),
+      plattformTools: [...erstellePlattformTools(kontext), ...zusatz],
       skillOrdner: skills.ordner,
       abgeschalteteSkills: skills.abgeschaltet,
-      wartetImAufruf,
     };
   }
 
@@ -472,22 +577,38 @@ export class ChatDienst {
     aufgaben.setzeStatus(this.db, aufgabeId, status);
     this.melde(aufgabeId, { art: "status", status });
     meldeUebersicht({ bereich: "aufgaben" });
+    for (const ergaenzung of this.ergaenzungen) ergaenzung.statusGeaendert?.(aufgabeId, status);
+  }
+
+  /**
+   * Der Ablauf-Baum (V-36) zeigt, was Agenten in Workflows und beauftragte Agenten im Chat tun. Ihre
+   * Ereignisse gehen an ihre eigene Aufgabe; Lauf-Ansicht und Chat erfahren hier, dass sie neu laden sollen.
+   */
+  private meldeAblauf(aufgabeId: string): void {
+    const aufgabe = aufgaben.holeAufgabe(this.db, aufgabeId);
+    if (aufgabe?.workflowLauf) meldeUebersicht({ bereich: "ablauf", lauf: aufgabe.workflowLauf });
+    else if (aufgabe?.herkunft === "auftrag" && aufgabe.elternAufgabe) meldeUebersicht({ bereich: "ablauf", chat: aufgabe.elternAufgabe });
   }
 
   /** Speichert das Ereignis (wenn nötig) und zeigt es live an. */
   melde(aufgabeId: string, ereignis: Ereignis): void {
-    // Verbrauch eines Modellaufrufs: in die eigene Tabelle, die Summe kommt am Ende des Laufs.
+    // Verbrauch eines Modellaufrufs: in die eigene Tabelle. Live gehen die Summe des laufenden Laufs an
+    // den Chat und ein Hinweis an Verbrauchsseite und Ablauf-Baum; die Summe im Verlauf kommt am Ende des Laufs.
     if (ereignis.art === "verbrauch") {
       const { art: _art, ...werte } = ereignis;
       const lauf = this.laeufe.get(aufgabeId);
       const agentId = lauf?.agentId ?? aufgaben.holeAufgabe(this.db, aufgabeId)?.agentId ?? standardAgentId;
       speichereVerbrauch(this.db, { ...werte, aufgabeId, agentId, lauf: lauf?.lauf ?? "ohne-lauf" });
-      this.ergaenzung?.verbrauchGemeldet(aufgabeId);
+      for (const ergaenzung of this.ergaenzungen) ergaenzung.verbrauchGemeldet?.(aufgabeId);
+      if (lauf) verteile(aufgabeId, { art: "verbrauch_bisher", ...summeDesLaufs(this.db, lauf.lauf) });
+      meldeUebersicht({ bereich: "verbrauch" });
+      this.meldeAblauf(aufgabeId);
       return;
     }
     // Ein inzwischen gelöschter Chat bekommt nichts mehr gespeichert (z. B. Ende einer Freigabe).
     if (sollGespeichertWerden(ereignis) && aufgaben.holeAufgabe(this.db, aufgabeId)) speichereEreignis(this.db, aufgabeId, ereignis);
     verteile(aufgabeId, ereignis);
+    if (ablaufRelevant.has(ereignis.art)) this.meldeAblauf(aufgabeId);
     if (ereignis.art === "postfach") {
       meldeUebersicht({ bereich: "postfach" });
       // Eintrag eines Workflows aus einem Chat: Die Karte erscheint auch in diesem Chat (E-68).

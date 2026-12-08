@@ -1,6 +1,9 @@
 // Alle Aufrufe an den Server an einer Stelle.
+import type { AblaufAbbruch, ChatAblauf } from "../gemeinsam/ablauf.ts";
 import type {
   AdtAenderung,
+  AdtEntwurf,
+  AdtEntwurfsVergleich,
   AdtKonfiguration,
   AdtUebersicht,
   Agent,
@@ -8,6 +11,7 @@ import type {
   Aufgabe,
   AufgabeMitVerlauf,
   EinrichtungsBericht,
+  HochgeladeneDatei,
   InstructionsUebersicht,
   McpServer,
   McpServerDaten,
@@ -20,11 +24,15 @@ import type {
   ToolRegel,
   VerbrauchSumme,
   VerbrauchUebersicht,
+  VerwaisteArbeitsordner,
+} from "../gemeinsam/typen.ts";
+import type {
+  BuilderUmgebung,
   LaufMitSchritten,
   WorkflowDefinition,
   WorkflowInfo,
   WorkflowLauf,
-} from "../gemeinsam/typen.ts";
+} from "../gemeinsam/workflow/typen.ts";
 
 async function anfrage<T>(pfad: string, optionen: RequestInit = {}): Promise<T> {
   const antwort = await fetch(`/api${pfad}`, {
@@ -58,8 +66,10 @@ export const setzeAgentDesChats = (id: string, agentId: string) =>
 
 export const holeVerbrauchDesChats = (id: string) => anfrage<VerbrauchSumme>(`/aufgaben/${id}/verbrauch`);
 
-export const sendeNachricht = (id: string, text: string) =>
-  anfrage(`/aufgaben/${id}/nachrichten`, { method: "POST", body: JSON.stringify({ text }) });
+export const sendeNachricht = (id: string, text: string, dateien: HochgeladeneDatei[] = []) =>
+  anfrage(`/aufgaben/${id}/nachrichten`, { method: "POST", body: JSON.stringify({ text, dateien }) });
+/** Adresse zum Herunterladen einer angehängten Datei (pfad relativ zum Arbeitsordner) */
+export const dateiAdresse = (aufgabeId: string, pfad: string) => `/api/aufgaben/${aufgabeId}/datei?pfad=${encodeURIComponent(pfad)}`;
 
 export const brecheAb = (id: string) => anfrage(`/aufgaben/${id}/abbrechen`, { method: "POST" });
 
@@ -100,6 +110,19 @@ export const holeAenderung = (id: string) => anfrage<AdtAenderung>(`/adt/aenderu
 export const nimmAenderungZurueck = (id: string, aufgabeId: string) =>
   anfrage<AdtAenderung>(`/adt/aenderungen/${id}/zuruecknehmen`, { method: "POST", body: JSON.stringify({ aufgabeId }) });
 
+/** Keep: Änderungen an einem Objekt behalten – speichern, falls nötig, und aktivieren */
+export const behalteAenderungen = (aufgabeId: string, objekt: string, ids: string[]) =>
+  anfrage<{ text: string }>("/adt/behalten", { method: "POST", body: JSON.stringify({ aufgabeId, objekt, ids }) });
+
+/** Objekte mit ungespeicherten Änderungen im Arbeitsordner des Chats (nur lokal) */
+export const holeEntwuerfe = (aufgabeId: string) => anfrage<AdtEntwurf[]>(`/adt/entwuerfe?aufgabe=${encodeURIComponent(aufgabeId)}`);
+
+export const holeEntwurfsVergleich = (aufgabeId: string, objekt: string) =>
+  anfrage<AdtEntwurfsVergleich>(`/adt/entwuerfe/vergleich?aufgabe=${encodeURIComponent(aufgabeId)}&objekt=${encodeURIComponent(objekt)}`);
+
+export const verwirfEntwurf = (aufgabeId: string, objekt: string) =>
+  anfrage<{ text: string }>("/adt/entwuerfe/verwerfen", { method: "POST", body: JSON.stringify({ aufgabeId, objekt }) });
+
 // Agenten und ihre Regeln je Tool
 
 export const holeAgenten = () => anfrage<Agent[]>("/agenten");
@@ -133,6 +156,11 @@ export const speichereInstructionDatei = (pfad: string, inhalt: string) =>
 
 export const legeInstructionAn = (art: "instruction" | "skill", name: string) =>
   anfrage<{ pfad: string; uebersicht: InstructionsUebersicht }>("/instructions/neu", { method: "POST", body: JSON.stringify({ art, name }) });
+/** pfad: bei Instructions die Datei, bei Skills der Ordner */
+export const benenneInstructionUm = (art: "instruction" | "skill", pfad: string, name: string) =>
+  anfrage<{ pfad: string; uebersicht: InstructionsUebersicht }>("/instructions/umbenennen", { method: "POST", body: JSON.stringify({ art, pfad, name }) });
+export const loescheInstruction = (art: "instruction" | "skill", pfad: string) =>
+  anfrage<InstructionsUebersicht>("/instructions/loeschen", { method: "POST", body: JSON.stringify({ art, pfad }) });
 
 // Verbrauch und Einrichtung
 
@@ -140,6 +168,9 @@ export const holeVerbrauch = () => anfrage<VerbrauchUebersicht>("/verbrauch");
 
 /** mcpStarten: die MCP-Server dabei wirklich starten (kann dauern) */
 export const pruefeEinrichtung = (mcpStarten: boolean) => anfrage<EinrichtungsBericht>(`/einrichtung${mcpStarten ? "?mcp=starten" : ""}`);
+
+export const holeVerwaisteArbeitsordner = () => anfrage<VerwaisteArbeitsordner>("/arbeitsordner/verwaist");
+export const raeumeArbeitsordnerAuf = () => anfrage<VerwaisteArbeitsordner>("/arbeitsordner/aufraeumen", { method: "POST" });
 
 // Postfach. Jede Aktion liefert die vollständige, aktuelle Liste zurück.
 
@@ -156,21 +187,22 @@ export const zurKenntnis = (nr: number) => anfrage<PostfachEintrag[]>(`/postfach
 export const antworten = (nr: number, text: string) =>
   anfrage<PostfachEintrag[]>(`/postfach/${nr}/antworten`, { method: "POST", body: JSON.stringify({ text }) });
 
-// Workflows und ihre Läufe
+// Workflows und Läufe
 
 export const holeWorkflows = () => anfrage<{ ordner: string; workflows: WorkflowInfo[] }>("/workflows");
 
-export const legeWorkflowAn = (name: string) => anfrage<{ id: string }>("/workflows", { method: "POST", body: JSON.stringify({ name }) });
+export const holeBuilderUmgebung = () => anfrage<BuilderUmgebung>("/workflows/umgebung");
 
-export const holeWorkflow = (id: string) => anfrage<WorkflowDefinition>(`/workflows/${id}`);
+export const legeWorkflowAn = (name: string, kopieVon?: string) =>
+  anfrage<{ id: string }>("/workflows", { method: "POST", body: JSON.stringify({ name, kopieVon }) });
 
 export const speichereWorkflow = (id: string, definition: unknown) =>
   anfrage<WorkflowDefinition>(`/workflows/${id}`, { method: "PUT", body: JSON.stringify(definition) });
 
 export const loescheWorkflow = (id: string) => anfrage(`/workflows/${id}`, { method: "DELETE" });
 
-export const starteWorkflow = (id: string, eingaben: Record<string, unknown>) =>
-  anfrage<WorkflowLauf>(`/workflows/${id}/starten`, { method: "POST", body: JSON.stringify({ eingaben }) });
+export const starteWorkflow = (id: string, eingaben: Record<string, unknown>, probelauf = false) =>
+  anfrage<WorkflowLauf>(`/workflows/${id}/starten`, { method: "POST", body: JSON.stringify({ eingaben, probelauf }) });
 
 export const holeLaeufeDesWorkflows = (id: string) => anfrage<WorkflowLauf[]>(`/workflows/${id}/laeufe`);
 
@@ -178,19 +210,45 @@ export const holeAlleLaeufe = () => anfrage<WorkflowLauf[]>("/workflow-laeufe");
 
 export const holeLauf = (nr: number) => anfrage<LaufMitSchritten>(`/workflow-laeufe/${nr}`);
 
+/** Aufträge eines Orchestrators im Chat als Ablauf-Baum (V-36) */
+export const holeChatAblauf = (id: string) => anfrage<ChatAblauf>(`/aufgaben/${id}/ablauf`);
+
+/** Den Knopf „Abbrechen“ eines Knotens im Ablauf-Baum ausführen (V-37) */
+export function brecheAblaufAb(abbruch: AblaufAbbruch): Promise<unknown> {
+  switch (abbruch.art) {
+    case "schritt":
+      return anfrage(`/workflow-laeufe/${abbruch.laufNr}/schritte/abbrechen`, { method: "POST", body: JSON.stringify({ schluessel: abbruch.schluessel }) });
+    case "aufgabe":
+      return brecheAb(abbruch.aufgabeId);
+    case "lauf":
+      return brecheLaufAb(abbruch.laufNr);
+  }
+}
+
+/** Laufende Läufe anhalten; unterbrochene oder fehlgeschlagene endgültig beenden */
 export const brecheLaufAb = (nr: number) => anfrage(`/workflow-laeufe/${nr}/abbrechen`, { method: "POST" });
 
 export const setzeLaufFort = (nr: number) => anfrage<WorkflowLauf>(`/workflow-laeufe/${nr}/fortsetzen`, { method: "POST" });
 
+/** Fehlgeschlagene Elemente eines Stapels neu ausführen (und alles dahinter) */
+export const wiederholeFehlgeschlagene = (nr: number) => anfrage<WorkflowLauf>(`/workflow-laeufe/${nr}/wiederholen`, { method: "POST" });
+
+/** Läufe, die auf dich warten oder unterbrochen sind (Zähler in der Navigation) */
+export const holeAnzahlOffeneLaeufe = () => anfrage<{ anzahl: number }>("/workflow-laeufe/anzahl-offen");
+
+/** Adresse zum Herunterladen einer Datei aus dem Ergebnis (Output „Datei“) */
+export const ergebnisDateiAdresse = (nr: number, abschnitt: number) => `/api/workflow-laeufe/${nr}/dateien/${abschnitt}`;
+
 /** Live-Hinweise: Aufgaben oder Postfach haben sich geändert */
 export const uebersichtAdresse = "/api/uebersicht/live";
 
-// Sprechen (Voice Agent): Modelle, Gespräche, Mikrofon
+// Sprechen im Chat (Voice Agent): Modelle, Gespräche, Mikrofon
 export const holeSprachStatus = () => anfrage<SprachStatus>("/sprache");
 
 export const ladeSprachModelle = () => anfrage<SprachStatus>("/sprache/modelle/laden", { method: "POST" });
 
-export const starteGespraech = () => anfrage<{ id: string }>("/sprache/gespraeche", { method: "POST" });
+export const starteGespraech = (aufgabeId: string) =>
+  anfrage<{ id: string }>("/sprache/gespraeche", { method: "POST", body: JSON.stringify({ aufgabeId }) });
 
 export const gespraechLiveAdresse = (id: string) => `/api/sprache/gespraeche/${id}/live`;
 

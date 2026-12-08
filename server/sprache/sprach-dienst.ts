@@ -1,10 +1,14 @@
-// Verbindet die Seite „Sprechen“ mit Modellen, Agent und Laufzeit. Gespräche liegen nur im Speicher:
-// Sie sind zum Ausprobieren da und erscheinen nicht in der Chat-Liste. Der Verbrauch wird trotzdem
-// gespeichert (Seite „Verbrauch“, Agent „Sprachassistent“).
+// Verbindet das Sprechen im Chat mit Modellen, Agent, Laufzeit und Chat (E-112). Ein Gespräch gehört zu
+// einem Chat: Der Sprachassistent redet selbst, gibt Arbeit an den Agenten des Chats weiter und bekommt
+// bei jedem Statuswechsel des Chats eine Meldung (fertig, wartet auf Freigabe), die er ansagt.
+// Gespräche liegen nur im Speicher – im Chat bleibt, was an den Agenten ging und was er geantwortet hat.
+// Der Verbrauch wird gespeichert (Seite „Verbrauch“, Agent „Sprachassistent“).
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import type { Ereignis, Pruefung, SprachEreignis, SprachStatus } from "../../gemeinsam/typen.ts";
+import type { AufgabenStatus, Ereignis, Pruefung, SprachEreignis, SprachStatus } from "../../gemeinsam/typen.ts";
+import type { ChatDienst } from "../chat/chat-dienst.ts";
 import { aendereAgent, holeAgent } from "../datenbank/agenten.ts";
+import * as aufgaben from "../datenbank/aufgaben.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import { speichereVerbrauch } from "../datenbank/verbrauch.ts";
 import type { Einstellungen } from "../einstellungen.ts";
@@ -12,16 +16,24 @@ import { Fehler } from "../fehler.ts";
 import { ToolGateway } from "../gateway/gateway.ts";
 import { instructionsText } from "../instructions/instructions-ordner.ts";
 import type { AgentenLaufzeit, AgentenSitzung, SitzungsEinstellungen } from "../laufzeit/laufzeit.ts";
+import type { PostfachDienst } from "../postfach/postfach-dienst.ts";
 import { ladeBausteine, type Bausteine } from "./bausteine.ts";
 import { Gespraech } from "./gespraech.ts";
 import { ModellLader } from "./modelle.ts";
-import { schnellesModell, sprachAgentId } from "./sprach-agent.ts";
+import { chatRegeln, schnellesModell, sprachAgentId } from "./sprach-agent.ts";
+import { erstelleSprachWerkzeuge, letzteAntwort, offeneEintraegeText, standText } from "./sprach-werkzeuge.ts";
 
 /** Merker in app_einstellungen: Das schnelle Modell wurde einmal vorgeschlagen, danach entscheidet David. */
 const modellVorgeschlagen = "sprache.modellVorgeschlagen";
 
 interface GespraechsEintrag {
   gespraech: Gespraech;
+  /** Der Chat, zu dem das Gespräch gehört */
+  aufgabeId: string;
+  /** Letzter bekannter Status des Chats – für die Meldung „fertig“ */
+  chatStatus: AufgabenStatus;
+  /** Freigaben und Rückfragen, die schon angesagt wurden */
+  angesagt: Set<string>;
   sitzung: AgentenSitzung | null;
   /** Woraus die Sitzung gebaut wurde – ändert es sich, wird sie mit den neuen Einstellungen fortgesetzt */
   stand: string;
@@ -42,13 +54,19 @@ export class SprachDienst {
   private bausteine: Promise<Bausteine> | null = null;
   private ladeFehler: string | null = null;
   private gespraeche = new Map<string, GespraechsEintrag>();
+  private chat: ChatDienst;
+  private postfach: PostfachDienst;
 
-  constructor(db: Datenbank, laufzeit: AgentenLaufzeit, einstellungen: Einstellungen) {
+  constructor(db: Datenbank, laufzeit: AgentenLaufzeit, einstellungen: Einstellungen, chat: ChatDienst, postfach: PostfachDienst) {
     this.db = db;
     this.laufzeit = laufzeit;
     this.einstellungen = einstellungen;
+    this.chat = chat;
+    this.postfach = postfach;
     this.modellOrdner = path.join(einstellungen.datenOrdner, "modelle");
     this.lader = new ModellLader(this.modellOrdner);
+    // Statuswechsel der Chats: fertig oder wartet auf David → der Sprachassistent sagt es an
+    chat.ergaenze({ zusatzWerkzeuge: () => [], statusGeaendert: (aufgabeId, status) => this.chatStatusGeaendert(aufgabeId, status) });
   }
 
   /** Beim Start: Fehlende Modelle im Hintergrund laden. Klappt es nicht, steht der Grund auf der Seite. */
@@ -82,19 +100,21 @@ export class SprachDienst {
   pruefung(): Pruefung {
     const status = this.status();
     const fehlend = status.modelle.filter((m) => m.zustand !== "vorhanden");
-    if (status.fehler) return { titel: "Sprechen", ok: false, text: status.fehler, hinweis: "Details auf der Seite „Sprechen“." };
+    if (status.fehler) return { titel: "Sprechen", ok: false, text: status.fehler, hinweis: "Details im Chat über das Mikrofon unten im Eingabefeld." };
     if (fehlend.length === 0) return { titel: "Sprechen", ok: true, text: `Modelle für Erkennung und Stimme liegen in ${status.modellOrdner}.` };
     const laedt = fehlend.some((m) => m.zustand === "laedt" || m.zustand === "entpackt");
     return {
       titel: "Sprechen",
       ok: laedt ? null : false,
       text: `${laedt ? "Wird geladen" : "Es fehlen"}: ${fehlend.map((m) => m.titel).join(", ")}.`,
-      hinweis: "Auf der Seite „Sprechen“ lässt sich das Laden neu starten; dort steht auch, wie es von Hand geht.",
+      hinweis: "Im Chat über das Mikrofon lässt sich das Laden neu starten; dort steht auch, wie es von Hand geht.",
     };
   }
 
-  /** Neues Gespräch: lädt beim ersten Mal die Modelle in den Speicher (ein paar Sekunden). */
-  async neuesGespraech(): Promise<string> {
+  /** Neues Gespräch im Chat: lädt beim ersten Mal die Modelle in den Speicher (ein paar Sekunden). */
+  async neuesGespraech(aufgabeId: string): Promise<string> {
+    const chat = aufgaben.holeAufgabe(this.db, aufgabeId);
+    if (!chat) throw new Fehler(404, "Chat nicht gefunden.");
     if (!this.lader.alleVorhanden()) throw new Fehler(409, "Die Modelle für Erkennung und Stimme fehlen noch.");
     const bausteine = await this.holeBausteine();
     await this.schlageModellVor();
@@ -102,6 +122,9 @@ export class SprachDienst {
     const id = randomUUID();
     const eintrag: GespraechsEintrag = {
       gespraech: undefined!,
+      aufgabeId,
+      chatStatus: chat.status,
+      angesagt: new Set(),
       sitzung: null,
       stand: "",
       empfaenger: () => {},
@@ -120,6 +143,7 @@ export class SprachDienst {
         const { art: _art, ...werte } = ereignis;
         speichereVerbrauch(this.db, { ...werte, aufgabeId: `sprache-${id}`, agentId: sprachAgentId, lauf: `sprache-${id}-${runde}` });
       },
+      kontext: () => standText(this.db, aufgabeId),
     });
     this.gespraeche.set(id, eintrag);
     // Sitzung gleich aufbauen, damit die erste Antwort nicht darauf warten muss. Ein Fehler
@@ -139,6 +163,34 @@ export class SprachDienst {
     const eintrag = this.gespraeche.get(id);
     if (!eintrag) throw new Fehler(404, "Gespräch nicht gefunden – bitte neu starten.");
     return eintrag.gespraech;
+  }
+
+  /**
+   * Der Chat eines Gesprächs hat seinen Status gewechselt. Wartet der Agent auf David, sagt der
+   * Sprachassistent an, worum es geht; ist er fertig, fasst er die Antwort zusammen.
+   */
+  private chatStatusGeaendert(aufgabeId: string, status: AufgabenStatus): void {
+    for (const eintrag of this.gespraeche.values()) {
+      if (eintrag.aufgabeId !== aufgabeId) continue;
+      const vorher = eintrag.chatStatus;
+      eintrag.chatStatus = status;
+      if (status === "wartet") {
+        const neu = offeneEintraegeText(this.db, aufgabeId).filter((text) => !eintrag.angesagt.has(text));
+        if (neu.length === 0) continue;
+        for (const text of neu) eintrag.angesagt.add(text);
+        eintrag.gespraech.meldeApp(
+          `Der Agent wartet auf eine Entscheidung des Nutzers:\n${neu.join("\n")}\nSag kurz, worum es geht, und frag, wie er entscheidet.`,
+          neu.some((t) => t.startsWith("Rückfrage")) ? "Der Agent hat eine Rückfrage" : "Der Agent wartet auf deine Freigabe",
+        );
+      } else if ((status === "bereit" || status === "erledigt" || status === "abgebrochen") && (vorher === "arbeitet" || vorher === "wartet")) {
+        const antwort = letzteAntwort(this.db, aufgabeId);
+        const was = status === "abgebrochen" ? "wurde abgebrochen" : "ist fertig";
+        eintrag.gespraech.meldeApp(
+          `Der Agent ${was}.${antwort ? ` Seine letzte Antwort im Chat:\n${antwort}\n\nFasse sie in ein bis drei gesprochenen Sätzen zusammen.` : ""}`,
+          `Der Agent ${was}`,
+        );
+      }
+    }
   }
 
   /** Beendet das Gespräch und löscht seine Sitzung: Gespräche werden nicht aufgehoben. */
@@ -190,7 +242,7 @@ export class SprachDienst {
   }
 
   private async baueSitzung(id: string, eintrag: GespraechsEintrag): Promise<AgentenSitzung> {
-    const einstellungen = this.sitzungsEinstellungen(id);
+    const einstellungen = this.sitzungsEinstellungen(id, eintrag);
     const stand = JSON.stringify([einstellungen.auftrag, einstellungen.modell, einstellungen.denkaufwand, einstellungen.kontext]);
     if (eintrag.sitzung && eintrag.stand === stand) return eintrag.sitzung;
 
@@ -205,23 +257,40 @@ export class SprachDienst {
     return eintrag.sitzung;
   }
 
-  private sitzungsEinstellungen(id: string): SitzungsEinstellungen {
+  private sitzungsEinstellungen(id: string, eintrag: GespraechsEintrag): SitzungsEinstellungen {
     const agent = holeAgent(this.db, sprachAgentId)!;
     const wahl = agent.modellWahl;
     const kontext = { db: this.db, agentId: agent.id, aufgabeId: `sprache-${id}`, melde: () => {} };
+    const chat = aufgaben.holeAufgabe(this.db, eintrag.aufgabeId);
+    const chatAgent = chat ? holeAgent(this.db, chat.agentId) : null;
+    const werkzeuge = erstelleSprachWerkzeuge({
+      db: this.db,
+      chat: this.chat,
+      postfach: this.postfach,
+      aufgabeId: eintrag.aufgabeId,
+      melde: (ereignis) => {
+        for (const abonnent of eintrag.abonnenten) abonnent(ereignis);
+      },
+      runde: () => eintrag.gespraech.aktuelleRunde,
+    });
     return {
       agentName: agent.name,
-      auftrag: [agent.auftrag, instructionsText(this.einstellungen.instructionsOrdner, agent.instructions)].filter(Boolean).join("\n\n"),
+      auftrag: [
+        agent.auftrag,
+        instructionsText(this.einstellungen.instructionsOrdner, agent.instructions),
+        chatRegeln(chatAgent?.name ?? "Agent"),
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
       modell: wahl.modell,
       denkaufwand: wahl.modell ? wahl.denkaufwand : "",
       kontext: wahl.modell ? wahl.kontext : "standard",
       workspaceOrdner: this.einstellungen.workspaceOrdner,
       mcpServer: [],
       gateway: new ToolGateway(kontext),
-      plattformTools: [],
+      plattformTools: werkzeuge,
       skillOrdner: [],
       abgeschalteteSkills: [],
-      wartetImAufruf: true,
       nurGespraech: true,
     };
   }

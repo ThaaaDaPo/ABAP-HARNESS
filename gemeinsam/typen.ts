@@ -1,6 +1,7 @@
 // Typen, die Server und Oberfläche gemeinsam nutzen.
 // Hier stehen nur Typen, kein ausführbarer Code: Beide Seiten binden die Datei mit
 // `import type` ein, dadurch verschwindet der Import beim Ausführen vollständig.
+import type { LaufStatus } from "./workflow/typen.ts";
 
 /**
  * Wo eine Aufgabe gerade steht:
@@ -52,12 +53,46 @@ export interface ModellInfo {
   multiplikator: number | null;
 }
 
+/** Was für eine Datei David angehängt hat – danach richtet sich, was der Agent davon bekommt. */
+export type DateiArt = "text" | "dokument" | "tabelle" | "praesentation" | "bild" | "sonstige";
+
+/** Eine angehängte Datei, wie sie im Arbeitsordner der Aufgabe liegt */
+export interface AngehaengteDatei {
+  name: string;
+  /** Bytes */
+  groesse: number;
+  art: DateiArt;
+  /** Relativ zum Arbeitsordner der Aufgabe, mit /, z. B. eingaben/bericht.docx */
+  pfad: string;
+  /** Ausgelesener Text daneben (nur wenn die Datei selbst kein Text ist), z. B. eingaben/bericht.docx.txt */
+  textPfad: string | null;
+  /** Länge des ausgelesenen Texts in Zeichen; null = kein Text */
+  zeichen: number | null;
+  /** Bild, das als Bild ans Modell geht */
+  bildFuersModell: boolean;
+  /** z. B. „Altes Office-Format wird nicht ausgelesen …“ */
+  hinweis: string | null;
+}
+
+/** So kommt eine Datei vom Browser: Name und Inhalt als Base64 */
+export interface HochgeladeneDatei {
+  name: string;
+  base64: string;
+}
+
 /** Alles, was während einer Aufgabe passiert. */
 export type Ereignis =
-  | { art: "nutzer_nachricht"; text: string }
+  /** `quelle` "sprache": Der Sprachassistent hat die Aufgabe aus dem Gespräch an den Agenten des Chats gegeben */
+  | { art: "nutzer_nachricht"; text: string; dateien?: AngehaengteDatei[]; quelle?: "sprache" }
   | { art: "agent_nachricht"; text: string }
   /** Ein Stück Text, während der Agent noch schreibt. Wird nur live gezeigt, nicht gespeichert. */
   | { art: "agent_schreibt"; textTeil: string }
+  /** Ein Stück vom Denken des Modells (Reasoning), solange es denkt. Nur live. */
+  | { art: "agent_denkt"; textTeil: string }
+  /** Ein fertiger Gedankengang des Modells – im Chat Teil des Prozesses, nicht der Antwort */
+  | { art: "gedanke"; text: string }
+  /** Was der Agent laut Copilot gerade vorhat (kurzer Satz). Nur live. */
+  | { art: "absicht"; text: string }
   /** Welches Modell geantwortet hat (Copilot meldet das nach jedem Modellaufruf). */
   | { art: "modell"; modell: string }
   /** Welcher Agent den Lauf bearbeitet (zu Beginn jedes Laufs; angezeigt wird nur ein Wechsel). */
@@ -69,6 +104,8 @@ export type Ereignis =
   | ({ art: "verbrauch" } & ModellAufrufVerbrauch)
   /** Summe eines Laufs (eine Nachricht bis der Agent fertig ist) – klein unter der Antwort */
   | ({ art: "lauf_verbrauch" } & VerbrauchSumme)
+  /** Was der laufende Lauf bisher verbraucht hat – nach jedem Modellaufruf, nur live (nicht gespeichert) */
+  | ({ art: "verbrauch_bisher" } & VerbrauchSumme)
   | { art: "tool_start"; aufrufId: string; toolName: string; argumente: unknown }
   | { art: "tool_ende"; aufrufId: string; erfolgreich: boolean; ergebnis: string }
   /** Ein Eintrag wurde ins Postfach gelegt (Freigabe nötig, Meldung oder Rückfrage). */
@@ -84,12 +121,22 @@ export type Ereignis =
   | { art: "postfach_aktion"; postfachNr: number; text: string; details?: string }
   /** Ein Lauf wurde abgebrochen (Knopf „Abbrechen“ oder Neustart der App mitten im Lauf). */
   | { art: "abbruch"; text: string }
+  /** Hinweis der App im Verlauf, z. B. „neue Sitzung mit Übergabenotiz“ */
+  | { art: "hinweis"; text: string }
   /** Statuswechsel der Aufgabe. Wird nur live gezeigt, nicht gespeichert. */
   | { art: "status"; status: AufgabenStatus }
   /** Der Agent hat aus dem Chat einen Workflow gestartet – im Chat steht dann eine Karte mit dem Stand. */
   | { art: "workflow_lauf"; laufNr: number; workflowName: string }
+  /** Ein Orchestrator im Chat hat einen Agenten beauftragt – im Chat steht eine Karte mit Auftrag, Stand und Verlauf. */
+  | { art: "auftrag_start"; auftragId: string; aufgabeId: string; agentName: string; auftrag: string }
+  /** `abgebrochen`: David hat den beauftragten Agenten angehalten */
+  | { art: "auftrag_ende"; auftragId: string; erfolgreich: boolean; ergebnis: string; abgebrochen?: boolean }
   /** David hat eine Änderung des ADT-MCP im Chat rückgängig gemacht bzw. das neue Objekt gelöscht. */
   | { art: "adt_zurueckgenommen"; aenderungId: string; text: string }
+  /** David hat Änderungen an einem Objekt behalten („Keep“): gespeichert, falls nötig, und aktiviert */
+  | { art: "adt_behalten"; objekt: string; aenderungIds: string[]; text: string }
+  /** David hat ungespeicherte Änderungen an einem Objekt im Arbeitsordner verworfen */
+  | { art: "adt_entwurf_verworfen"; objekt: string; text: string }
   | { art: "fehler"; meldung: string };
 
 /** Ein Ereignis, wie es in der Datenbank liegt. */
@@ -154,21 +201,26 @@ export interface PostfachEintrag {
   /** Davids Antwort oder Änderungswunsch */
   antwort: string | null;
   status: PostfachStatus;
-  /**
-   * Nur bei Freigaben: Der Agent braucht das Ergebnis und hat die Aufgabe pausiert (E-45).
-   * Sonst ist es eine Freigabe zum Abschluss (E-44): nach dem Freigeben ist die Aufgabe erledigt.
-   */
-  weiterNachFreigabe: boolean;
   erstelltAm: string;
   erledigtAm: string | null;
-  /** Gehört zu diesem Workflow-Lauf (fester Schritt oder KI-Schritt). Null bei Chats. */
+  /** Gehört zu diesem Workflow-Lauf (Agent oder Orchestrator darin). Null bei Chats. */
   workflowLauf: number | null;
-  /** Fester Tool-Schritt eines Workflows: keine KI dahinter, also nur freigeben oder verwerfen. */
-  ohneKi: boolean;
 }
 
-/** Live-Hinweis an alle Fenster: Aufgaben oder Postfach haben sich geändert, bitte neu laden. */
-export type UebersichtsEreignis = { bereich: "aufgaben" } | { bereich: "postfach" } | { bereich: "adt" } | { bereich: "workflows" };
+/**
+ * Live-Hinweis an alle Fenster: Aufgaben oder Postfach haben sich geändert, bitte neu laden.
+ * lauf_status: Ein Workflow-Lauf hat seinen Status gewechselt – für Benachrichtigungen und den Zähler.
+ */
+export type UebersichtsEreignis =
+  | { bereich: "aufgaben" }
+  | { bereich: "postfach" }
+  | { bereich: "adt" }
+  | { bereich: "workflows" }
+  | { bereich: "lauf_status"; nr: number; workflowName: string; status: LaufStatus }
+  /** Im Ablauf-Baum hat sich etwas getan: bei einer Aufgabe dieses Laufs bzw. einem beauftragten Agenten dieses Chats */
+  | { bereich: "ablauf"; lauf?: number; chat?: string }
+  /** Ein Modellaufruf hat etwas verbraucht (Seite Verbrauch lädt neu) */
+  | { bereich: "verbrauch" };
 
 /** Ein Tool, wie der MCP-Server es beim Auslesen beschreibt. */
 export interface McpTool {
@@ -176,29 +228,32 @@ export interface McpTool {
   beschreibung: string;
   /** Der Server sagt, das Tool ändert nichts (MCP-Angabe readOnlyHint). Nur ein Hinweis. */
   nurLesend: boolean;
-  /** Parameter laut inputSchema, falls der Server sie beim Auslesen genannt hat (für den Workflow-Editor). */
-  parameter?: ToolParameter[];
-}
-
-export interface ToolParameter {
-  name: string;
-  /** JSON-Schema-Typ, z. B. "string", "number", "array". Leer, wenn unbekannt */
-  typ: string;
-  beschreibung: string;
-  pflicht: boolean;
 }
 
 /** Ein eingetragener MCP-Server (Start als Unterprozess über stdio). */
+/** stdio: die App bzw. Copilot startet den Server als Prozess; http/sse: er läuft schon und ist über eine Adresse erreichbar */
+export type McpArt = "stdio" | "http" | "sse";
+
 export interface McpServerDaten {
   /** Kurzname, z. B. "jira". Copilot nennt die Tools dann "jira-ticket_lesen". */
   schluessel: string;
   /** Anzeigename */
   name: string;
+  /** Fehlt = stdio (so waren alle Server vor HTTP) */
+  art?: McpArt;
+  /**
+   * Nur stdio. In Argumenten, Umgebung und Arbeitsordner wird {workspace} durch den Arbeitsordner der
+   * Aufgabe ersetzt, für die der Server läuft.
+   */
   befehl: string;
   argumente: string[];
   umgebung: Record<string, string>;
   /** Leer = Projektordner */
   arbeitsordner: string;
+  /** Nur http/sse: Adresse des Servers, z. B. https://mcp.firma.de/mcp */
+  url?: string;
+  /** Nur http/sse: zusätzliche Kopfzeilen, z. B. Authorization */
+  kopfzeilen?: Record<string, string>;
 }
 
 /** Ein eingetragener Server, wie die MCP-Seite ihn zeigt. Die Regeln stehen beim Agenten. */
@@ -244,6 +299,14 @@ export interface AgentDaten {
   skills: string[];
   /** Workflows, die der Agent starten darf (Kennung = Dateiname ohne .workflow.json). Nur mit „Start durch Agent“. */
   workflows: string[];
+  /**
+   * Agenten, die dieser Agent beauftragen darf – dann ist er ein Orchestrator: Im Chat bekommt er das Tool
+   * agent_beauftragen, im Workflow passt er in den Orchestrator-Baustein. Beauftragte Agenten beauftragen
+   * selbst niemanden (keine Verschachtelung).
+   */
+  beauftragt: string[];
+  /** Höchstzahl der Aufträge: im Chat je Nachricht, im Workflow je Ausführung des Bausteins */
+  maxAuftraege: number;
 }
 
 export interface Agent extends AgentDaten {
@@ -345,6 +408,13 @@ export interface EinrichtungsBericht {
   einstellungen: { name: string; wert: string }[];
 }
 
+/** Arbeitsordner ohne Aufgabe (von früher gelöschten Chats), Antwort von /api/arbeitsordner/… */
+export interface VerwaisteArbeitsordner {
+  anzahl: number;
+  /** Zusammen, in Bytes */
+  bytes: number;
+}
+
 /** Antwort von GET /api/status */
 export interface StatusAntwort {
   modus: "simulation" | "copilot";
@@ -369,6 +439,10 @@ export interface AdtKonfiguration {
   cookieNamen: string[];
   /** Leer = an den üblichen Stellen suchen */
   edgePfad: string;
+  /** Erst unsichtbar anmelden (Zertifikat automatisch), nur wenn das nicht klappt, Edge zeigen */
+  hintergrund: boolean;
+  /** Aussteller (CN) des Zertifikats, das automatisch gewählt wird. Leer = das erste passende. */
+  zertifikatAussteller: string;
   /** ATC-Prüfvariante. Leer = Standardvariante des Systems */
   atcVariante: string;
 }
@@ -411,194 +485,47 @@ export interface AdtAenderung {
   teile: { teil: string; beschreibung: string; datei: string; vorher: string; nachher: string }[];
   /** Gesetzt, sobald die Änderung zurückgenommen ist */
   zurueckgenommen?: { zeit: string; text: string };
-}
-
-// ---------------------------------------------------------------------------------------------
-// Workflows (Phase 4): fester Ablauf mit Tool-Schritten, KI-Schritten, Bedingungen und Schleifen.
-// Gespeichert als JSON-Datei im Workflow-Ordner – die Datei ist die Wahrheit, wie bei den Instructions.
-// ---------------------------------------------------------------------------------------------
-
-/** Typ einer Eingabe des Workflows oder eines Ergebnisfelds eines KI-Schritts. */
-export type WertTyp = "text" | "zahl" | "ja_nein" | "liste";
-
-/** Was beim Start mitgegeben wird. In Schritten erreichbar als {{eingaben.<name>}}. */
-export interface WorkflowEingabe {
-  name: string;
-  beschreibung: string;
-  typ: WertTyp;
-  pflicht: boolean;
-  /** Als Text, wie im Formular. Gilt, wenn nichts mitgegeben wird – bei zeitgesteuerten Läufen immer. */
-  standard: string;
+  /** Gesetzt, sobald David sie behalten hat (Keep: gespeichert und aktiviert) */
+  behalten?: { zeit: string; text: string };
 }
 
 /**
- * uhrzeit: an den angehakten Wochentagen (0 = Sonntag … 6 = Samstag, wie in JavaScript) zur Uhrzeit.
- * intervall: alle N Minuten, gezählt ab dem Start der App.
- * Verpasste Zeitpunkte (Rechner aus, App beendet) werden verworfen, nicht nachgeholt (E-70).
+ * Ein Objekt, dessen Dateien im Arbeitsordner vom zuletzt gespeicherten Stand abweichen – der Agent hat
+ * geändert, aber (noch) nicht gespeichert. Keep speichert und aktiviert, Undo verwirft die Dateien.
  */
-export type Zeitplan = { art: "uhrzeit"; uhrzeit: string; wochentage: number[] } | { art: "intervall"; minuten: number };
-
-/** Wie ein Workflow gestartet werden darf – mehrere Wege gleichzeitig möglich (E-66). */
-export interface WorkflowStart {
-  manuell: boolean;
-  /** Ein Agent darf ihn als Tool starten, wenn er ihm zugeordnet ist (Agenten-Seite). */
-  durchAgent: boolean;
-  zeitplan: Zeitplan | null;
-}
-
-/** Ein Feld im Ergebnis eines KI-Schritts. Der Agent meldet es über das Tool ergebnis_melden. */
-export interface ErgebnisFeld {
+export interface AdtEntwurf {
   name: string;
-  typ: WertTyp;
-  beschreibung: string;
+  art: string;
+  /** Geänderte Dateien, relativ zum Arbeitsordner */
+  dateien: string[];
 }
 
-export type Vergleich = "gleich" | "ungleich" | "enthaelt" | "groesser" | "kleiner" | "leer" | "nicht_leer" | "wahr" | "falsch";
-
-export interface Bedingung {
-  /** Text mit Platzhaltern, z. B. {{einschaetzung.umsetzbar}} */
-  links: string;
-  vergleich: Vergleich;
-  /** Bei leer, nicht_leer, wahr und falsch ohne Bedeutung */
-  rechts: string;
-}
-
-/** Wie ein fester Tool-Schritt ausgeführt wird. David legt das je Schritt fest (E-67). */
-export type SchrittRegel = "erlauben" | "melden" | "freigabe";
-
-interface SchrittBasis {
-  /** Eindeutig im Workflow; daran hängt das Protokoll eines Laufs */
-  id: string;
-  /** Kurzer Name für die Anzeige. Leer = Art des Schritts */
-  titel: string;
-}
-
-export type ToolSchrittDaten = SchrittBasis & {
-  art: "tool";
-  server: string;
-  tool: string;
-  /** Je Parameter ein Text mit Platzhaltern. Steht dort nur ein Platzhalter, bleibt der Typ erhalten (Liste, Zahl …). */
-  argumente: Record<string, string>;
-  regel: SchrittRegel;
-  /** Name der Variablen für das Ergebnis. Leer = nicht speichern */
-  ergebnis: string;
-  /** weiter: Das Ergebnis ist dann { fehler: "…" } und der Lauf geht weiter */
-  beiFehler: "abbrechen" | "weiter";
-};
-
-export type KiSchrittDaten = SchrittBasis & {
-  art: "ki";
-  agentId: string;
-  auftrag: string;
-  /** Leer: Ergebnis ist die Antwort als Text. Sonst ein Objekt mit genau diesen Feldern. */
-  felder: ErgebnisFeld[];
-  ergebnis: string;
-};
-
-export type WorkflowSchritt =
-  | ToolSchrittDaten
-  | KiSchrittDaten
-  | (SchrittBasis & { art: "wenn"; bedingung: Bedingung; dann: WorkflowSchritt[]; sonst: WorkflowSchritt[] })
-  | (SchrittBasis & { art: "fuer_jedes"; liste: string; als: string; hoechstens: number; schritte: WorkflowSchritt[] })
-  | (SchrittBasis & { art: "setzen"; name: string; wert: string })
-  | (SchrittBasis & { art: "workflow"; workflowId: string; eingaben: Record<string, string>; ergebnis: string })
-  | (SchrittBasis & { art: "beenden"; ergebnis: string });
-
-export type SchrittArt = WorkflowSchritt["art"];
-
-/** Inhalt einer Workflow-Datei */
-export interface WorkflowDefinition {
+/** Vergleich eines Entwurfs: je geändertem Teil der Stand im System und der im Arbeitsordner */
+export interface AdtEntwurfsVergleich {
   name: string;
-  /** Wofür der Workflow da ist. Bekommt der Agent zu lesen, wenn er ihn starten darf. */
-  beschreibung: string;
-  start: WorkflowStart;
-  eingaben: WorkflowEingabe[];
-  schritte: WorkflowSchritt[];
-  /** Was der Aufrufer am Ende bekommt (Text mit Platzhaltern). Leer = nichts Besonderes. */
-  ergebnis: string;
-  /** Höchstverbrauch eines Laufs in AI-Credits (E-69, Startwert 500). Wird er überschritten, bricht der Lauf ab. */
-  creditLimit: number;
+  teile: { teil: string; beschreibung: string; datei: string; vorher: string; nachher: string }[];
 }
 
-/** Ein Workflow in der Liste */
-export interface WorkflowInfo {
-  /** Dateiname ohne .workflow.json */
-  id: string;
-  /** Null, wenn die Datei nicht lesbar ist – dann steht der Grund in fehler */
-  definition: WorkflowDefinition | null;
-  fehler: string | null;
-  /** Hinweise, z. B. ein Agent oder Tool, das es nicht mehr gibt */
-  warnungen: string[];
-  /** Agenten, die ihn starten dürfen */
-  agenten: string[];
-  letzterLauf: { nr: number; status: LaufStatus; gestartetAm: string } | null;
-}
-
-/**
- * laeuft:        arbeitet gerade
- * wartet:        wartet auf eine Freigabe oder Antwort (im Postfach oder im Chat)
- * erfolgreich, fehlgeschlagen, abgebrochen: fertig
- * unterbrochen:  die App wurde beendet; lässt sich fortsetzen (fertige Schritte werden nicht wiederholt)
- */
-export type LaufStatus = "laeuft" | "wartet" | "erfolgreich" | "fehlgeschlagen" | "abgebrochen" | "unterbrochen";
-
-export type LaufAusloeser = "manuell" | "agent" | "zeitplan" | "workflow";
-
-export interface WorkflowLauf {
-  nr: number;
-  workflowId: string;
-  workflowName: string;
-  ausloeser: LaufAusloeser;
-  status: LaufStatus;
-  eingaben: Record<string, unknown>;
-  /** Woran der Lauf gerade ist (Titel des Schritts) */
-  aktuellerSchritt: string;
-  ergebnis: unknown;
-  fehler: string | null;
-  gestartetAm: string;
-  beendetAm: string | null;
-  /** Aus diesem Chat gestartet: Freigaben erscheinen dort (E-68) */
-  chatAufgabeId: string | null;
-  elternLauf: number | null;
-  creditLimit: number;
-  verbrauch: VerbrauchSumme;
-}
-
-export type SchrittStatus = "laeuft" | "wartet" | "fertig" | "fehler" | "abgebrochen";
-
-/** Eine Ausführung eines Schritts – in Schleifen gibt es je Durchlauf eine. */
-export interface LaufSchritt {
-  nr: number;
-  schrittId: string;
-  art: SchrittArt;
-  titel: string;
-  /** Wo in Schleifen, z. B. "ticket 2/5". Leer außerhalb von Schleifen */
-  durchlauf: string;
-  /** Verschachtelungstiefe (für die Einrückung in der Anzeige) */
-  tiefe: number;
-  status: SchrittStatus;
-  eingabe: unknown;
-  ergebnis: unknown;
-  /** Fehler oder Hinweis */
-  meldung: string | null;
-  /** KI-Schritt: die Aufgabe mit dem Verlauf des Agenten */
-  aufgabeId: string | null;
-  postfachNr: number | null;
-  gestartetAm: string;
-  beendetAm: string | null;
-}
-
-/** Antwort von GET /api/workflow-laeufe/:nr */
-export interface LaufMitSchritten {
-  lauf: WorkflowLauf;
-  schritte: LaufSchritt[];
-  /** Freigaben, Rückfragen und Meldungen des Laufs */
-  postfach: PostfachEintrag[];
+/** Eine Frage im Fragedialog des Chats. Ohne Optionen gibt es nur die freie Antwort. */
+export interface DialogFrage {
+  frage: string;
+  /** Vorschläge zum Anklicken (2–6); eine eigene Antwort geht immer */
+  optionen?: string[];
+  /** Mehrere Optionen wählbar */
+  mehrfach?: boolean;
 }
 
 // ---------------------------------------------------------------------------------------------
-// Sprechen: Voice Agent zum Ausprobieren, eigene Seite, nicht im Chat. Erkennung und Stimme laufen
-// lokal (sherpa-onnx), das Sprachmodell über die Agenten-Laufzeit wie bei den anderen Agenten.
+// Workflows (fünf Bausteine): Die Typen stehen in workflow/typen.ts. Hier nur die, die auch andere
+// Bereiche der App benutzen (Agenten-Seite, Chat-Karte).
+// ---------------------------------------------------------------------------------------------
+
+export type { LaufMitSchritten, LaufStatus, WorkflowDefinition, WorkflowInfo, WorkflowLauf } from "./workflow/typen.ts";
+
+// ---------------------------------------------------------------------------------------------
+// Sprechen im Chat (E-112): Der Sprachassistent ist die schnelle Gesprächsschicht eines Chats. Er redet
+// selbst, gibt Arbeit an den Agenten des Chats weiter und sagt an, was der getan hat oder braucht.
+// Erkennung und Stimme laufen lokal (sherpa-onnx), das Sprachmodell über die Agenten-Laufzeit.
 // ---------------------------------------------------------------------------------------------
 
 /** Ein Modell für Erkennung oder Stimme – und wie weit es ist */
@@ -649,4 +576,8 @@ export type SprachEreignis =
   /** Die Runde wurde abgebrochen (neue Äußerung oder Knopf) – ihre Audios verwerfen */
   | { art: "unterbrochen"; runde: number }
   | { art: "modell"; modell: string }
+  /** Der Sprachassistent hat dem Agenten des Chats eine Aufgabe gegeben – sie steht als Nachricht im Chat */
+  | { art: "uebergeben"; runde: number; auftrag: string }
+  /** Die App meldet dem Sprachassistenten etwas aus dem Chat (Agent fertig, Freigabe nötig) – er sagt es an */
+  | { art: "app_meldung"; runde: number; text: string }
   | { art: "fehler"; meldung: string };

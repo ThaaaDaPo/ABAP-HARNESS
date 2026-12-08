@@ -27,6 +27,41 @@ E-66 bis E-72) – Stand und Abnahme-Checkliste in [docs/10-phase-4.md](docs/10-
 Tools; Erkennung und Stimme lokal über sherpa-onnx 1.13.8 (Parakeet v3, Piper Thorsten), Antworten
 über Copilot mit wählbarem Modell (E-73 bis E-78) – Stand und Abnahme in
 [docs/11-sprechen.md](docs/11-sprechen.md). Hier mit echten Modellen und Chrome getestet.
+**Workflows radikal vereinfacht (2026-12-03)**: grafischer Builder mit genau fünf Bausteinen –
+Start, Input, Agent, Orchestrator, Output (E-82 bis E-89). Fachliche Arbeit nur über Agenten und ihre
+Tools; Orchestrator beauftragt Agenten selbst (`agent_beauftragen`, Höchstzahl Aufträge);
+Stapelverarbeitung als Option an Agent/Orchestrator (Teilausführungen, begrenzte Parallelität, nur
+die betroffene wartet auf Freigaben); Freigaben bleiben Plattformfunktion, Ablehnen lässt den Agenten
+reagieren; Fortsetzen nach Neustart ohne doppelte Tool-Ausführung. Tool-/Bedingungs-/Schleifen-
+Bausteine, Tool-Verwaltung und Ausdrücke aus dem Builder vom 2026-12-01 sind zurückgebaut; alte
+Workflow-Dateien erscheinen als „nicht kompatibel“. **Am selben Tag ausgebaut (E-90, E-91)**:
+Benachrichtigungen (Windows über Edge, Zähler in der Navigation), fehlgeschlagene Stapel-Elemente
+wiederholen, Probelauf (jedes verändernde Tool nur mit Freigabe), **Orchestrator als Fähigkeit von
+Agenten** („Darf beauftragen“ auf der Agenten-Seite, `agent_beauftragen` auch im Chat,
+`server/beauftragung/`). **Ablauf-Baum und Abbrechen gebaut (2026-12-07, E-92, E-93)**: Lauf-Ansicht und
+Chat zeigen live als Baum, welcher Agent was tut (Aufträge, Tool-Aufrufe, Rückfragen, Unter-Läufe;
+`server/ablauf/`, `oberflaeche/komponenten/ablauf/`); Abbrechen je Auftrag (Orchestrator macht weiter),
+Element, Baustein („Anhalten“, fortsetzbar) und Lauf. Vorschläge V-26 bis V-37 und Frage W3 offen. Stand und
+Abnahme in [docs/12-workflow-builder.md](docs/12-workflow-builder.md). Gemeinsamer Kern für Server
+und Oberfläche unter `gemeinsam/workflow/`.
+**Lücken geschlossen (2026-12-07, E-94 bis E-101)**: Postfach lesbar (Darstellung je Typ, Filter, Suche),
+Übergabenotiz bei verlorener Sitzung, Instructions/Skills löschen und umbenennen, Verbrauch live,
+**Arbeitsordner je Aufgabe** (`<workspace>/aufgaben/<id>`, Platzhalter `{workspace}` für MCP-Server),
+**MCP über HTTP/SSE**, alte Freigabewege (`auf_freigabe_warten`) ausgebaut, **SAP-Anmeldung im
+Hintergrund** (eigenes Edge-Profil, Zertifikat automatisch), **Dateien fast aller Art** im Chat und in
+Workflows (`server/dateien/`). Vorschläge V-38 bis V-44 offen. **Am Abend nachgebessert (E-102 bis
+E-106)**: Tool-Karten im Chat lesbar wie das Postfach, **PDF komplett raus** (`unpdf` entfernt),
+Arbeitsordner gehen beim Löschen eines Chats mit (Reste: Einrichtung → Aufräumen), Kopier-Icon an
+Antworten und Workflow-Ergebnissen. Verzweigen, Suche und Export für später gemerkt. Stand und
+Abnahme in [docs/13-luecken-geschlossen.md](docs/13-luecken-geschlossen.md).
+**Neue Oberfläche (2026-12-08, E-107 bis E-113)**: dunkles Design wie Claude/ChatGPT, Seitenleiste mit
+allen Chats; Chat in **Runden** (leise Prozess-Zeile mit aktueller Aktion, aufklappbar; Antwort groß),
+Code-Änderungen je Objekt unter der Antwort mit **Keep/Undo** (Keep speichert und aktiviert, auch
+Entwürfe; `mcp/adt/behalten.ts`), **Fragedialog** (`rueckfrage_stellen` mit `fragen`), Modell/Thinking
+Effort (Regler)/Context Window (Umschalter) unter dem Eingabefeld; **Sprechen im Chat** statt eigener
+Seite – der Sprachassistent gibt Arbeit an den Agenten des Chats weiter und sagt Ergebnisse an
+(`server/sprache/sprach-werkzeuge.ts`). UI-Code unter `oberflaeche/komponenten/chat/`. Vorschläge V-45
+bis V-52 offen. Stand und Abnahme in [docs/14-oberflaeche-neu.md](docs/14-oberflaeche-neu.md).
 Stand, Erkenntnisse und bekannte Lücken in
 [docs/08-phase-1.md](docs/08-phase-1.md).
 Aufbau des Codes: [README.md](README.md).
@@ -50,7 +85,8 @@ Zuerst diese Dateien lesen, in dieser Reihenfolge:
 4. Bei Bedarf: [02-architektur](docs/02-architektur.md), [03-adt-integration](docs/03-adt-integration.md),
    [04-freigabe-postfach](docs/04-freigabe-postfach.md), [07-roadmap](docs/07-roadmap.md),
    Stand je Phase: [08-phase-1](docs/08-phase-1.md), [09-phase-3](docs/09-phase-3.md), [10-phase-4](docs/10-phase-4.md),
-   [11-sprechen](docs/11-sprechen.md)
+   [11-sprechen](docs/11-sprechen.md), [12-workflow-builder](docs/12-workflow-builder.md),
+   [13-luecken-geschlossen](docs/13-luecken-geschlossen.md), [14-oberflaeche-neu](docs/14-oberflaeche-neu.md)
 
 ## Referenzcode
 

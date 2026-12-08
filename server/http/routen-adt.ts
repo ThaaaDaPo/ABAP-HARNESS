@@ -75,6 +75,26 @@ export function routenAdt(
     antwort.json(await aenderungen.nimmZurueck(anfrage.params.id, String(anfrage.body?.aufgabeId ?? "")));
   });
 
+  // Keep (E-109): Änderungen an einem Objekt behalten – speichern, falls nötig, und aktivieren
+  router.post("/behalten", async (anfrage, antwort) => {
+    const ids = Array.isArray(anfrage.body?.ids) ? anfrage.body.ids.map(String) : [];
+    const text = await aenderungen.behalte(String(anfrage.body?.aufgabeId ?? ""), String(anfrage.body?.objekt ?? ""), ids);
+    antwort.json({ text });
+  });
+
+  // Ungespeicherte Änderungen im Arbeitsordner eines Chats (nur lokal, ohne SAP)
+  router.get("/entwuerfe", (anfrage, antwort) => {
+    antwort.json(aenderungen.entwuerfe(String(anfrage.query.aufgabe ?? "")));
+  });
+
+  router.get("/entwuerfe/vergleich", async (anfrage, antwort) => {
+    antwort.json(await aenderungen.entwurfsVergleich(String(anfrage.query.aufgabe ?? ""), String(anfrage.query.objekt ?? "")));
+  });
+
+  router.post("/entwuerfe/verwerfen", async (anfrage, antwort) => {
+    antwort.json({ text: await aenderungen.verwirfEntwurf(String(anfrage.body?.aufgabeId ?? ""), String(anfrage.body?.objekt ?? "")) });
+  });
+
   // --- Intern, nur für die ADT-MCP-Prozesse ---
 
   const nurMitSchluessel = (anfrage: Request, _antwort: Response, weiter: NextFunction) => {

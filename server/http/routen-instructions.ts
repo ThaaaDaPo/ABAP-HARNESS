@@ -1,9 +1,10 @@
 // HTTP-Schnittstelle für Instructions und Skills im Instructions-Ordner (E-30, E-58).
-// Zugeordnet werden sie auf der Agenten-Seite; hier nur anzeigen, anlegen und bearbeiten.
+// Zugeordnet werden sie auf der Agenten-Seite; hier anzeigen, anlegen, bearbeiten, umbenennen und löschen.
+// Umbenennen und Löschen ziehen die Zuordnung bei den Agenten mit.
 import { Router } from "express";
 import type { InstructionsUebersicht } from "../../gemeinsam/typen.ts";
 import type { ChatDienst } from "../chat/chat-dienst.ts";
-import { holeAlleAgenten } from "../datenbank/agenten.ts";
+import { ersetzeZuordnung, holeAlleAgenten } from "../datenbank/agenten.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import { Fehler } from "../fehler.ts";
 import * as ordner from "../instructions/instructions-ordner.ts";
@@ -57,6 +58,27 @@ export function routenInstructions(db: Datenbank, chat: ChatDienst, instructions
         ? `${ordner.legeSkillAn(instructionsOrdner, name)}/SKILL.md`
         : ordner.legeInstructionAn(instructionsOrdner, name);
     antwort.status(201).json({ pfad, uebersicht: uebersicht() });
+  });
+
+  // Umbenennen: art "instruction" (pfad = Datei) oder "skill" (pfad = Ordner des Skills)
+  router.post("/umbenennen", async (anfrage, antwort) => {
+    const pfad = String(anfrage.body?.pfad ?? "");
+    const name = String(anfrage.body?.name ?? "").trim();
+    const skill = anfrage.body?.art === "skill";
+    const neu = skill ? ordner.benenneSkillUm(instructionsOrdner, pfad, name) : ordner.benenneInstructionUm(instructionsOrdner, pfad, name);
+    ersetzeZuordnung(db, skill ? "skills" : "instructions", pfad, neu);
+    await chat.konfigurationGeaendert();
+    antwort.json({ pfad: skill ? `${neu}/SKILL.md` : neu, uebersicht: uebersicht() });
+  });
+
+  router.post("/loeschen", async (anfrage, antwort) => {
+    const pfad = String(anfrage.body?.pfad ?? "");
+    const skill = anfrage.body?.art === "skill";
+    if (skill) ordner.loescheSkill(instructionsOrdner, pfad);
+    else ordner.loescheInstruction(instructionsOrdner, pfad);
+    ersetzeZuordnung(db, skill ? "skills" : "instructions", pfad, null);
+    await chat.konfigurationGeaendert();
+    antwort.json(uebersicht());
   });
 
   return router;

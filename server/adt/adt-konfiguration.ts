@@ -17,6 +17,8 @@ export const standardKonfiguration: AdtKonfiguration = {
   cookieNamen: ["MYSAPSSO2", "SAP_SESSIONID_*"],
   edgePfad: "",
   atcVariante: "",
+  hintergrund: true,
+  zertifikatAussteller: "",
 };
 
 export function ladeKonfiguration(db: Datenbank): AdtKonfiguration {
@@ -47,6 +49,8 @@ export function pruefeKonfiguration(roh: any): AdtKonfiguration {
     cookieNamen: liste(roh?.cookieNamen),
     edgePfad: String(roh?.edgePfad ?? "").trim(),
     atcVariante: String(roh?.atcVariante ?? "").trim().toUpperCase(),
+    hintergrund: roh?.hintergrund !== false,
+    zertifikatAussteller: String(roh?.zertifikatAussteller ?? "").trim(),
   };
   if (konfiguration.pakete.length === 0) throw new Fehler(400, "Mindestens ein Paket angeben, in dem der Agent ändern darf (z. B. $TMP).");
   if (konfiguration.gegenstelle === "sap") {

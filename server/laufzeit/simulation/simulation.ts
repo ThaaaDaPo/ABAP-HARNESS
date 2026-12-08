@@ -3,8 +3,9 @@
 // Tool-Aufrufe aus dem Drehbuch gehen wie bei Copilot durch das Tool-Gateway und werden,
 // wenn es sie erlaubt, wirklich beim eingetragenen MCP-Server ausgeführt. Die Plattform-Tools
 // (Rückfrage, auf Freigabe warten) laufen ebenfalls echt.
-// KI-Schritte von Workflows: Bietet die Sitzung ergebnis_melden an und ruft das Drehbuch es nicht auf,
-// meldet die Simulation am Ende selbst ein Beispielergebnis – so laufen Workflows auch ohne Copilot durch.
+// Workflows: Bietet die Sitzung ergebnis_melden an und ruft das Drehbuch es nicht auf, meldet die
+// Simulation am Ende selbst ein Beispielergebnis. Bietet sie agent_beauftragen an (Orchestrator),
+// beauftragt die Simulation jeden verfügbaren Agenten einmal. So laufen Workflows auch ohne Copilot durch.
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -66,8 +67,9 @@ class SimulationsSitzung implements AgentenSitzung {
   private empfaenger: EreignisEmpfaenger;
   private aufrufer: McpAufrufer;
   private abgebrochen = false;
-  /** Hat das Drehbuch in diesem Lauf schon ergebnis_melden aufgerufen? */
+  /** Hat das Drehbuch in diesem Lauf schon ergebnis_melden bzw. agent_beauftragen aufgerufen? */
   private ergebnisGemeldet = false;
+  private auftragErteilt = false;
 
   constructor(id: string, einstellungen: SitzungsEinstellungen, empfaenger: EreignisEmpfaenger, aufrufer: McpAufrufer) {
     this.id = id;
@@ -76,13 +78,18 @@ class SimulationsSitzung implements AgentenSitzung {
     this.aufrufer = aufrufer;
   }
 
-  async sende(text: string): Promise<void> {
+  async sende(text: string, bilder: string[] = []): Promise<void> {
     this.abgebrochen = false;
     this.ergebnisGemeldet = false;
+    this.auftragErteilt = false;
     const modell = this.einstellungen.modell || "sim-automatisch";
     this.empfaenger({ art: "modell", modell });
-    const geschrieben = this.einstellungen.nurGespraech ? await this.antworteImGespraech(text) : await this.spiele(text);
-    await this.meldeBeispielergebnis();
+    // Angehängte Dateien: kurz bestätigen, was angekommen ist; das Drehbuch richtet sich nur nach der Nachricht selbst
+    const [nachricht, anhang] = text.split(/\n\n(?=## Angehängte Dateien\n)/);
+    let geschrieben = anhang ? await this.bestaetigeDateien(anhang, bilder) : 0;
+    geschrieben += this.einstellungen.nurGespraech ? await this.antworteImGespraech(nachricht) : await this.spiele(nachricht);
+    geschrieben += await this.beauftrageAgenten(text);
+    await this.meldeBeispielergebnis(text);
     this.empfaenger({ art: "verbrauch", ...erfundenerVerbrauch(modell, this.einstellungen.auftrag.length + text.length, geschrieben) });
   }
 
@@ -94,6 +101,8 @@ class SimulationsSitzung implements AgentenSitzung {
 
       if ("warten" in schritt) {
         await this.warte(schritt.warten);
+      } else if ("denken" in schritt) {
+        await this.denke(schritt.denken);
       } else if ("datei" in schritt) {
         await this.schreibeDatei(schritt.datei, schritt.inhalt);
       } else if ("tool" in schritt) {
@@ -119,17 +128,64 @@ class SimulationsSitzung implements AgentenSitzung {
     return geschrieben;
   }
 
+  /** Zeigt in der Simulation, welche Dateien beim Agenten ankommen und was er davon bekommt. */
+  private async bestaetigeDateien(anhang: string, bilder: string[]): Promise<number> {
+    const dateien = anhang.split("\n").filter((z) => z.startsWith("- ")).map((z) => z.slice(2));
+    const mitText = (anhang.match(/<datei name=/g) ?? []).length;
+    const antwort =
+      `(Simulation) Angekommen: ${dateien.length} ${dateien.length === 1 ? "Datei" : "Dateien"}` +
+      `${mitText > 0 ? `, ${mitText} davon mit Text in der Nachricht` : ""}${bilder.length > 0 ? `, ${bilder.length} als Bild angehängt` : ""}:\n` +
+      dateien.map((d) => `- ${d}`).join("\n") +
+      "\n\n";
+    await this.schreibe(antwort);
+    return antwort.length;
+  }
+
   /**
-   * Voice Agent: kein Drehbuch, sondern eine kurze gesprochene Antwort auf das Erkannte. So lassen
-   * sich Erkennung und Stimme ohne Copilot ausprobieren.
+   * Voice Agent: kein Drehbuch, sondern eine kurze gesprochene Antwort. Im Chat (mit seinen Werkzeugen)
+   * spielt die Simulation die Rolle nach: Meldungen der App ansagen, „Stand“ abfragen, „ja, freigeben“
+   * umsetzen, Grüße selbst beantworten – alles andere als Auftrag an den Agenten des Chats geben.
    */
   private async antworteImGespraech(text: string): Promise<number> {
     await this.warte(300);
-    const antwort =
-      `Simulation. Ich habe verstanden: ${text.replace(/[.!?]+$/, "")}. ` +
-      `Ich bin kein echtes Sprachmodell, aber Erkennung und Stimme laufen wirklich auf diesem Rechner.`;
+    const nutzer = (text.split("[Der Nutzer sagt]\n")[1] ?? text).trim();
+    const werkzeug = (name: string) => this.einstellungen.plattformTools.find((t) => t.name === name);
+    let antwort: string;
+    if (!werkzeug("an_agent_geben")) {
+      antwort = `Simulation. Ich habe verstanden: ${nutzer.replace(/[.!?]+$/, "")}. Ich bin kein echtes Sprachmodell, aber Erkennung und Stimme laufen wirklich auf diesem Rechner.`;
+    } else if (text.startsWith("[Meldung der App]")) {
+      const meldung = text.split("\n").slice(1).join(" ").replace(/\s+/g, " ");
+      antwort = /wartet auf eine Entscheidung/.test(meldung)
+        ? `Der Agent braucht dich: ${meldung.split(":").slice(1).join(":").split("Sag kurz")[0].trim()} Soll ich freigeben?`
+        : `${meldung.split(".")[0]}. Die Antwort steht im Chat.`;
+    } else if (/^(hallo|hi|hey|guten|wer bist du|danke)/i.test(nutzer)) {
+      antwort = "Hallo! Ich bin die Stimme dieses Chats. Sag mir, was der Agent tun soll – ich gebe es weiter.";
+    } else if (/stand|was macht|fertig\?/i.test(nutzer)) {
+      const stand = String(await this.rufeWerkzeug("stand_abfragen", {}));
+      antwort = `Kurz zum Stand: ${stand.split("\n")[0]}`;
+    } else if (/freigeb|verwirf|verwerf/i.test(nutzer)) {
+      const stand = String(await this.rufeWerkzeug("stand_abfragen", {}));
+      const nr = Number(stand.match(/(?:Freigabe|Rückfrage) #(\d+)/)?.[1]);
+      antwort = nr
+        ? String(await this.rufeWerkzeug("entscheiden", { nr, entscheidung: /freigeb/i.test(nutzer) ? "freigeben" : "verwerfen" }))
+        : "Gerade wartet nichts auf eine Entscheidung.";
+    } else {
+      const ergebnis = String(await this.rufeWerkzeug("an_agent_geben", { auftrag: nutzer }));
+      antwort = ergebnis.startsWith("Übergeben") ? "Alles klar, ich gebe das an den Agenten weiter. Ich sag dir Bescheid, wenn er fertig ist." : ergebnis;
+    }
     await this.schreibe(antwort);
     return antwort.length;
+  }
+
+  /** Ruft ein eigenes Werkzeug der Sitzung auf – sichtbar als Tool-Aufruf wie bei Copilot. */
+  private async rufeWerkzeug(name: string, argumente: Record<string, unknown>): Promise<string> {
+    const werkzeug = this.einstellungen.plattformTools.find((t) => t.name === name);
+    if (!werkzeug) return `Kein Werkzeug ${name}.`;
+    const aufrufId = randomUUID();
+    this.empfaenger({ art: "tool_start", aufrufId, toolName: name, argumente });
+    const ergebnis = await werkzeug.fuehreAus(argumente);
+    this.empfaenger({ art: "tool_ende", aufrufId, erfolgreich: !ergebnis.startsWith("Fehler"), ergebnis });
+    return ergebnis;
   }
 
   /** Damit man in der Simulation sieht, dass die Modellwahl des Chats ankommt. */
@@ -147,6 +203,7 @@ class SimulationsSitzung implements AgentenSitzung {
     const plattformTool = plattformTools.find((t) => t.name === schritt.tool);
     if (plattformTool) {
       if (schritt.tool === "ergebnis_melden") this.ergebnisGemeldet = true;
+      if (schritt.tool === "agent_beauftragen") this.auftragErteilt = true;
       return { erfolgreich: true, ergebnis: await plattformTool.fuehreAus(schritt.argumente ?? {}) };
     }
 
@@ -161,7 +218,7 @@ class SimulationsSitzung implements AgentenSitzung {
     try {
       const server = mcpServer.find((s) => s.schluessel === adresse.server);
       if (!server) throw new Error(`Server ${adresse.server} war beim Start der Sitzung nicht eingetragen.`);
-      const antwort = await this.aufrufer.rufeAuf(server, adresse.tool, schritt.argumente);
+      const antwort = await this.aufrufer.rufeAuf(server, adresse.tool, schritt.argumente, this.einstellungen.workspaceOrdner);
       if (!antwort.fehler) gateway.nachAufruf(adresse, schritt.argumente, antwort.text, aufrufId);
       return { erfolgreich: !antwort.fehler, ergebnis: antwort.text };
     } catch (fehler) {
@@ -169,12 +226,39 @@ class SimulationsSitzung implements AgentenSitzung {
     }
   }
 
-  /** Ruft ergebnis_melden mit Beispielwerten passend zu den Feldern auf, falls das Drehbuch es nicht getan hat. */
-  private async meldeBeispielergebnis(): Promise<void> {
+  /**
+   * Orchestrator (im Workflow und im Chat): beauftragt jeden verfügbaren Agenten einmal, nacheinander,
+   * und schreibt danach eine kurze Zusammenfassung (sie ist bei Text-Ergebnissen das Ergebnis). Nicht beim
+   * Fortsetzen nach einer Unterbrechung – dann sind die Aufträge schon erteilt.
+   */
+  private async beauftrageAgenten(text: string): Promise<number> {
+    const werkzeug = this.einstellungen.plattformTools.find((t) => t.name === "agent_beauftragen");
+    if (!werkzeug || this.auftragErteilt || this.abgebrochen || text.startsWith("[Hinweis der App:")) return 0;
+    const agenten: string[] = (werkzeug.parameter as any)?.properties?.agent?.enum ?? [];
+    const ergebnisse: string[] = [];
+    for (const agent of agenten) {
+      if (this.abgebrochen) return 0;
+      // Name aus der Liste in der Tool-Beschreibung ("- <kennung> – <Name>: …"), sonst die Kennung
+      const name = werkzeug.beschreibung.split("\n").find((z) => z.startsWith(`- ${agent} – `))?.slice(agent.length + 5).split(":")[0] ?? agent;
+      await this.schreibe(`Ich beauftrage ${name}, weil sein Beitrag für das Ziel gebraucht wird.`);
+      const ziel = text.split("## Ziel\n")[1]?.split("\n")[0] ?? text.split("\n")[0];
+      const argumente = { agent, auftrag: `(Simulation) Bitte erledige deinen Teil des Ziels und berichte. Ziel: ${ziel}` };
+      const aufrufId = randomUUID();
+      this.empfaenger({ art: "tool_start", aufrufId, toolName: werkzeug.name, argumente });
+      const ergebnis = await werkzeug.fuehreAus(argumente);
+      this.empfaenger({ art: "tool_ende", aufrufId, erfolgreich: !ergebnis.startsWith("Fehler"), ergebnis });
+      ergebnisse.push(ergebnis.split("\n")[0]);
+    }
+    const zusammenfassung = `*(Simulation)* Zusammenfassung des Orchestrators: ${agenten.length} Agent(en) beauftragt.\n\n${ergebnisse.map((e) => `- ${e}`).join("\n")}`;
+    await this.schreibe(zusammenfassung);
+    return zusammenfassung.length;
+  }
+
+  /** Ruft ergebnis_melden mit Beispielwerten passend zum Schema auf, falls das Drehbuch es nicht getan hat. */
+  private async meldeBeispielergebnis(text: string): Promise<void> {
     const werkzeug = this.einstellungen.plattformTools.find((t) => t.name === "ergebnis_melden");
     if (!werkzeug || this.ergebnisGemeldet || this.abgebrochen) return;
-    const felder = (werkzeug.parameter.properties ?? {}) as Record<string, { type?: string; description?: string }>;
-    const argumente = Object.fromEntries(Object.entries(felder).map(([name, feld]) => [name, beispielWert(name, feld)]));
+    const argumente = beispielWert("ergebnis", werkzeug.parameter, saat(text));
     const aufrufId = randomUUID();
     this.empfaenger({ art: "tool_start", aufrufId, toolName: werkzeug.name, argumente });
     await pause(200);
@@ -209,6 +293,16 @@ class SimulationsSitzung implements AgentenSitzung {
     this.empfaenger({ art: "agent_nachricht", text });
   }
 
+  /** Denkt „laut“: Stück für Stück wie ein echtes Modell, danach der ganze Gedankengang. */
+  private async denke(text: string): Promise<void> {
+    for (const wort of text.split(/(?<=\s)/)) {
+      if (this.abgebrochen) return;
+      this.empfaenger({ art: "agent_denkt", textTeil: wort });
+      await pause(30);
+    }
+    this.empfaenger({ art: "gedanke", text });
+  }
+
   /** Wartet, lässt sich aber durch Abbrechen unterbrechen. */
   private async warte(ms: number): Promise<void> {
     const ende = Date.now() + ms;
@@ -222,17 +316,35 @@ class SimulationsSitzung implements AgentenSitzung {
   async trennen(): Promise<void> {}
 }
 
-/** Beispielwert für ein Ergebnisfeld: ja/nein immer ja, Zahlen 1, Texte mit Hinweis auf die Simulation. */
-function beispielWert(name: string, feld: { type?: string; description?: string }): unknown {
-  switch (feld.type) {
+/** Zahl aus dem Text – damit verschiedene Nachrichten (z. B. je Ticket) verschiedene, aber wiederholbare Werte bekommen. */
+function saat(text: string): number {
+  let wert = 0;
+  for (const zeichen of text) wert = (wert * 31 + zeichen.charCodeAt(0)) >>> 0;
+  return wert;
+}
+
+/**
+ * Beispielwert passend zum JSON Schema von ergebnis_melden: Auswahl je nach Nachricht, ja/nein immer ja,
+ * Zahlen 1, Texte mit Hinweis auf die Simulation, Objekte und Listen mit ihren Feldern.
+ */
+function beispielWert(name: string, schema: any, zahl: number): unknown {
+  if (Array.isArray(schema?.enum) && schema.enum.length > 0) return schema.enum[zahl % schema.enum.length];
+  switch (schema?.type) {
     case "boolean":
       return true;
     case "number":
+    case "integer":
       return 1;
     case "array":
-      return ["(Simulation) Eintrag 1", "(Simulation) Eintrag 2"];
+      return schema.items?.type === "object" || schema.items?.enum
+        ? [beispielWert(name, schema.items, zahl)]
+        : ["(Simulation) Eintrag 1", "(Simulation) Eintrag 2"];
+    case "object":
+      return Object.fromEntries(
+        Object.entries((schema.properties ?? {}) as Record<string, unknown>).map(([feld, teil], i) => [feld, beispielWert(feld, teil, zahl + i)]),
+      );
     default:
-      return `(Simulation) ${feld.description || name}`;
+      return `(Simulation) ${schema?.description || name}`;
   }
 }
 

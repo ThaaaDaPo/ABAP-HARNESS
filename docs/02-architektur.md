@@ -35,6 +35,8 @@ Status: **Vorschlag von Claude, noch nicht bestätigt.**
 ### Agent-Runtime
 - Paket `@github/copilot-sdk` (TypeScript; steuert die Copilot CLI per JSON-RPC).
 - Ein **Lauf** = eine SDK-Session mit Systemprompt, Modell, Tool-Auswahl und Arbeitsverzeichnis.
+- Arbeitsverzeichnis: je Aufgabe ein eigenes unter `<workspace>/aufgaben/<id>` (seit 2026-12-07, V-38) –
+  gleichzeitige Chats und Agenten teilen keine Dateien. MCP-Server bekommen es über `{workspace}`.
 - Alle Session-Events (Nachrichten, Tool-Aufrufe, Ergebnisse) werden persistiert und live an die UI gestreamt.
 - Sessions müssen wiederaufnehmbar sein (nach Freigabe, nach Neustart des Backends).
 
@@ -82,11 +84,13 @@ Antwort, je Chat, Seite „Verbrauch“). Ein Limit je Lauf und ein Monatsbudget
 |---|---|
 | Chat | David schreibt direkt mit einem Agenten, Antwort live |
 | Zeitgesteuert | gespeicherter Auftrag mit Zeitplan |
-| Workflow | fester Ablauf aus Tool-, KI- und Steuerschritten, manuell, durch einen Agenten oder zeitgesteuert gestartet (E-66, [10-phase-4](10-phase-4.md)) |
+| Workflow | Ablauf aus fünf Bausteinen (Start, Input, Agent, Orchestrator, Output), manuell, durch einen Agenten oder zeitgesteuert gestartet, auf Wunsch als Probelauf (E-82 bis E-91, [12-workflow-builder](12-workflow-builder.md)) |
 
-Chat und KI-Schritte eines Workflows sind intern dasselbe: eine Aufgabe mit einer Sitzung des
-Agenten. Ein Workflow-Lauf führt seine Schritte selbst aus; für jeden KI-Schritt entsteht eine
-eigene Aufgabe mit frischer Sitzung.
+Chat und Agenten eines Workflows sind intern dasselbe: eine Aufgabe mit einer Sitzung des Agenten,
+mit seinen Tools und Regeln. Ein Workflow-Lauf legt je Agent-Baustein, je Teilausführung eines
+Stapels und je Auftrag eines Orchestrators eine eigene Aufgabe an; beim Fortsetzen geht es in
+derselben Sitzung weiter. Ebenso legt ein Orchestrator im Chat je beauftragtem Agenten eine Aufgabe an
+(Herkunft „auftrag“), die zu diesem Chat gehört; ihre Freigaben erscheinen im Chat.
 
 ### Instructions und Skills (E-18)
 Die bestehenden Dateien werden nicht in die Datenbank kopiert, sondern bleiben Dateien in einem
@@ -120,7 +124,12 @@ Tool-Policies.
 Wichtig: Der Reviewer sollte ein **eigener Agent mit eigenem Kontext** sein, der den Entwickler-Lauf
 nicht gesehen hat – sonst bestätigt er nur dessen Annahmen.
 
-### Orchestrator (E-17, Ausbaustufe)
+### Orchestrator (E-17; gebaut 2026-12-03, E-84, E-91)
+Umgesetzt als **Fähigkeit eines Agenten**: Ein Agent, der andere beauftragen darf (Agenten-Seite),
+bekommt das Tool `agent_beauftragen` – im Chat und im Orchestrator-Baustein von Workflows. Höchstzahl
+der Aufträge beim Agenten, jeder Auftrag sichtbar (im Chat als Karte, im Workflow im Protokoll),
+keine Verschachtelung. Code: `server/beauftragung/` ([12-workflow-builder](12-workflow-builder.md)).
+Ursprüngliche Überlegung:
 Kein allwissender Dauer-Agent, sondern ein Agent mit genau zwei Fähigkeiten: Arbeit in Aufgaben
 zerlegen und Aufgaben an Fachagenten vergeben (Tool `aufgabe_anlegen`), danach deren Ergebnisse
 lesen und zusammenführen. Wo die Reihenfolge feststeht (entwickeln → prüfen → dokumentieren),

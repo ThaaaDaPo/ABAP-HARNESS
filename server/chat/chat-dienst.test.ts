@@ -1,7 +1,12 @@
-// Prüft Chats löschen, das Aufräumen leerer Chats und die Modellwahl je Chat. npm test
+// Prüft Chats löschen (mit Arbeitsordner), das Aufräumen leerer Chats und die Modellwahl je Chat. npm test
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
-import { holeAlleAufgaben, merkeHinweisFuerAgent } from "../datenbank/aufgaben.ts";
+import { holeAlleAufgaben, holeAufgabe, merkeHinweisFuerAgent } from "../datenbank/aufgaben.ts";
+import { holeEreignisse } from "../datenbank/ereignisse.ts";
+import { aufgabenOrdner, loescheArbeitsordner, verwaisteOrdner } from "../arbeitsordner/arbeitsordner.ts";
+import { abonniere, uebersichtKanal } from "./live-verteiler.ts";
 import { aufbauen, warteBis } from "../testhilfe.ts";
 
 test("Neuer Chat räumt leere Chats weg, Chats mit Inhalt bleiben", async () => {
@@ -79,4 +84,101 @@ test("Ein Hinweis der App (z. B. Rückgängig) steht einmal vor der nächsten Na
   await warteBis(() => gesendet.length === 2 && status(id) === "bereit");
   assert.equal(gesendet[0], "[Hinweis der App: Änderung A rückgängig.\nÄnderung B rückgängig.]\n\nweiter");
   assert.equal(gesendet[1], "noch mal");
+});
+
+test("Verbrauch live: nach jedem Modellaufruf die Summe des laufenden Laufs (nicht gespeichert), am Ende die Summe im Verlauf", async () => {
+  const live: { art: string; aufrufe?: number }[] = [];
+  const uebersicht: string[] = [];
+  const { db, chat, status } = aufbauen((_text, _sitzung, m) => {
+    for (const nanoAiu of [1000, 2000]) m({ art: "verbrauch", modell: "klein", eingabeTokens: 10, ausgabeTokens: 5, cacheTokens: 0, nanoAiu, kostenfaktor: null });
+    m({ art: "agent_nachricht", text: "fertig" });
+  });
+  const { id } = await chat.neueAufgabe();
+  const mithoerer = (liste: unknown[]) => ({ writeHead() {}, write: (t: string) => void (t.startsWith("data: ") && liste.push(JSON.parse(t.slice(6)))), on() {} });
+  abonniere(id, mithoerer(live) as never);
+  abonniere(uebersichtKanal, { ...mithoerer([]), write: (t: string) => void (t.startsWith("data: ") && uebersicht.push(JSON.parse(t.slice(6)).bereich)) } as never);
+  chat.nimmNachrichtAn(id, "los");
+  await warteBis(() => status(id) === "bereit");
+
+  assert.deepEqual(live.filter((e) => e.art === "verbrauch_bisher").map((e) => e.aufrufe), [1, 2]);
+  assert.equal(live.filter((e) => e.art === "lauf_verbrauch").length, 1);
+  assert.equal(uebersicht.filter((b) => b === "verbrauch").length, 2, "die Seite Verbrauch erfährt jeden Modellaufruf");
+  assert.ok(!holeEreignisse(db, id).some((e) => e.art === "verbrauch_bisher"), "nur live, nicht im Verlauf gespeichert");
+});
+
+test("Jede Aufgabe hat ihren eigenen Arbeitsordner unter <workspace>/aufgaben/<id>", async () => {
+  const { chat, einstellungen, sitzungsStarts, status } = aufbauen();
+  const a = (await chat.neueAufgabe()).id;
+  chat.nimmNachrichtAn(a, "eins");
+  const b = (await chat.neueAufgabe()).id;
+  chat.nimmNachrichtAn(b, "zwei");
+  await warteBis(() => status(a) === "bereit" && status(b) === "bereit");
+  assert.deepEqual(
+    sitzungsStarts.map((s) => s.workspaceOrdner),
+    [path.join(einstellungen.workspaceOrdner, "aufgaben", a), path.join(einstellungen.workspaceOrdner, "aufgaben", b)],
+  );
+  assert.ok(fs.existsSync(sitzungsStarts[0].workspaceOrdner), "der Ordner wird angelegt");
+});
+
+test("Löschen nimmt den Arbeitsordner mit; liegengebliebene Ordner findet und löscht das Aufräumen (E-104)", async () => {
+  const { db, chat, einstellungen, status } = aufbauen();
+  const { id } = await chat.neueAufgabe();
+  await chat.legeDateienAb(id, [{ name: "notiz.txt", daten: Buffer.from("x") }]);
+  chat.nimmNachrichtAn(id, "Hallo");
+  await warteBis(() => status(id) === "bereit");
+  const ordner = chat.arbeitsordner(id);
+  assert.ok(fs.existsSync(path.join(ordner, "eingaben", "notiz.txt")));
+
+  await chat.loescheAufgabe(id);
+  assert.equal(fs.existsSync(ordner), false, "Ordner des gelöschten Chats ist weg");
+
+  // Ein Ordner von früher (ohne Chat), einer mit Chat und einer, der keine Aufgaben-ID ist
+  const alt = path.join(aufgabenOrdner(einstellungen.workspaceOrdner), "11111111-2222-3333-4444-555555555555");
+  fs.mkdirSync(path.join(alt, "eingaben"), { recursive: true });
+  fs.writeFileSync(path.join(alt, "eingaben", "a.txt"), "12345");
+  const fremd = path.join(aufgabenOrdner(einstellungen.workspaceOrdner), "nicht-anfassen");
+  fs.mkdirSync(fremd);
+  const bleibt = (await chat.neueAufgabe()).id;
+  chat.arbeitsordner(bleibt);
+
+  const bekannt = new Set(holeAlleAufgaben(db).map((a) => a.id));
+  assert.deepEqual(verwaisteOrdner(einstellungen.workspaceOrdner, bekannt), { ids: [path.basename(alt)], bytes: 5 });
+  assert.equal(loescheArbeitsordner(einstellungen.workspaceOrdner, path.basename(alt)), true);
+  assert.equal(loescheArbeitsordner(einstellungen.workspaceOrdner, "../.."), false, "nur Aufgaben-IDs");
+  assert.deepEqual(verwaisteOrdner(einstellungen.workspaceOrdner, bekannt), { ids: [], bytes: 0 });
+  assert.ok(fs.existsSync(fremd) && fs.existsSync(chat.arbeitsordner(bleibt)));
+});
+
+test("Übergabenotiz: Lässt sich die Sitzung nicht fortsetzen, geht es in einer neuen weiter – mit dem bisherigen Verlauf vorweg", async () => {
+  const erster = aufbauen((text, sitzung, m) => {
+    if (text === "Lies ABAP-1") {
+      m({ art: "tool_start", aufrufId: "t1", toolName: "jira-ticket_lesen", argumente: { schluessel: "ABAP-1" } });
+      m({ art: "tool_ende", aufrufId: "t1", erfolgreich: true, ergebnis: "ABAP-1: Kundenliste erweitern" });
+      m({ art: "agent_nachricht", text: "ABAP-1 will eine erweiterte Kundenliste." });
+    }
+  });
+  const { id } = await erster.chat.neueAufgabe();
+  erster.chat.nimmNachrichtAn(id, "Lies ABAP-1");
+  await warteBis(() => erster.status(id) === "bereit");
+
+  // Neustart der App; die gespeicherte Sitzung gibt es nicht mehr
+  const zweiter = aufbauen(() => {}, erster.ordner);
+  zweiter.laufzeit.setzeFort = async () => {
+    throw new Error("Session not found");
+  };
+  zweiter.chat.nimmNachrichtAn(id, "Und jetzt?");
+  await warteBis(() => zweiter.status(id) === "bereit");
+
+  const [nachricht] = zweiter.gesendet;
+  assert.match(nachricht, /^\[Übergabenotiz der App: Deine bisherige Sitzung ließ sich nicht fortsetzen \(Session not found\)/);
+  assert.match(nachricht, /Nutzer: Lies ABAP-1\nTool jira-ticket_lesen \{"schluessel":"ABAP-1"\} → ausgeführt: ABAP-1: Kundenliste erweitern\nDu: ABAP-1 will eine erweiterte Kundenliste\./);
+  assert.match(nachricht, /\[Ende der Übergabenotiz\]\n\nUnd jetzt\?$/);
+  assert.ok(holeEreignisse(zweiter.db, id).some((e) => e.art === "hinweis" && /neuen Sitzung/.test(e.text)));
+  assert.equal(zweiter.sitzungsStarts.length, 1, "eine neue Sitzung wurde gestartet");
+  assert.equal(holeAufgabe(zweiter.db, id)?.sitzungId, "sitzung-1", "und als Sitzung des Chats gespeichert");
+
+  // Die nächste Nachricht geht ohne Notiz in die neue Sitzung
+  zweiter.chat.nimmNachrichtAn(id, "Danke");
+  await warteBis(() => zweiter.gesendet.length === 2 && zweiter.status(id) === "bereit");
+  assert.equal(zweiter.gesendet[1], "Danke");
 });

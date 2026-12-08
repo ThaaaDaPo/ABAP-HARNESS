@@ -24,7 +24,7 @@ export function routenAgenten(db: Datenbank, chat: ChatDienst): Router {
 
   router.put("/:id", async (anfrage, antwort) => {
     dienst.holeVorhandenen(db, anfrage.params.id);
-    const daten = dienst.pruefeEingabe(db, anfrage.body);
+    const daten = dienst.pruefeEingabe(db, anfrage.body, anfrage.params.id);
     await chat.pruefeModellWahl(daten.modellWahl);
     agenten.aendereAgent(db, anfrage.params.id, daten);
     await chat.konfigurationGeaendert();

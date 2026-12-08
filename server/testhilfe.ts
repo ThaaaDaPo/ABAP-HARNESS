@@ -49,7 +49,7 @@ export function aufbauen(verhalten: Verhalten = () => {}, ordner = fs.mkdtempSyn
   const einstellungen = {
     agent: { name: "Test", auftrag: "" },
     modell: "",
-    workspaceOrdner: os.tmpdir(),
+    workspaceOrdner: path.join(ordner, "workspace"),
     instructionsOrdner: path.join(ordner, "instructions"),
   } as Einstellungen;
   fs.mkdirSync(einstellungen.instructionsOrdner, { recursive: true });
@@ -58,6 +58,8 @@ export function aufbauen(verhalten: Verhalten = () => {}, ordner = fs.mkdtempSyn
 
   /** Jede Nachricht, die beim Agenten ankommt, in dieser Reihenfolge */
   const gesendet: string[] = [];
+  /** Die Bilder, die mit jeder Nachricht ans Modell gingen (gleiche Reihenfolge wie gesendet) */
+  const gesendeteBilder: string[][] = [];
   /** Mit welchen Einstellungen Sitzungen gestartet oder fortgesetzt wurden */
   const sitzungsStarts: SitzungsEinstellungen[] = [];
   /** Gelöschte Sitzungen */
@@ -79,8 +81,9 @@ export function aufbauen(verhalten: Verhalten = () => {}, ordner = fs.mkdtempSyn
     sitzungsStarts.push(einstellungen);
     return {
       id,
-      sende: async (text: string) => {
+      sende: async (text: string, bilder: string[] = []) => {
         gesendet.push(text);
+        gesendeteBilder.push(bilder);
         await verhalten(text, einstellungen, empfaenger);
       },
       abbrechen: async () => void abbrueche++,
@@ -91,7 +94,7 @@ export function aufbauen(verhalten: Verhalten = () => {}, ordner = fs.mkdtempSyn
   const chat = new ChatDienst(db, laufzeit, einstellungen);
   const postfach = new PostfachDienst(db, chat, aufrufer);
   const status = (id: string) => holeAufgabe(db, id)?.status;
-  return { db, ordner, einstellungen, chat, postfach, aufrufer, gesendet, sitzungsStarts, geloescht, status, abbrueche: () => abbrueche };
+  return { db, ordner, einstellungen, laufzeit, chat, postfach, aufrufer, gesendet, gesendeteBilder, sitzungsStarts, geloescht, status, abbrueche: () => abbrueche };
 }
 
 /** Wartet, bis die Bedingung erfüllt ist (die Läufe laufen im Hintergrund). Standard: höchstens 2 s. */

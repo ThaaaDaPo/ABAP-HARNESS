@@ -1,10 +1,11 @@
-// Rahmen der Anwendung: Navigation links, gewählte Seite rechts.
-// Der gewählte Chat und der gewählte Workflow-Lauf stehen hier und nicht in den Seiten, damit Postfach
-// und Chat direkt zu einem Chat bzw. Lauf springen können.
+// Rahmen der Anwendung: Seitenleiste links (Seiten und Chats), gewählte Seite rechts.
+// Der gewählte Chat, die Liste der Chats und der gewählte Workflow-Lauf stehen hier und nicht in den
+// Seiten, damit Seitenleiste, Postfach und Chat direkt zu einem Chat bzw. Lauf springen können.
 import { useCallback, useEffect, useState } from "react";
-import type { StatusAntwort } from "../gemeinsam/typen.ts";
-import { holeAnzahlOffen, holeStatus } from "./api.ts";
+import type { Aufgabe, StatusAntwort } from "../gemeinsam/typen.ts";
+import * as api from "./api.ts";
 import { Navigation, type SeitenName } from "./komponenten/Navigation.tsx";
+import { benachrichtige } from "./live/benachrichtigung.ts";
 import { useUebersicht } from "./live/useUebersicht.ts";
 import { AgentenSeite } from "./seiten/AgentenSeite.tsx";
 import { ChatSeite } from "./seiten/ChatSeite.tsx";
@@ -12,28 +13,50 @@ import { EinrichtungSeite } from "./seiten/EinrichtungSeite.tsx";
 import { InstructionsSeite } from "./seiten/InstructionsSeite.tsx";
 import { McpSeite } from "./seiten/McpSeite.tsx";
 import { PostfachSeite } from "./seiten/PostfachSeite.tsx";
-import { SprechenSeite } from "./seiten/SprechenSeite.tsx";
 import { VerbrauchSeite } from "./seiten/VerbrauchSeite.tsx";
 import { WorkflowsSeite } from "./seiten/WorkflowsSeite.tsx";
+
+/** Leere Chats heißen so – die löscht man ohne Rückfrage */
+const leererTitel = "Neuer Chat";
 
 export function Anwendung() {
   const [seite, setSeite] = useState<SeitenName>("chat");
   const [chatId, setChatId] = useState<string | null>(null);
+  const [aufgaben, setAufgaben] = useState<Aufgabe[]>([]);
   const [laufNr, setLaufNr] = useState<number | null>(null);
   const [status, setStatus] = useState<StatusAntwort | null>(null);
   const [offenImPostfach, setOffenImPostfach] = useState(0);
+  const [offeneLaeufe, setOffeneLaeufe] = useState(0);
+  const [fehler, setFehler] = useState<string | null>(null);
 
   useEffect(() => {
-    holeStatus().then(setStatus).catch(() => setStatus(null));
+    api.holeStatus().then(setStatus).catch(() => setStatus(null));
   }, []);
 
+  // Titel und Status aller Chats aktuell halten – der Agent arbeitet auch in anderen Chats
+  const ladeChats = useCallback(() => {
+    api.holeAufgaben().then(setAufgaben).catch((e: Error) => setFehler(e.message));
+  }, []);
+  useEffect(ladeChats, [ladeChats]);
+  useUebersicht("aufgaben", ladeChats);
+
   const zaehle = useCallback(() => {
-    holeAnzahlOffen().then(({ anzahl }) => setOffenImPostfach(anzahl)).catch(() => {});
+    api.holeAnzahlOffen().then(({ anzahl }) => setOffenImPostfach(anzahl)).catch(() => {});
   }, []);
   useEffect(zaehle, [zaehle]);
   useUebersicht("postfach", zaehle);
 
-  function zeigeChat(id: string) {
+  // Workflow-Läufe: Zähler (wartet oder unterbrochen) und Benachrichtigung bei jedem Statuswechsel
+  const zaehleLaeufe = useCallback(() => {
+    api.holeAnzahlOffeneLaeufe().then(({ anzahl }) => setOffeneLaeufe(anzahl)).catch(() => {});
+  }, []);
+  useEffect(zaehleLaeufe, [zaehleLaeufe]);
+  useUebersicht("lauf_status", (ereignis) => {
+    zaehleLaeufe();
+    if (ereignis) benachrichtige(ereignis, zeigeLauf);
+  });
+
+  function zeigeChat(id: string | null) {
     setChatId(id);
     setSeite("chat");
   }
@@ -43,12 +66,57 @@ export function Anwendung() {
     setSeite("workflows");
   }
 
+  async function neuerChat() {
+    setFehler(null);
+    try {
+      // Der neue Chat bekommt den Agenten des gerade offenen Chats – meist will man mit ihm weitermachen.
+      const aufgabe = await api.legeAufgabeAn(aufgaben.find((a) => a.id === chatId)?.agentId);
+      ladeChats();
+      zeigeChat(aufgabe.id);
+    } catch (e) {
+      setFehler((e as Error).message);
+    }
+  }
+
+  async function loescheChat(aufgabe: Aufgabe) {
+    if (aufgabe.titel !== leererTitel && !confirm(`Chat „${aufgabe.titel}“ löschen? Verlauf, offene Postfach-Einträge und der Arbeitsordner mit angehängten Dateien gehen verloren.`)) return;
+    try {
+      await api.loescheAufgabe(aufgabe.id);
+      if (aufgabe.id === chatId) setChatId(null);
+      ladeChats();
+    } catch (e) {
+      setFehler((e as Error).message);
+    }
+  }
+
+  /** Agent oder Modell im Chat geändert: Liste gleich nachziehen */
+  function chatGeaendert(geaendert: Aufgabe) {
+    setAufgaben((liste) => liste.map((a) => (a.id === geaendert.id ? geaendert : a)));
+  }
+
   return (
     <div className="anwendung">
-      <Navigation aktiv={seite} waehle={setSeite} status={status} offenImPostfach={offenImPostfach} />
+      <Navigation
+        aktiv={seite}
+        waehle={setSeite}
+        status={status}
+        offenImPostfach={offenImPostfach}
+        offeneLaeufe={offeneLaeufe}
+        aufgaben={aufgaben}
+        chatId={chatId}
+        waehleChat={zeigeChat}
+        neuerChat={() => void neuerChat()}
+        loescheChat={(a) => void loescheChat(a)}
+      />
       <main className="inhalt">
-        {seite === "chat" && <ChatSeite gewaehlteId={chatId} waehle={setChatId} zeigeLauf={zeigeLauf} />}
-        {seite === "sprechen" && <SprechenSeite />}
+        {fehler && (
+          <div className="fehlerleiste" onClick={() => setFehler(null)}>
+            {fehler}
+          </div>
+        )}
+        {seite === "chat" && (
+          <ChatSeite aufgabe={aufgaben.find((a) => a.id === chatId) ?? null} chatId={chatId} neuerChat={() => void neuerChat()} chatGeaendert={chatGeaendert} zeigeLauf={zeigeLauf} />
+        )}
         {seite === "workflows" && <WorkflowsSeite laufNr={laufNr} waehleLauf={setLaufNr} zeigeChat={zeigeChat} />}
         {seite === "agenten" && <AgentenSeite />}
         {seite === "instructions" && <InstructionsSeite />}

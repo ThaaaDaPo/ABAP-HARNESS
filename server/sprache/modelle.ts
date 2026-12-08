@@ -3,7 +3,7 @@
 // Modell-Ordner entpackt. Danach läuft alles ohne Internet.
 //
 // Am Firmenrechner sind Downloads schwierig: Klappt das Laden nicht, lassen sich dieselben Dateien
-// von Hand holen und in den Modell-Ordner entpacken (Adresse und Ordner zeigt die Seite „Sprechen“).
+// von Hand holen und in den Modell-Ordner entpacken (Adresse und Ordner zeigt das Sprach-Panel im Chat).
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

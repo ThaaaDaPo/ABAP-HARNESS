@@ -1,5 +1,10 @@
 # 10 – Phase 4: Workflows und Zeitsteuerung
 
+> **Abgelöst (2026-12-01, vereinfacht 2026-12-03)** durch den Workflow-Builder mit fünf Bausteinen:
+> [12-workflow-builder.md](12-workflow-builder.md) (E-82 bis E-89). Die Schrittliste unten gibt es nicht
+> mehr, ebenso die Regel je Tool-Schritt (E-67); Auslöser, Postfach-Regeln (E-68), Credit-Limit,
+> Zeitsteuerung und der Start durch Agenten gelten weiter. Diese Datei bleibt als Verlauf.
+
 Status: **gebaut 2026-11-27, auf dem Privatrechner gegen Simulation und Stellvertreter getestet.
 Abnahme am Firmenrechner steht aus – Checkliste unten.**
 Grundlage: Entscheidungen E-16, E-52, E-66 bis E-72.
@@ -120,9 +125,8 @@ Tests: `server/workflows/*.test.ts` (Bausteine, Läufe, Beispiel mit echter Simu
   will, verwirft und passt den Workflow an.
 - **Credit-Limit** zählt nur die KI-Schritte des Laufs selbst; ein aufgerufener Workflow hat sein
   eigenes Limit.
-- Die **alten Freigabewege ohne Warten** (E-44/E-45: Vorschlag ablegen, `auf_freigabe_warten`)
-  benutzt seit E-72 nichts mehr außer Aufgaben aus der Zeit davor. Sie bleiben vorerst im Code;
-  ausbauen, wenn die Abnahme durch ist.
+- ~~Die **alten Freigabewege ohne Warten** (E-44/E-45: Vorschlag ablegen, `auf_freigabe_warten`)
+  benutzt seit E-72 nichts mehr außer Aufgaben aus der Zeit davor.~~ → ausgebaut 2026-12-07 (E-94).
 - Platzhalter auf Variablen, die es nicht gibt, ergeben leeren Text – der Editor warnt noch nicht.
 - Copilot: Ob ein Tool-Aufruf (`workflow_starten` mit Warten) beliebig lange warten darf, ist am
   Firmenrechner zu prüfen. Bei Freigaben im Chat (E-54) ging es.

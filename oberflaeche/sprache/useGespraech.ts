@@ -1,5 +1,7 @@
-// Ein Gespräch mit dem Voice Agent im Browser: Mikrofon an den Server, Live-Ereignisse zurück,
-// Sätze abspielen, bei Bedarf sofort verstummen. Die Seite zeigt nur an, was hier entsteht.
+// Ein Gespräch mit dem Sprachassistenten im Chat (E-112): Mikrofon an den Server, Live-Ereignisse
+// zurück, Sätze abspielen, bei Bedarf sofort verstummen. Das Sprach-Panel zeigt nur an, was hier entsteht.
+// Der Sprachassistent gibt Aufgaben an den Agenten des Chats weiter und sagt Ergebnisse und offene
+// Freigaben an – das erscheint hier als kleine Hinweise („an den Agenten gegeben“, „Meldung“).
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { GespraechsZustand, SprachEreignis } from "../../gemeinsam/typen.ts";
 import * as api from "../api.ts";
@@ -10,7 +12,8 @@ import { Wiedergabe } from "./wiedergabe.ts";
 export type AnzeigeZustand = "aus" | "startet" | GespraechsZustand | "spricht";
 
 export interface Beitrag {
-  rolle: "du" | "agent";
+  /** „hinweis“: Übergabe an den Agenten oder Meldung der App */
+  rolle: "du" | "agent" | "hinweis";
   runde: number;
   text: string;
   /** Messwerte oder Hinweis, klein darunter */
@@ -97,6 +100,12 @@ export function useGespraech() {
         case "modell":
           setModell(ereignis.modell);
           break;
+        case "uebergeben":
+          setBeitraege((liste) => [...liste, { rolle: "hinweis", runde: ereignis.runde, text: `An den Agenten gegeben: ${ereignis.auftrag}`, info: "" }]);
+          break;
+        case "app_meldung":
+          setBeitraege((liste) => [...liste, { rolle: "hinweis", runde: ereignis.runde, text: ereignis.text, info: "" }]);
+          break;
         case "fehler":
           setFehler(ereignis.meldung);
           break;
@@ -155,7 +164,7 @@ export function useGespraech() {
   }, []);
 
   const starte = useCallback(
-    async (tempo: number) => {
+    async (aufgabeId: string, tempo: number) => {
       setFehler(null);
       setBeitraege([]);
       setModell(null);
@@ -168,7 +177,7 @@ export function useGespraech() {
       });
       wiedergabe.current.freischalten();
       try {
-        const neu = await api.starteGespraech();
+        const neu = await api.starteGespraech(aufgabeId);
         id.current = neu.id;
         if (tempo !== 1) await api.setzeSprechTempo(neu.id, tempo);
         const live = new EventSource(api.gespraechLiveAdresse(neu.id));
@@ -213,7 +222,7 @@ export function useGespraech() {
     if (id.current) void api.setzeSprechTempo(id.current, tempo).catch((e: Error) => setFehler(e.message));
   }, []);
 
-  // Seite verlassen: Gespräch beenden, Mikrofon aus
+  // Panel schließt (Chat gewechselt, Seite verlassen): Gespräch beenden, Mikrofon aus
   useEffect(() => beende, [beende]);
 
   return {

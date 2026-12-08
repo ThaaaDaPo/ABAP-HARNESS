@@ -135,6 +135,63 @@ export function legeSkillAn(ordner: string, name: string): string {
 }
 
 /**
+ * Der Ordner eines Skills (Pfad wie in der Übersicht, z. B. "skills/review"): nur innerhalb des
+ * Instructions-Ordners und nur, wenn darin eine SKILL.md liegt – so löscht die App nie einen beliebigen Ordner.
+ */
+function skillOrdner(ordner: string, pfad: string): string {
+  const absolut = path.resolve(ordner, pfad);
+  const rel = path.relative(ordner, absolut);
+  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) throw new Fehler(400, "Der Pfad liegt nicht im Instructions-Ordner.");
+  if (!fs.existsSync(path.join(absolut, skillDatei))) throw new Fehler(404, `Im Ordner ${pfad} gibt es keine ${skillDatei}.`);
+  return absolut;
+}
+
+/** Löscht eine *.instructions.md. */
+export function loescheInstruction(ordner: string, pfad: string): void {
+  const absolut = dateiPfad(ordner, pfad);
+  if (!absolut.endsWith(instructionEndung)) throw new Fehler(400, `Nur *${instructionEndung} lässt sich als Instruction löschen.`);
+  if (!fs.existsSync(absolut)) throw new Fehler(404, `${pfad} gibt es nicht (mehr).`);
+  fs.rmSync(absolut);
+}
+
+/** Löscht den ganzen Skill-Ordner samt seiner weiteren Dateien. */
+export function loescheSkill(ordner: string, pfad: string): void {
+  fs.rmSync(skillOrdner(ordner, pfad), { recursive: true });
+}
+
+/**
+ * Benennt eine Instruction um – im selben Unterordner. Liefert den neuen Pfad (relativ, mit /).
+ */
+export function benenneInstructionUm(ordner: string, pfad: string, neuerName: string): string {
+  if (!namensMuster.test(neuerName)) throw new Fehler(400, namensRegel);
+  const absolut = dateiPfad(ordner, pfad);
+  if (!absolut.endsWith(instructionEndung) || !fs.existsSync(absolut)) throw new Fehler(404, `${pfad} gibt es nicht (mehr).`);
+  const ziel = path.join(path.dirname(absolut), `${neuerName}${instructionEndung}`);
+  if (ziel === absolut) return pfad;
+  if (fs.existsSync(ziel)) throw new Fehler(409, `${neuerName}${instructionEndung} gibt es dort schon.`);
+  fs.renameSync(absolut, ziel);
+  return relativ(ordner, ziel);
+}
+
+/**
+ * Benennt einen Skill um: Ordnername und – falls vorhanden – `name:` im Kopf der SKILL.md, denn unter
+ * diesem Namen kennt Copilot den Skill (disabledSkills). Liefert den neuen Pfad des Ordners.
+ */
+export function benenneSkillUm(ordner: string, pfad: string, neuerName: string): string {
+  if (!namensMuster.test(neuerName)) throw new Fehler(400, namensRegel);
+  const absolut = skillOrdner(ordner, pfad);
+  const ziel = path.join(path.dirname(absolut), neuerName);
+  if (ziel !== absolut && fs.existsSync(ziel)) throw new Fehler(409, `Den Ordner ${neuerName} gibt es dort schon.`);
+  if (ziel !== absolut) fs.renameSync(absolut, ziel);
+  const datei = path.join(ziel, skillDatei);
+  const text = fs.readFileSync(datei, "utf8");
+  // Nur die name-Zeile im Kopf ersetzen; alles andere bleibt Zeichen für Zeichen, wie es war.
+  const neu = text.replace(/^(\uFEFF?---\r?\n[\s\S]*?^name[ \t]*:)[^\r\n]*/m, `$1 ${neuerName}`);
+  if (neu !== text) fs.writeFileSync(datei, neu, "utf8");
+  return relativ(ordner, ziel);
+}
+
+/**
  * Die zugeordneten Instructions als Text für den Auftrag. Fehlt eine Datei inzwischen, wird sie
  * übergangen (die Agenten-Seite zeigt das an).
  */

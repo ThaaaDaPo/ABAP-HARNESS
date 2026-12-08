@@ -1,11 +1,15 @@
-// Formular eines Agenten: Name, Auftrag, Standardmodell, MCP-Server, Instructions, Skills und Workflows.
+// Formular eines Agenten: Name, Auftrag, Standardmodell, MCP-Server, Instructions, Skills, Workflows und
+// welche Agenten er beauftragen darf (dann ist er ein Orchestrator – im Chat und im Workflow).
 // Gespeichert wird mit „Speichern“; die Regeln je Tool darunter (AgentRegeln) wirken sofort.
 import { useState } from "react";
+import { startVon } from "../../gemeinsam/workflow/pruefen.ts";
 import type { Agent, AgentDaten, InstructionsUebersicht, McpServer, ModellInfo, WorkflowInfo } from "../../gemeinsam/typen.ts";
 import { ModellWahl } from "./ModellWahl.tsx";
 
 interface Eigenschaften {
   agent: Agent;
+  /** Alle Agenten – für „Darf beauftragen“ */
+  agenten: Agent[];
   modelle: ModellInfo[];
   server: McpServer[];
   /** Null, solange noch nicht geladen */
@@ -20,7 +24,7 @@ function umschalten(liste: string[], wert: string, an: boolean): string[] {
   return an ? [...liste, wert] : liste.filter((w) => w !== wert);
 }
 
-export function AgentFormular({ agent, modelle, server, instructions, workflows, speichere, beschaeftigt }: Eigenschaften) {
+export function AgentFormular({ agent, agenten, modelle, server, instructions, workflows, speichere, beschaeftigt }: Eigenschaften) {
   const { id: _id, erstelltAm: _erstellt, ...gespeichert } = agent;
   const [daten, setDaten] = useState<AgentDaten>(gespeichert);
   const geaendert = JSON.stringify(daten) !== JSON.stringify(gespeichert);
@@ -30,8 +34,11 @@ export function AgentFormular({ agent, modelle, server, instructions, workflows,
   const fehlendeInstructions = instructions ? daten.instructions.filter((p) => !instructions.instructions.some((i) => i.pfad === p)) : [];
   const fehlendeSkills = instructions ? daten.skills.filter((p) => !instructions.skills.some((s) => s.pfad === p)) : [];
   // Nur Workflows mit „Start durch Agent“ sind wählbar; zugeordnete ohne diesen Haken werden angezeigt, damit man sie abwählen kann.
-  const startbar = workflows.filter((w) => w.definition?.start.durchAgent);
+  const startbar = workflows.filter((w) => w.definition && startVon(w.definition).durchAgent);
   const nichtStartbar = daten.workflows.filter((id) => !startbar.some((w) => w.id === id));
+  // Beauftragen: alle anderen Agenten. Orchestratoren lassen sich nicht beauftragen (keine Verschachtelung).
+  const andere = agenten.filter((a) => a.id !== agent.id);
+  const beauftragtVon = agenten.filter((a) => a.id !== agent.id && a.beauftragt.includes(agent.id)).map((a) => a.name);
 
   return (
     <form
@@ -146,6 +153,49 @@ export function AgentFormular({ agent, modelle, server, instructions, workflows,
             <code>{id}</code> <span className="fehler-text">fehlt oder ohne „Start durch Agent“</span>
           </label>
         ))}
+      </fieldset>
+
+      <fieldset className="feld">
+        <legend className="feld-titel">Darf beauftragen</legend>
+        <span className="hinweis">
+          Angehakte Agenten kann dieser Agent mit dem Tool agent_beauftragen beauftragen – dann ist er ein Orchestrator: im Chat und im
+          Orchestrator-Baustein von Workflows. Jeder beauftragte Agent arbeitet mit seinen eigenen Tools und Regeln; seine Freigaben
+          erscheinen im Chat bzw. im Postfach.
+        </span>
+        {andere.map((a) => {
+          const istOrchestrator = a.beauftragt.length > 0;
+          return (
+            <label key={a.id} className={istOrchestrator && !daten.beauftragt.includes(a.id) ? "haken gesperrt" : "haken"}>
+              <input
+                type="checkbox"
+                checked={daten.beauftragt.includes(a.id)}
+                disabled={istOrchestrator && !daten.beauftragt.includes(a.id)}
+                onChange={(e) => setze({ beauftragt: umschalten(daten.beauftragt, a.id, e.target.checked) })}
+              />
+              {a.name}
+              {istOrchestrator && <span className="hinweis">ist selbst Orchestrator – kann nicht beauftragt werden</span>}
+            </label>
+          );
+        })}
+        {daten.beauftragt.length > 0 && (
+          <label className="zeile-klein">
+            Höchstens
+            <input
+              type="number"
+              className="zahl-klein"
+              min={1}
+              max={50}
+              value={daten.maxAuftraege}
+              onChange={(e) => setze({ maxAuftraege: Math.round(Number(e.target.value)) })}
+            />
+            Aufträge – im Chat je Nachricht, im Workflow je Ausführung
+          </label>
+        )}
+        {daten.beauftragt.length > 0 && beauftragtVon.length > 0 && (
+          <span className="fehler-text">
+            Wird selbst von {beauftragtVon.join(", ")} beauftragt. Als Orchestrator steht er dort nicht mehr zur Wahl (keine Verschachtelung).
+          </span>
+        )}
       </fieldset>
 
       <div className="knopfreihe">

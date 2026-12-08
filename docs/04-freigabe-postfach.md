@@ -5,10 +5,15 @@ Status: **Grundzüge bestätigt durch E-43 bis E-48 (2026-11-24), umgesetzt in P
 Die Vorschlagskarte erscheint sofort, nach *Freigeben* läuft das Tool und der Agent macht mit dem
 Ergebnis weiter; eine Nachricht im Eingabefeld ist der Änderungswunsch bzw. die Antwort auf eine
 Rückfrage. **Seit Phase 4 (E-72) warten auch Workflows im Aufruf**; entschieden wird im Postfach
-oder – wenn ein Agent den Workflow im Chat gestartet hat – im Chat (E-68), siehe
-[10-phase-4](10-phase-4.md). Was unten steht (Vorschlag statt Ausführung, Abschluss ohne KI,
-Weitermachen über die Warteschlange), war der ursprüngliche Plan für Workflows und gilt nur noch
-für Aufgaben aus der Zeit davor.
+oder – wenn ein Agent den Workflow im Chat gestartet hat – im Chat (E-68). Seit 2026-12-03 (E-87):
+In Workflows wartet nur die betroffene Aufgabe; **Ablehnen bricht dort nicht ab**, der Agent erfährt
+es und reagiert; nach einem Neustart bleiben offene Freigaben bestehen und die Plattform führt sie
+nach dem Fortsetzen genau einmal aus, siehe [12-workflow-builder](12-workflow-builder.md). Was unten steht (Vorschlag statt Ausführung, Abschluss ohne KI,
+Weitermachen über die Warteschlange), war der ursprüngliche Plan für Workflows. **Seit 2026-12-07
+(E-94) ist dieser Weg ausgebaut** (`auf_freigabe_warten` gibt es nicht mehr); die Abschnitte bleiben als
+Verlauf. Wird nach einem Neustart im Postfach freigegeben, führt die Plattform den Aufruf aus und setzt
+den Agenten mit dem Ergebnis fort. Darstellung je Typ, Filter, Suche und die Übergabenotiz sind gebaut,
+siehe [13-luecken-geschlossen](13-luecken-geschlossen.md).
 Was noch Vorschlag ist, steht in [08-phase-1](08-phase-1.md) unter „Festlegungen in Schritt 3“.
 
 ## Problem
@@ -31,7 +36,7 @@ Tool-Gateway Folgendes:
 Bei Freigabe führt **die Plattform** den gespeicherten Aufruf aus – nicht der Agent noch einmal.
 Dadurch wird exakt das ausgeführt, was David gesehen hat.
 
-## Zwei Arten von Freigaben (E-44, E-45)
+## Zwei Arten von Freigaben (E-44, E-45) – ausgebaut 2026-12-07
 
 | | Freigabe zum Abschluss | Freigabe zum Weitermachen |
 |---|---|---|
@@ -68,7 +73,9 @@ Jeder Postfach-Eintrag hängt an einem **Thema** (Aufgabe). Zum Thema gehören d
 3. **Eine Übergabenotiz**, die der Agent beim Ablegen schreibt: was war das Ziel, was wurde
    getan, welche Entscheidungen und warum, was ist offen. Für David unsichtbar, aber einsehbar.
 
-Bei einer Antwort gibt es zwei Wege, und beide werden vorgesehen:
+Bei einer Antwort gibt es zwei Wege, und beide werden vorgesehen (gebaut: Fortsetzen; die
+Übergabenotiz greift seit 2026-12-07, wenn sich die Sitzung nicht fortsetzen lässt – ohne KI aus dem
+gespeicherten Verlauf gebaut, V-40):
 
 - **Fortsetzen**: die ursprüngliche Session wird wieder aufgenommen und bekommt Davids Antwort.
   Voller Kontext, setzt aber voraus, dass das SDK das zuverlässig kann (E1).
@@ -83,7 +90,8 @@ und es wird nichts verbraucht.
 
 ## Darstellung je Typ
 
-Der Eintrag soll zeigen, **was passieren würde**, nicht rohe Tool-Parameter:
+Der Eintrag soll zeigen, **was passieren würde**, nicht rohe Tool-Parameter (gebaut 2026-12-07 nach
+üblichen Argumentnamen, V-39; das JSON bleibt per Knopf sichtbar):
 
 - Confluence-Seite: gerenderte Vorschau, Zielbereich und übergeordnete Seite
 - Jira: „Ticket ABC-123 von *In Arbeit* nach *Review*"

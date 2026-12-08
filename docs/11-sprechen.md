@@ -4,6 +4,12 @@ Status: **gebaut 2026-11-27, auf dem Privatrechner mit echten Modellen für Erke
 getestet (Simulation statt Copilot). Abnahme am Firmenrechner steht aus – Checkliste unten.**
 Grundlage: Entscheidungen E-73 bis E-78.
 
+> **Seit 2026-12-08 im Chat (E-112):** Die Seite „Sprechen“ gibt es nicht mehr. Das Mikrofon sitzt unter
+> dem Eingabefeld jedes Chats; der Sprachassistent hat jetzt vier Tools und gibt Arbeit an den Agenten
+> des Chats weiter. Wie das zusammenspielt und die neue Abnahme: [14-oberflaeche-neu](14-oberflaeche-neu.md),
+> Abschnitt „Sprechen im Chat“. Erkennung, Stimme, Modelle, Unterbrechen und Messwerte unten gelten
+> unverändert; wo unten „Seite Sprechen“ steht, ist jetzt das Sprach-Panel im Chat gemeint.
+
 ## Wozu
 
 Ein Agent, mit dem man spricht wie mit ChatGPT: reden, zuhören, antworten. Er gehört fest zur App
@@ -33,7 +39,8 @@ Wiedergabe Satz für Satz  ◀── WAV je Satz ──  Stimme (Piper Thorsten)
 | Sätze, Markdown | [server/sprache/saetze.ts](../server/sprache/saetze.ts) | „z. B.“, „am 3. Mai“ beenden keinen Satz; Markdown und Code werden nicht vorgelesen |
 | Agent | [server/sprache/sprach-agent.ts](../server/sprache/sprach-agent.ts) | Auftrag fürs Gespräch, Vorschlag für ein schnelles Modell |
 | Dienst, Routen | [server/sprache/sprach-dienst.ts](../server/sprache/sprach-dienst.ts), [server/http/routen-sprache.ts](../server/http/routen-sprache.ts) | Gespräche im Speicher, Verbrauch in der Datenbank |
-| Seite | [oberflaeche/seiten/SprechenSeite.tsx](../oberflaeche/seiten/SprechenSeite.tsx), [oberflaeche/sprache/](../oberflaeche/sprache/) | Mikrofon (AudioWorklet), Wiedergabe, Gesprächslogik |
+| Werkzeuge | [server/sprache/sprach-werkzeuge.ts](../server/sprache/sprach-werkzeuge.ts) | Weitergeben, Stand, Entscheiden, Anhalten (E-112) |
+| Oberfläche | [oberflaeche/komponenten/chat/SprachPanel.tsx](../oberflaeche/komponenten/chat/SprachPanel.tsx), [oberflaeche/sprache/](../oberflaeche/sprache/) | Sprach-Panel im Chat, Mikrofon (AudioWorklet), Wiedergabe, Gesprächslogik |
 
 ### Modelle (E-75, E-76)
 
@@ -54,8 +61,9 @@ von Hand. Die Einrichtungsseite hat eine Zeile „Sprechen“.
   Gesprächsverlauf bleibt.
 - Beim **ersten Gespräch** trägt die App ein schnelles Modell ein (Name enthält mini, flash, nano …,
   das günstigste, niedrigster Thinking Effort). Danach entscheidet David.
-- Die Copilot-Sitzung bekommt **keine Tools** (`availableTools: []`) und als Systemprompt **nur den
-  Auftrag** (`systemMessage` „replace“). Der Systemprompt von Copilot ist aufs Programmieren
+- Die Copilot-Sitzung bekommt **nur die vier eigenen Tools** (`availableTools`, seit E-112; vorher
+  keine) und als Systemprompt **nur den Auftrag** plus die Regeln fürs Weitergeben (`systemMessage`
+  „replace“). Der Systemprompt von Copilot ist aufs Programmieren
   ausgelegt und lang – ohne ihn antwortet das Modell schneller und natürlicher.
 - Gespräche werden nicht aufgehoben: Seite verlassen oder „Beenden“ löscht die Sitzung. Der
   Verbrauch steht trotzdem auf der Seite „Verbrauch“ (Agent „Sprachassistent“).
@@ -106,7 +114,7 @@ Dazu kommen 0,6 s Pause, bis die Äußerung als fertig gilt, und die Antwortzeit
 7. „Hallo, wer bist du?“ sagen. Kommt eine gesprochene Antwort? Wie klingt sie?
 8. Messwerte unter der Antwort notieren (*erkannt in*, *erster Text nach*, *erster Ton nach*).
 9. Andere Modelle durchprobieren, auch Thinking Effort aus/niedrig. Welches fühlt sich am besten an?
-10. Fragen: „Welche Werkzeuge hast du?“ – er darf keine haben und soll das sagen.
+10. ~~Fragen: „Welche Werkzeuge hast du?“~~ – überholt durch E-112; siehe 14-oberflaeche-neu, Punkt 8–9.
 11. Lange Antwort anfordern und mit **Unterbrechen** stoppen. Mit Headset: Schalter „Durch Sprechen
     unterbrechen“ an und dazwischenreden.
 12. Seite wechseln und zurück: Gespräch ist beendet, neues startet sauber.

@@ -1,15 +1,13 @@
 // Prüft Freigaben, Rückfragen, Wiederaufnahme und Warteschlange.
-// Im Chat wartet der Agent mitten im Tool-Aufruf auf David (E-54); ohne David (Workflow) wird der
-// Vorschlag abgelegt und der Agent arbeitet weiter (E-44, E-45).
+// Der Agent wartet mitten im Tool-Aufruf auf David (E-54). Der frühere Weg ohne Warten (E-44, E-45)
+// ist ausgebaut; Workflows sind in server/workflows/workflows.test.ts geprüft.
 // Statt eines Modells läuft eine kleine Test-Laufzeit; Aufrufe ohne wartenden Agenten gehen an den
 // echten Jira-Stellvertreter-Prozess. Läuft ohne Copilot: npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { ChatDienst } from "../chat/chat-dienst.ts";
-import type { Datenbank } from "../datenbank/datenbank.ts";
-import { holeEintrag } from "../datenbank/postfach.ts";
 import { setzeRegel } from "../datenbank/tool-regeln.ts";
 import * as warteschlange from "../datenbank/warteschlange.ts";
+import { leseFragen } from "./plattform-tools.ts";
 import { aufbauen, warteBis, type Verhalten } from "../testhilfe.ts";
 
 const seite = { server: "jira", tool: "seite_anlegen" };
@@ -94,7 +92,36 @@ test("Chat: Rückfrage wartet auf die Antwort im Eingabefeld und liefert sie als
   assert.equal(gesendet.length, 1);
 });
 
-test("Chat: Im Chat gibt es kein auf_freigabe_warten – der Aufruf wartet selbst", async () => {
+test("Fragedialog (E-110): mehrere Fragen mit Optionen; alte Aufrufe mit nur „frage“ gehen weiter", async () => {
+  assert.deepEqual(leseFragen({ frage: "Welches Paket?" }), [{ frage: "Welches Paket?" }]);
+  assert.deepEqual(
+    leseFragen({ fragen: [{ frage: "Paket?", optionen: ["$TMP", " ", "ZKUNDE"] }, { frage: "Was noch?", optionen: ["Tests", "Doku"], mehrfach: true }] }),
+    [
+      { frage: "Paket?", optionen: ["$TMP", "ZKUNDE"] },
+      { frage: "Was noch?", optionen: ["Tests", "Doku"], mehrfach: true },
+    ],
+  );
+
+  let ergebnis = "";
+  const { chat, postfach, status } = aufbauen(async (text, sitzung) => {
+    if (text !== "Neue Klasse") return;
+    const werkzeug = sitzung.plattformTools.find((t) => t.name === "rueckfrage_stellen")!;
+    ergebnis = await werkzeug.fuehreAus({ fragen: [{ frage: "Paket?", optionen: ["$TMP", "ZKUNDE"] }, { frage: "Testklassen?" }] });
+  });
+  const { id } = await chat.neueAufgabe();
+  chat.nimmNachrichtAn(id, "Neue Klasse");
+  await warteBis(() => status(id) === "wartet");
+  const eintrag = postfach.fuerAufgabe(id)[0];
+  const argumente = eintrag.argumente as { frage: string; fragen: unknown[] };
+  assert.equal(argumente.fragen.length, 2, "die Oberfläche bekommt die Fragen einzeln");
+  assert.match(argumente.frage, /Paket\?[\s\S]*Testklassen\?/, "und alle zusammen als Text (Postfach, Übergabenotiz)");
+
+  postfach.antworten(eintrag.nr, "1. Paket?\n→ $TMP\n2. Testklassen?\n→ ja");
+  await warteBis(() => status(id) === "bereit");
+  assert.match(ergebnis, /→ \$TMP[\s\S]*→ ja/);
+});
+
+test("Es gibt kein auf_freigabe_warten mehr – der Aufruf wartet selbst", async () => {
   let namen: string[] = [];
   const { chat, status } = aufbauen((_text, sitzung) => void (namen = sitzung.plattformTools.map((t) => t.name)));
   const { id } = await chat.neueAufgabe();
@@ -140,93 +167,6 @@ test("Chat nach einem Neustart: Freigeben führt den Aufruf selbst aus und setzt
   await zweiter.postfach.freigeben(1);
   await warteBis(() => zweiter.gesendet.length === 1 && zweiter.status(id) === "bereit");
   assert.match(zweiter.gesendet[0], /Vorschlag #1 \(jira-seite_anlegen\) wurde freigegeben und ausgeführt. Ergebnis:\nSeite \d+ „Doku“/);
-});
-
-// ---------------------------------------------------------------------------------------------
-// Ohne David (Workflow, ab Phase 4): Vorschlag ablegen, weiterarbeiten (E-44, E-45, E-47)
-// ---------------------------------------------------------------------------------------------
-
-/** Legt eine Aufgabe als Workflow an (bis Phase 4 gibt es dafür noch keinen eigenen Weg). */
-async function neuerWorkflow(chat: ChatDienst, db: Datenbank): Promise<string> {
-  const { id } = await chat.neueAufgabe();
-  db.prepare(`UPDATE aufgaben SET herkunft = 'workflow' WHERE id = ?`).run(id);
-  return id;
-}
-
-test("Workflow: Freigabe zum Abschluss – Plattform führt aus, ohne KI; Aufgabe erledigt", async () => {
-  const { db, chat, postfach, gesendet, status } = aufbauen(seiteAnlegen());
-  const id = await neuerWorkflow(chat, db);
-  chat.nimmNachrichtAn(id, "Lege die Seite an");
-  await warteBis(() => status(id) === "wartet");
-  assert.deepEqual(postfach.fuerWorkflows().map((e) => e.nr), [1]);
-
-  await postfach.freigeben(1);
-  const eintrag = postfach.alle()[0];
-  assert.equal(eintrag.status, "freigegeben");
-  assert.match(eintrag.ergebnis ?? "", /Seite \d+ „Doku“ im Bereich ABAP angelegt/);
-  assert.equal(status(id), "erledigt");
-  assert.equal(gesendet.length, 1, "Der Agent wurde nach der Freigabe nicht noch einmal gefragt");
-  await assert.rejects(postfach.freigeben(1), /schon erledigt/);
-});
-
-test("Workflow: Verwerfen – nicht ausgeführt, Aufgabe abgebrochen, ohne KI", async () => {
-  const { db, chat, postfach, gesendet, status } = aufbauen(seiteAnlegen());
-  const id = await neuerWorkflow(chat, db);
-  chat.nimmNachrichtAn(id, "Lege die Seite an");
-  await warteBis(() => status(id) === "wartet");
-
-  postfach.verwerfen(1);
-  assert.equal(postfach.alle()[0].status, "verworfen");
-  assert.equal(status(id), "abgebrochen");
-  assert.equal(gesendet.length, 1);
-});
-
-test("Workflow: Änderungen anfordern – Agent macht in derselben Aufgabe weiter und legt neu vor", async () => {
-  const { db, chat, postfach, gesendet, status } = aufbauen(seiteAnlegen());
-  const id = await neuerWorkflow(chat, db);
-  chat.nimmNachrichtAn(id, "Lege die Seite an");
-  await warteBis(() => status(id) === "wartet");
-
-  postfach.antworten(1, "Bitte mit Beispiel");
-  await warteBis(() => gesendet.length === 2 && status(id) === "wartet");
-  assert.match(gesendet[1], /Änderungswunsch zu Vorschlag #1.*NICHT ausgeführt.*Bitte mit Beispiel/s);
-  assert.equal(postfach.alle().find((e) => e.nr === 1)?.status, "aenderung_angefordert");
-  assert.equal(postfach.alle().find((e) => e.nr === 2)?.status, "offen", "neuer Vorschlag liegt vor");
-});
-
-test("Workflow: Freigabe zum Weitermachen – pausiert und geht nach allen Freigaben mit den Ergebnissen weiter", async () => {
-  const { db, chat, postfach, gesendet, status } = aufbauen(async (text, sitzung) => {
-    if (!text.includes("Seiten")) return;
-    await sitzung.gateway.vorAufruf(seite, { bereich: "ABAP", titel: "Eins", inhalt: "x" });
-    await sitzung.gateway.vorAufruf(seite, { bereich: "ABAP", titel: "Zwei", inhalt: "x" });
-    const werkzeug = sitzung.plattformTools.find((t) => t.name === "auf_freigabe_warten")!;
-    assert.match(await werkzeug.fuehreAus({ vorschlag: 1 }), /pausiert, bis Vorschlag #1/);
-    assert.match(await werkzeug.fuehreAus({}), /pausiert, bis Vorschlag #2/);
-  });
-  const id = await neuerWorkflow(chat, db);
-  chat.nimmNachrichtAn(id, "Lege zwei Seiten an und verlinke sie");
-  await warteBis(() => status(id) === "wartet");
-  assert.equal(holeEintrag(db, 1)?.weiterNachFreigabe, true);
-
-  await postfach.freigeben(1);
-  assert.equal(status(id), "wartet");
-  await postfach.freigeben(2);
-  await warteBis(() => gesendet.length === 2);
-  assert.match(gesendet[1], /Vorschlag #1 .*„Eins“.*Vorschlag #2 .*„Zwei“/s);
-  await warteBis(() => status(id) === "bereit");
-});
-
-test("Workflow: Rückfrage – Agent hört auf, die Antwort im Postfach setzt ihn fort", async () => {
-  const { db, chat, postfach, gesendet, status } = aufbauen(async (text, sitzung) => {
-    if (text === "Mach was") await sitzung.plattformTools.find((t) => t.name === "rueckfrage_stellen")!.fuehreAus({ frage: "Welches Paket?" });
-  });
-  const id = await neuerWorkflow(chat, db);
-  chat.nimmNachrichtAn(id, "Mach was");
-  await warteBis(() => status(id) === "wartet");
-
-  postfach.antworten(1, "$TMP");
-  await warteBis(() => gesendet.length === 2 && status(id) === "bereit");
-  assert.equal(gesendet[1], "Antwort auf deine Rückfrage #1:\n$TMP");
 });
 
 test("Freigabe wird abgelehnt, wenn das Tool inzwischen verboten ist", async () => {

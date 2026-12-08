@@ -14,6 +14,8 @@ import { vergleiche } from "./vergleich.ts";
 import { erstelleWerkzeuge } from "./werkzeuge.ts";
 import { Workspace } from "./workspace.ts";
 import { erstelleAppWerkzeuge } from "./zuruecknehmen.ts";
+import { erstelleBehaltenWerkzeuge } from "./behalten.ts";
+import { findeEntwuerfe } from "./entwuerfe.ts";
 
 function aufbauen() {
   const ordner = fs.mkdtempSync(path.join(os.tmpdir(), "harness-adt-"));
@@ -26,6 +28,8 @@ function aufbauen() {
     cookieNamen: [],
     edgePfad: "",
     atcVariante: "",
+    hintergrund: true,
+    zertifikatAussteller: "",
     workspaceOrdner: path.join(ordner, "workspace"),
     simulationsDatei: path.join(ordner, "uebungssystem.json"),
   };
@@ -33,10 +37,10 @@ function aufbauen() {
   const workspace = new Workspace(konfiguration.workspaceOrdner);
   const kontext = async () => ({ gegenstelle, workspace, konfiguration });
   const werkzeuge = erstelleWerkzeuge(kontext);
-  const alle = [...werkzeuge, ...erstelleAppWerkzeuge(kontext)];
+  const alle = [...werkzeuge, ...erstelleAppWerkzeuge(kontext), ...erstelleBehaltenWerkzeuge(kontext)];
   const rufe = async (name: string, argumente: Record<string, unknown>): Promise<string> => alle.find((w) => w.name === name)!.ausfuehren(argumente);
   const datei = (relativ: string) => path.join(konfiguration.workspaceOrdner, relativ);
-  return { rufe, datei, gegenstelle, werkzeuge, workspace };
+  return { rufe, datei, gegenstelle, werkzeuge, workspace, workspaceOrdner: konfiguration.workspaceOrdner };
 }
 
 const klasse = "abap/zcl_kunden_service.clas.abap";
@@ -225,4 +229,47 @@ test("Rückgängig: Paket-Sperre und unbekannte Nummer", async () => {
     teile: [],
   });
   await assert.rejects(rufe("zuruecknehmen", { id: "20261127-120000-abcd" }), /liegt im Paket ZVERTRIEB/);
+});
+
+test("Keep (E-109): Entwurf wird gespeichert und aktiviert, die Änderung gilt als behalten", async () => {
+  const { rufe, datei, gegenstelle, workspace, workspaceOrdner } = aufbauen();
+  await rufe("auschecken", { name: "ZCL_KUNDEN_SERVICE" });
+  assert.deepEqual(findeEntwuerfe(workspaceOrdner), [], "frisch ausgecheckt ist nichts offen");
+  const alt = fs.readFileSync(datei(klasse), "utf8");
+  fs.writeFileSync(datei(klasse), alt.replace("SELECT SINGLE *", "SELECT SINGLE kunnr"));
+  assert.deepEqual(
+    findeEntwuerfe(workspaceOrdner).map((e) => [e.name, e.dateien]),
+    [["ZCL_KUNDEN_SERVICE", [klasse]]],
+  );
+
+  const vergleich = JSON.parse(await rufe("entwurf_vergleich", { name: "ZCL_KUNDEN_SERVICE" }));
+  assert.equal(vergleich.teile.length, 1);
+  assert.equal(vergleich.teile[0].vorher, alt);
+  assert.match(vergleich.teile[0].nachher, /SELECT SINGLE kunnr/);
+
+  const text = await rufe("behalten", { name: "ZCL_KUNDEN_SERVICE", ids: [] });
+  assert.match(text, /ZCL_KUNDEN_SERVICE behalten – gespeichert und aktiv\./);
+  const id = findeAenderungsId(text);
+  assert.ok(id, "der neue Änderungssatz steht im Ergebnis – die App zeigt ihn unter der Runde");
+  assert.ok(workspace.leseAenderung(id)!.behalten, "als behalten markiert");
+  const objekt = (await gegenstelle.finde("ZCL_KUNDEN_SERVICE"))!;
+  assert.match((await gegenstelle.lies(objekt, "main"))!, /SELECT SINGLE kunnr/, "im System gespeichert");
+  assert.deepEqual(findeEntwuerfe(workspaceOrdner), [], "danach kein Entwurf mehr");
+});
+
+test("Keep bei schon gespeicherten Änderungen aktiviert nur; Entwurf verwerfen holt den Stand vom System", async () => {
+  const { rufe, datei, workspace, workspaceOrdner } = aufbauen();
+  await rufe("auschecken", { name: "ZCL_KUNDEN_SERVICE" });
+  const alt = fs.readFileSync(datei(klasse), "utf8");
+  fs.writeFileSync(datei(klasse), alt.replace("SELECT SINGLE *", "SELECT SINGLE kunnr"));
+  const id = findeAenderungsId(await rufe("speichern", { name: "ZCL_KUNDEN_SERVICE" }))!;
+  const text = await rufe("behalten", { name: "ZCL_KUNDEN_SERVICE", ids: [id] });
+  assert.equal(text, "ZCL_KUNDEN_SERVICE behalten – aktiv.");
+  assert.ok(workspace.leseAenderung(id)!.behalten);
+
+  fs.writeFileSync(datei(klasse), "* kaputt");
+  assert.equal(findeEntwuerfe(workspaceOrdner).length, 1);
+  await rufe("entwurf_verwerfen", { name: "ZCL_KUNDEN_SERVICE" });
+  assert.match(fs.readFileSync(datei(klasse), "utf8"), /SELECT SINGLE kunnr/, "Stand vom System zurück");
+  assert.deepEqual(findeEntwuerfe(workspaceOrdner), []);
 });

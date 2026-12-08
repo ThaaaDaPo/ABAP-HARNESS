@@ -1,6 +1,10 @@
 // SSO-Anmeldung am SAP-System – die einzige Art der Anmeldung (E-63), kein Benutzer, kein Passwort.
-// Wie beim SAP-MCP-Proxy (E-38) und im Prüfpaket: Edge sichtbar öffnen, SAP-Adresse aufrufen, warten,
-// bis das Anmelde-Cookie da ist. David muss dort ggf. ein Zertifikat anklicken.
+// Wie beim SAP-MCP-Proxy (E-38) und im Prüfpaket: Edge öffnet die SAP-Adresse, die App wartet, bis das
+// Anmelde-Cookie da ist.
+//
+// Im Hintergrund (Standard): Edge läuft zuerst unsichtbar, mit dem eigenen Profil der App, in dem die
+// Zertifikatswahl eingestellt ist (edge-profil.ts). Klappt das nicht innerhalb kurzer Zeit (z. B. weil
+// Edge doch fragen will), geht Edge sichtbar auf und David meldet sich wie bisher an.
 //
 // Die App macht das genau einmal für alle ADT-MCP-Prozesse (je Copilot-Sitzung einer) und hält das
 // Cookie nur im Speicher. Nach einem Neustart der App oder wenn SAP es nicht mehr annimmt, wird neu
@@ -9,6 +13,7 @@ import fs from "node:fs";
 import type { AdtAnmeldung, AdtKonfiguration } from "../../gemeinsam/typen.ts";
 import { meldeUebersicht } from "../chat/live-verteiler.ts";
 import { Fehler } from "../fehler.ts";
+import { edgeSchalter, setzeZertifikatswahl } from "./edge-profil.ts";
 
 const edgeOrte = [
   "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
@@ -16,8 +21,10 @@ const edgeOrte = [
   "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
 ];
 
-/** Wie lange Edge auf die Anmeldung wartet. Großzügig, weil ggf. ein Zertifikat zu wählen ist. */
+/** Wie lange Edge sichtbar auf die Anmeldung wartet. Großzügig, weil ggf. ein Zertifikat zu wählen ist. */
 const wartezeitMs = 180_000;
+/** Wie lange die unsichtbare Anmeldung es versucht, bevor Edge sichtbar aufgeht */
+const hintergrundMs = 30_000;
 
 export function findeEdge(eingetragen: string): string | null {
   return [eingetragen, ...edgeOrte].filter(Boolean).find((pfad) => fs.existsSync(pfad)) ?? null;
@@ -48,12 +55,15 @@ export function cookieZeileFuerAdt(cookies: Cookie[]): string {
 
 export class SsoAnmeldung {
   private konfiguration: () => AdtKonfiguration;
+  /** Eigenes Edge-Profil der App (Zertifikatswahl, getrennt von Davids Edge) */
+  private profilOrdner: string;
   private cookieZeile: string | null = null;
   private laufend: Promise<void> | null = null;
   private stand: AdtAnmeldung = { zustand: "abgemeldet", text: "Noch nicht angemeldet. Das passiert beim ersten Zugriff auf SAP oder per Knopf.", seit: null };
 
-  constructor(konfiguration: () => AdtKonfiguration) {
+  constructor(konfiguration: () => AdtKonfiguration, profilOrdner: string) {
     this.konfiguration = konfiguration;
+    this.profilOrdner = profilOrdner;
   }
 
   anmeldung(): AdtAnmeldung {
@@ -104,38 +114,69 @@ export class SsoAnmeldung {
       this.setze({ zustand: "fehler", text: "Edge nicht gefunden. Pfad unter MCP-Server → ADT eintragen.", seit: null });
       throw new Fehler(409, "Edge nicht gefunden. Bitte den Pfad zu msedge.exe in der App eintragen (MCP-Server → ADT).");
     }
+    setzeZertifikatswahl(this.profilOrdner, konfiguration.url, konfiguration.zertifikatAussteller);
 
-    this.setze({ zustand: "laeuft", text: "Edge ist offen – bitte dort anmelden (ggf. Zertifikat wählen).", seit: null });
-    // playwright-core erst hier laden: wird nur für die Anmeldung gebraucht
-    const { chromium } = await import("playwright-core");
-    const browser = await chromium.launch({ executablePath: edge, headless: false });
     try {
-      const kontext = await browser.newContext();
-      const seite = await kontext.newPage();
-      await seite.goto(konfiguration.url);
-      // Nur Cookies, die das Ziel auch bekommt – nicht die des Anmeldedienstes
-      const adtAdresse = `${new URL(konfiguration.url).origin}/sap/bc/adt/`;
-      const ende = Date.now() + wartezeitMs;
-      while (Date.now() < ende) {
-        const cookies = await kontext.cookies(adtAdresse);
-        if (cookies.some((c) => passtName(c.name, konfiguration.cookieNamen))) {
-          this.cookieZeile = cookieZeileFuerAdt(cookies);
-          this.setze({ zustand: "angemeldet", text: "Angemeldet per SSO.", seit: new Date().toISOString() });
-          return;
+      let grund = "";
+      if (konfiguration.hintergrund) {
+        this.setze({ zustand: "laeuft", text: "Anmeldung im Hintergrund …", seit: null });
+        try {
+          const ergebnis = await this.versuche(edge, konfiguration, true, hintergrundMs);
+          if (ergebnis === null) {
+            this.setze({ zustand: "angemeldet", text: "Im Hintergrund per SSO angemeldet.", seit: new Date().toISOString() });
+            return;
+          }
+          grund = ergebnis;
+        } catch (fehler) {
+          grund = (fehler as Error).message;
         }
-        await new Promise((r) => setTimeout(r, 1000));
       }
-      const vorhanden = (await kontext.cookies(adtAdresse)).map((c) => c.name).join(", ") || "keine";
-      throw new Fehler(
-        504,
-        `Keine Anmeldung nach ${wartezeitMs / 1000} s. Erwartet: ${konfiguration.cookieNamen.join(" oder ")}; vorhanden: ${vorhanden}.`,
-      );
+      this.setze({
+        zustand: "laeuft",
+        text: `${konfiguration.hintergrund ? `Im Hintergrund ging es nicht (${grund}). ` : ""}Edge ist offen – bitte dort anmelden (ggf. Zertifikat wählen).`,
+        seit: null,
+      });
+      const ergebnis = await this.versuche(edge, konfiguration, false, wartezeitMs);
+      if (ergebnis !== null) throw new Fehler(504, ergebnis);
+      this.setze({ zustand: "angemeldet", text: "Angemeldet per SSO.", seit: new Date().toISOString() });
     } catch (fehler) {
       this.cookieZeile = null;
       this.setze({ zustand: "fehler", text: (fehler as Error).message, seit: null });
       throw fehler;
+    }
+  }
+
+  /**
+   * Ein Anmeldeversuch mit dem eigenen Profil. Null = angemeldet (Cookie gemerkt), sonst der Grund.
+   * Das Profil bleibt erhalten; so gelten Zertifikatswahl und gemerkte Anmeldedaten beim nächsten Mal wieder.
+   */
+  private async versuche(edge: string, konfiguration: AdtKonfiguration, unsichtbar: boolean, ms: number): Promise<string | null> {
+    // playwright-core erst hier laden: wird nur für die Anmeldung gebraucht
+    const { chromium } = await import("playwright-core");
+    const kontext = await chromium.launchPersistentContext(this.profilOrdner, {
+      executablePath: edge,
+      headless: unsichtbar,
+      args: edgeSchalter(konfiguration.url),
+    });
+    try {
+      const seite = kontext.pages()[0] ?? (await kontext.newPage());
+      // Nicht auf das Laden warten: Die Seite kann beim SSO lange umleiten oder auf ein Zertifikat warten
+      void seite.goto(konfiguration.url).catch(() => {});
+      // Nur Cookies, die das Ziel auch bekommt – nicht die des Anmeldedienstes
+      const adtAdresse = `${new URL(konfiguration.url).origin}/sap/bc/adt/`;
+      const ende = Date.now() + ms;
+      while (Date.now() < ende) {
+        const cookies = await kontext.cookies(adtAdresse);
+        if (cookies.some((c) => passtName(c.name, konfiguration.cookieNamen))) {
+          this.cookieZeile = cookieZeileFuerAdt(cookies);
+          return null;
+        }
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+      const vorhanden = (await kontext.cookies(adtAdresse)).map((c) => c.name).join(", ") || "keine";
+      return `keine Anmeldung nach ${ms / 1000} s. Erwartet: ${konfiguration.cookieNamen.join(" oder ")}; vorhanden: ${vorhanden}`;
     } finally {
-      await browser.close().catch(() => {});
+      await kontext.close().catch(() => {});
     }
   }
 }

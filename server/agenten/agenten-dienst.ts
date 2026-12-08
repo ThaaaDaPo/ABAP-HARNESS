@@ -25,6 +25,8 @@ export function richteStandardAgentenEin(db: Datenbank, einstellungen: Einstellu
       instructions: [],
       skills: [],
       workflows: [],
+      beauftragt: [],
+      maxAuftraege: standardAuftraege,
     },
     agenten.standardAgentId,
   );
@@ -32,8 +34,15 @@ export function richteStandardAgentenEin(db: Datenbank, einstellungen: Einstellu
 
 const zeichenketten = (wert: unknown): string[] => (Array.isArray(wert) ? [...new Set(wert.map(String))] : []);
 
-/** Prüft, was aus dem Formular kommt. Das Modell prüft der Chat-Dienst (er kennt die Laufzeit). */
-export function pruefeEingabe(db: Datenbank, roh: any): AgentDaten {
+/** Höchstzahl der Aufträge eines Orchestrators: Vorgabe und Grenze (gegen Endlosschleifen und Kosten) */
+export const standardAuftraege = 12;
+export const maxAuftraegeGrenze = 50;
+
+/**
+ * Prüft, was aus dem Formular kommt. Das Modell prüft der Chat-Dienst (er kennt die Laufzeit).
+ * `id`: der Agent, der gespeichert wird – er darf sich nicht selbst beauftragen.
+ */
+export function pruefeEingabe(db: Datenbank, roh: any, id?: string): AgentDaten {
   const daten: AgentDaten = {
     name: String(roh?.name ?? "").trim(),
     auftrag: String(roh?.auftrag ?? "").trim(),
@@ -46,8 +55,13 @@ export function pruefeEingabe(db: Datenbank, roh: any): AgentDaten {
     instructions: zeichenketten(roh?.instructions),
     skills: zeichenketten(roh?.skills),
     workflows: zeichenketten(roh?.workflows),
+    beauftragt: zeichenketten(roh?.beauftragt).filter((a) => a !== id),
+    maxAuftraege: roh?.maxAuftraege === undefined ? standardAuftraege : Math.round(Number(roh.maxAuftraege)),
   };
   if (!daten.name) throw new Fehler(400, "Bitte einen Namen angeben.");
+  if (!(daten.maxAuftraege >= 1 && daten.maxAuftraege <= maxAuftraegeGrenze)) throw new Fehler(400, `Höchstzahl der Aufträge: 1 bis ${maxAuftraegeGrenze}.`);
+  const unbekannteAgenten = daten.beauftragt.filter((a) => !agenten.holeAgent(db, a));
+  if (unbekannteAgenten.length > 0) throw new Fehler(400, `Unbekannte Agenten: ${unbekannteAgenten.join(", ")}`);
   const vorhanden = new Set(holeAlleServer(db).map((s) => s.schluessel));
   const unbekannt = daten.mcpServer.filter((s) => !vorhanden.has(s));
   if (unbekannt.length > 0) throw new Fehler(400, `Unbekannte MCP-Server: ${unbekannt.join(", ")}`);
@@ -64,6 +78,8 @@ export function legeNeuenAn(db: Datenbank, daten: Partial<AgentDaten> = {}): Age
     instructions: daten.instructions ?? [],
     skills: daten.skills ?? [],
     workflows: daten.workflows ?? [],
+    beauftragt: daten.beauftragt ?? [],
+    maxAuftraege: daten.maxAuftraege ?? standardAuftraege,
   });
 }
 
@@ -79,7 +95,7 @@ export function kopiere(db: Datenbank, id: string): Agent {
 export function loesche(db: Datenbank, id: string): void {
   holeVorhandenen(db, id);
   if (id === agenten.standardAgentId) throw new Fehler(409, "Der Standard-Agent lässt sich nicht löschen.");
-  if (id === sprachAgentId) throw new Fehler(409, "Der Sprachassistent gehört zur Seite „Sprechen“ und lässt sich nicht löschen.");
+  if (id === sprachAgentId) throw new Fehler(409, "Der Sprachassistent gehört zum Mikrofon im Chat und lässt sich nicht löschen.");
   agenten.loescheAgent(db, id);
 }
 

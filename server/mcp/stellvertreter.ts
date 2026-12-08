@@ -45,7 +45,7 @@ const stellvertreter: { daten: McpServerDaten; regeln: Record<string, ToolRegel>
   },
 ];
 
-export async function richteStellvertreterEin(db: Datenbank): Promise<void> {
+export async function richteStellvertreterEin(db: Datenbank, workspaceOrdner: string): Promise<void> {
   // Die Datenbank merkt sich in user_version, dass das schon passiert ist.
   const { user_version: version } = db.prepare(`PRAGMA user_version`).get() as { user_version: number };
   if (version >= 1) return;
@@ -54,7 +54,7 @@ export async function richteStellvertreterEin(db: Datenbank): Promise<void> {
     if (holeServer(db, daten.schluessel)) continue;
     legeServerAn(db, daten);
     for (const [tool, regel] of Object.entries(regeln)) setzeRegel(db, standardAgentId, daten.schluessel, tool, regel);
-    await leseTools(db, daten.schluessel);
+    await leseTools(db, daten.schluessel, workspaceOrdner);
   }
   db.exec(`PRAGMA user_version = 1`);
 }

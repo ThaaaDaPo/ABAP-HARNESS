@@ -14,5 +14,6 @@
     "types": []
   },
   "include": ["./**/*.ts", "./**/*.tsx", "../gemeinsam/**/*.ts"],
-  "exclude": ["vite.config.ts"]
+  // Tests in gemeinsam/ laufen unter Node (npm test) und werden mit dem Server geprüft
+  "exclude": ["vite.config.ts", "../gemeinsam/**/*.test.ts"]
 }

@@ -1,8 +1,10 @@
-// Verbrauch: gesamt und aufgeteilt nach Agent, Modell und Monat (V-14). Nur anzeigen – ein Limit
-// oder Monatsbudget gibt es vorerst nicht (E-60).
-import { useEffect, useState } from "react";
+// Verbrauch: gesamt und aufgeteilt nach Agent, Modell und Monat (V-14), live nach jedem Modellaufruf.
+// Nur anzeigen – ein Limit oder Monatsbudget gibt es vorerst nicht (E-60).
+import { useCallback, useEffect, useState } from "react";
 import type { VerbrauchSumme, VerbrauchUebersicht } from "../../gemeinsam/typen.ts";
 import * as api from "../api.ts";
+import { useGebuendelt } from "../live/useGebuendelt.ts";
+import { useUebersicht } from "../live/useUebersicht.ts";
 import { creditText, tokenText } from "../verbrauch-text.ts";
 
 function Tabelle({ titel, zeilen }: { titel: string; zeilen: ({ name: string } & VerbrauchSumme)[] }) {
@@ -45,9 +47,12 @@ export function VerbrauchSeite() {
   const [uebersicht, setUebersicht] = useState<VerbrauchUebersicht | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
 
-  useEffect(() => {
+  const lade = useCallback(() => {
     api.holeVerbrauch().then(setUebersicht).catch((e) => setFehler(e.message));
   }, []);
+  useEffect(lade, [lade]);
+  // Live: nach jedem Modellaufruf irgendwo in der App, höchstens einmal je Sekunde
+  useUebersicht("verbrauch", useGebuendelt(lade, 1000));
 
   return (
     <div className="detail breit">

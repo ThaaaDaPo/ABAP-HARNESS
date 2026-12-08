@@ -72,7 +72,7 @@ function meldungsText(meldungen: Meldung[], quelltext: string): string {
 const fehlerIn = (meldungen: Meldung[]) => meldungen.filter((m) => m.schwere === "fehler");
 
 /** Die Teile, für die es im Workspace eine Datei gibt, mit Inhalt */
-function lokaleTeile(k: AdtKontext, objekt: { name: string; art: ObjektArt }): { teil: Teil; quelltext: string }[] {
+export function lokaleTeile(k: AdtKontext, objekt: { name: string; art: ObjektArt }): { teil: Teil; quelltext: string }[] {
   return arten[objekt.art].teile.flatMap((teil) => {
     const quelltext = k.workspace.leseDatei(objekt.name, objekt.art, teil);
     return quelltext === null ? [] : [{ teil, quelltext }];
@@ -85,7 +85,7 @@ function standOderFehler(k: AdtKontext, objektName: string) {
   return stand;
 }
 
-async function auschecken(k: AdtKontext, objekt: AdtObjekt, ueberschreiben: boolean): Promise<string> {
+export async function auschecken(k: AdtKontext, objekt: AdtObjekt, ueberschreiben: boolean): Promise<string> {
   if (!arten[objekt.art].bearbeitbar) {
     throw new ToolFehler(`${objekt.name} ist eine Funktionsgruppe – die hat keinen eigenen Quelltext. Checke ihre Funktionsbausteine aus.`);
   }
@@ -157,6 +157,63 @@ function halteFest(
   return aenderung;
 }
 
+/**
+ * Speichert die geänderten Dateien eines ausgecheckten Objekts – für das Tool speichern und für „Keep“ in
+ * der App. `aenderung` ist null, wenn nichts zu speichern war.
+ */
+export async function speichere(k: AdtKontext, objektName: string): Promise<{ text: string; aenderung: AdtAenderung | null }> {
+  const stand = standOderFehler(k, objektName);
+  const objekt = await findeOderFehler(k, stand.name, stand.art);
+  pruefePaket(k, objekt);
+
+  const kandidaten = lokaleTeile(k, objekt).filter(({ teil, quelltext }) => pruefsumme(quelltext) !== stand.teile[teil]);
+
+  // Konflikt: Hat jemand anderes inzwischen im System geändert?
+  const imSystem = new Map<Teil, string>();
+  for (const { teil } of kandidaten) {
+    const aktuell = (await k.gegenstelle.lies(objekt, teil)) ?? "";
+    imSystem.set(teil, aktuell);
+    if (stand.teile[teil] !== undefined && pruefsumme(aktuell) !== stand.teile[teil]) {
+      throw new ToolFehler(
+        `Nicht gespeichert: ${objekt.name} (${teilBeschreibung(teil)}) wurde seit dem Auschecken im System geändert. ` +
+          `Nichts überschrieben. Sage dem Nutzer Bescheid oder checke mit ueberschreiben: true neu aus und übertrage deine Änderung.`,
+      );
+    }
+  }
+
+  // Was schon so im System steht, muss nicht gespeichert werden
+  const geaendert = kandidaten.filter(({ teil, quelltext }) => pruefsumme(quelltext) !== pruefsumme(imSystem.get(teil) ?? ""));
+  if (geaendert.length === 0) return { text: `${objekt.name}: Die Dateien entsprechen dem Stand im System – nichts zu speichern.`, aenderung: null };
+
+  // Erst speichern, wenn die Syntax stimmt (V-03)
+  const berichte: string[] = [];
+  for (const { teil, quelltext } of geaendert) {
+    const meldungen = await k.gegenstelle.pruefe(objekt, teil, quelltext);
+    const datei = k.workspace.anzeige(k.workspace.pfad(objekt.name, objekt.art, teil));
+    if (fehlerIn(meldungen).length > 0) {
+      throw new ToolFehler(`Nicht gespeichert – Syntaxfehler in ${datei}:\n${meldungsText(fehlerIn(meldungen), quelltext)}\nKorrigiere die Datei und rufe speichern erneut auf.`);
+    }
+    if (meldungen.length > 0) berichte.push(`${datei}:\n${meldungsText(meldungen, quelltext)}`);
+  }
+
+  await k.gegenstelle.schreibe(objekt, geaendert);
+  for (const { teil, quelltext } of geaendert) stand.teile[teil] = pruefsumme(quelltext);
+  k.workspace.schreibeStand(stand);
+  const aenderung = halteFest(k, "gespeichert", objekt, geaendert.map(({ teil, quelltext }) => ({ teil, vorher: imSystem.get(teil) ?? "", nachher: quelltext })));
+
+  const aenderungen = geaendert.map(
+    ({ teil, quelltext }) => `${teilBeschreibung(teil)}: ${vergleiche(einheitlich(imSystem.get(teil) ?? ""), einheitlich(quelltext))}`,
+  );
+  const text = [
+    `${objekt.name} gespeichert (inaktiv). Noch nicht aktiv – als Nächstes aktivieren.`,
+    ...(berichte.length > 0 ? ["Warnungen:", ...berichte] : []),
+    "Vorher/Nachher:",
+    ...aenderungen,
+    aenderungsHinweis(aenderung.id),
+  ].join("\n");
+  return { text, aenderung };
+}
+
 export function erstelleWerkzeuge(kontext: () => Promise<AdtKontext>): ToolDefinition[] {
   return [
     {
@@ -217,58 +274,7 @@ export function erstelleWerkzeuge(kontext: () => Promise<AdtKontext>): ToolDefin
         properties: { name: { type: "string", description: "Name des ausgecheckten Objekts" } },
         required: ["name"],
       },
-      ausfuehren: async (a) => {
-        const k = await kontext();
-        const stand = standOderFehler(k, name(a.name));
-        const objekt = await findeOderFehler(k, stand.name, stand.art);
-        pruefePaket(k, objekt);
-
-        const kandidaten = lokaleTeile(k, objekt).filter(({ teil, quelltext }) => pruefsumme(quelltext) !== stand.teile[teil]);
-
-        // Konflikt: Hat jemand anderes inzwischen im System geändert?
-        const imSystem = new Map<Teil, string>();
-        for (const { teil } of kandidaten) {
-          const aktuell = (await k.gegenstelle.lies(objekt, teil)) ?? "";
-          imSystem.set(teil, aktuell);
-          if (stand.teile[teil] !== undefined && pruefsumme(aktuell) !== stand.teile[teil]) {
-            throw new ToolFehler(
-              `Nicht gespeichert: ${objekt.name} (${teilBeschreibung(teil)}) wurde seit dem Auschecken im System geändert. ` +
-                `Nichts überschrieben. Sage dem Nutzer Bescheid oder checke mit ueberschreiben: true neu aus und übertrage deine Änderung.`,
-            );
-          }
-        }
-
-        // Was schon so im System steht, muss nicht gespeichert werden
-        const geaendert = kandidaten.filter(({ teil, quelltext }) => pruefsumme(quelltext) !== pruefsumme(imSystem.get(teil) ?? ""));
-        if (geaendert.length === 0) return `${objekt.name}: Die Dateien entsprechen dem Stand im System – nichts zu speichern.`;
-
-        // Erst speichern, wenn die Syntax stimmt (V-03)
-        const berichte: string[] = [];
-        for (const { teil, quelltext } of geaendert) {
-          const meldungen = await k.gegenstelle.pruefe(objekt, teil, quelltext);
-          const datei = k.workspace.anzeige(k.workspace.pfad(objekt.name, objekt.art, teil));
-          if (fehlerIn(meldungen).length > 0) {
-            throw new ToolFehler(`Nicht gespeichert – Syntaxfehler in ${datei}:\n${meldungsText(fehlerIn(meldungen), quelltext)}\nKorrigiere die Datei und rufe speichern erneut auf.`);
-          }
-          if (meldungen.length > 0) berichte.push(`${datei}:\n${meldungsText(meldungen, quelltext)}`);
-        }
-
-        await k.gegenstelle.schreibe(objekt, geaendert);
-        for (const { teil, quelltext } of geaendert) stand.teile[teil] = pruefsumme(quelltext);
-        k.workspace.schreibeStand(stand);
-        const aenderung = halteFest(k, "gespeichert", objekt, geaendert.map(({ teil, quelltext }) => ({ teil, vorher: imSystem.get(teil) ?? "", nachher: quelltext })));
-
-        const aenderungen = geaendert.map(
-          ({ teil, quelltext }) => `${teilBeschreibung(teil)}: ${vergleiche(einheitlich(imSystem.get(teil) ?? ""), einheitlich(quelltext))}`,
-        );
-        return [
-          `${objekt.name} gespeichert (inaktiv). Noch nicht aktiv – als Nächstes aktivieren.`,
-          ...(berichte.length > 0 ? ["Warnungen:", ...berichte] : []),
-          "Vorher/Nachher:",
-          ...aenderungen,
-          aenderungsHinweis(aenderung.id),
-        ].join("\n");
-      },
+      ausfuehren: async (a) => (await speichere(await kontext(), name(a.name))).text,
     },
     {
       name: "aktivieren",

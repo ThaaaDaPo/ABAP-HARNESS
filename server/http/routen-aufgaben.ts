@@ -1,6 +1,8 @@
 // HTTP-Schnittstelle für Aufgaben (Chats).
 import { Router } from "express";
 import type { AufgabeMitVerlauf } from "../../gemeinsam/typen.ts";
+import type { ChatAblauf } from "../../gemeinsam/ablauf.ts";
+import { ablaufDesChats } from "../ablauf/chat-ablauf.ts";
 import type { ChatDienst } from "../chat/chat-dienst.ts";
 import type { PostfachDienst } from "../postfach/postfach-dienst.ts";
 import { abonniere } from "../chat/live-verteiler.ts";
@@ -8,6 +10,8 @@ import * as aufgaben from "../datenbank/aufgaben.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import { holeEreignisse } from "../datenbank/ereignisse.ts";
 import { summeDerAufgabe } from "../datenbank/verbrauch.ts";
+import { abgelegteDatei, entpacke } from "../dateien/ablage.ts";
+import { Fehler } from "../fehler.ts";
 
 export function routenAufgaben(db: Datenbank, chat: ChatDienst, postfach: PostfachDienst): Router {
   const router = Router();
@@ -71,18 +75,32 @@ export function routenAufgaben(db: Datenbank, chat: ChatDienst, postfach: Postfa
     antwort.json(postfach.fuerAufgabe(anfrage.params.id));
   });
 
-  // Nachricht an den Agenten
-  router.post("/:id/nachrichten", (anfrage, antwort) => {
+  // Nachricht an den Agenten, ggf. mit Dateien (Base64). Die Dateien landen im Arbeitsordner des Chats.
+  router.post("/:id/nachrichten", async (anfrage, antwort) => {
     const text = String(anfrage.body?.text ?? "").trim();
-    if (!text) {
+    const dateien = entpacke(anfrage.body?.dateien);
+    if (!text && dateien.length === 0) {
       antwort.status(400).json({ meldung: "Die Nachricht ist leer" });
       return;
     }
-    chat.nimmNachrichtAn(anfrage.params.id, text);
+    const abgelegt = dateien.length > 0 ? await chat.legeDateienAb(anfrage.params.id, dateien) : [];
+    chat.nimmNachrichtAn(anfrage.params.id, text, abgelegt);
     antwort.status(202).json({ angenommen: true });
   });
 
-  // Agent anhalten
+  // Eine angehängte Datei herunterladen (nur aus eingaben/ im Arbeitsordner der Aufgabe)
+  router.get("/:id/datei", (anfrage, antwort) => {
+    if (!aufgaben.holeAufgabe(db, anfrage.params.id)) throw new Fehler(404, "Aufgabe nicht gefunden");
+    antwort.download(abgelegteDatei(chat.arbeitsordner(anfrage.params.id), String(anfrage.query.pfad ?? "")));
+  });
+
+  // Aufträge eines Orchestrators in diesem Chat als Ablauf-Baum (V-36), je Kennung aus auftrag_start
+  router.get("/:id/ablauf", (anfrage, antwort) => {
+    const ergebnis: ChatAblauf = ablaufDesChats(db, anfrage.params.id, (id) => chat.istBeschaeftigt(id));
+    antwort.json(ergebnis);
+  });
+
+  // Agent anhalten – auch einen einzelnen beauftragten Agenten (der Orchestrator macht weiter)
   router.post("/:id/abbrechen", async (anfrage, antwort) => {
     await chat.brecheAb(anfrage.params.id);
     antwort.json({ abgebrochen: true });

@@ -8,7 +8,11 @@ import { test } from "node:test";
 import { oeffneDatenbank } from "../datenbank/datenbank.ts";
 import { holeServer } from "../datenbank/mcp-server.ts";
 import type { Einstellungen } from "../einstellungen.ts";
+import { startAngaben } from "../mcp/mcp-dienst.ts";
+import { aufbauen } from "../testhilfe.ts";
+import { AenderungenDienst } from "./aenderungen-dienst.ts";
 import { adtSchluessel, richteAdtEin } from "./adt-einrichten.ts";
+import { edgeSchalter, setzeZertifikatswahl } from "./edge-profil.ts";
 import { ladeKonfiguration, pruefeKonfiguration, speichereKonfiguration } from "./adt-konfiguration.ts";
 import { cookieZeileFuerAdt, passtName, SsoAnmeldung } from "./sso-anmeldung.ts";
 
@@ -51,7 +55,7 @@ test("Cookies: Muster mit *, und bei SSO-Ticket keine Sitzungs-Cookies an den AD
 });
 
 test("SSO im Übungssystem: keine Anmeldung nötig, kein Cookie", async () => {
-  const sso = new SsoAnmeldung(() => pruefeKonfiguration({ gegenstelle: "simulation", pakete: "$TMP" }));
+  const sso = new SsoAnmeldung(() => pruefeKonfiguration({ gegenstelle: "simulation", pakete: "$TMP" }), os.tmpdir());
   assert.equal(sso.anmeldung().zustand, "angemeldet");
   await assert.rejects(sso.cookie(null), /braucht keine Anmeldung/);
 });
@@ -59,7 +63,7 @@ test("SSO im Übungssystem: keine Anmeldung nötig, kein Cookie", async () => {
 test("Der ADT-MCP wird als eingebauter Server eingetragen und liefert seine Tools", async () => {
   const ordner = fs.mkdtempSync(path.join(os.tmpdir(), "harness-adt-"));
   const db = oeffneDatenbank(ordner);
-  const einstellungen = { datenOrdner: ordner, port: 4799 } as Einstellungen;
+  const einstellungen = { datenOrdner: ordner, port: 4799, workspaceOrdner: path.join(ordner, "workspace") } as Einstellungen;
   const schluessel = await richteAdtEin(db, einstellungen);
   const server = holeServer(db, adtSchluessel)!;
   assert.equal(server.eingebaut, true);
@@ -68,8 +72,49 @@ test("Der ADT-MCP wird als eingebauter Server eingetragen und liefert seine Tool
   const zugang = JSON.parse(fs.readFileSync(path.join(ordner, "adt", "zugang.json"), "utf8"));
   assert.deepEqual(zugang, { adresse: "http://127.0.0.1:4799", schluessel });
 
+  // Der Arbeitsordner der Aufgabe kommt über den Platzhalter {workspace}
+  assert.deepEqual(server.argumente.slice(-2), ["--workspace", "{workspace}"]);
+  const start = startAngaben(server, path.join(ordner, "workspace", "aufgaben", "a1"));
+  assert.ok(start.art === "stdio" && start.argumente.at(-1) === path.join(ordner, "workspace", "aufgaben", "a1"));
+
   // Beim nächsten Start: neuer Schlüssel, derselbe Eintrag
   const zweiter = await richteAdtEin(db, einstellungen);
   assert.notEqual(zweiter, schluessel);
   assert.equal(holeServer(db, adtSchluessel)!.eingebaut, true);
+});
+
+test("Rückgängig findet den Änderungssatz im Arbeitsordner jeder Aufgabe und im alten gemeinsamen Workspace", async () => {
+  const { db, chat, einstellungen, aufrufer } = aufbauen();
+  const dienst = new AenderungenDienst(db, einstellungen, chat, aufrufer);
+  const aenderung = (id: string) => ({ id, art: "gespeichert", objekt: { name: "ZTEST", art: "programm" }, teile: [], zeit: new Date().toISOString() });
+  const lege = (ordner: string, id: string) => {
+    const datei = path.join(ordner, "abap", ".adt", "aenderungen", `${id}.json`);
+    fs.mkdirSync(path.dirname(datei), { recursive: true });
+    fs.writeFileSync(datei, JSON.stringify(aenderung(id)));
+  };
+  lege(chat.arbeitsordner("chat-a"), "20261207-101500-abcd");
+  lege(einstellungen.workspaceOrdner, "20261101-090000-0000");
+  assert.equal(dienst.hole("20261207-101500-abcd").objekt.name, "ZTEST");
+  assert.equal(dienst.hole("20261101-090000-0000").id, "20261101-090000-0000");
+  assert.throws(() => dienst.hole("20261207-101500-ffff"), /gibt es nicht/);
+});
+
+test("Edge-Profil: Zertifikatswahl für SAP und Anmeldedienst, andere Einstellungen bleiben; Windows-Anmeldung für den SAP-Host", () => {
+  const profil = fs.mkdtempSync(path.join(os.tmpdir(), "harness-edge-"));
+  fs.mkdirSync(path.join(profil, "Default"));
+  fs.writeFileSync(path.join(profil, "Default", "Preferences"), JSON.stringify({ browser: { theme: 1 }, profile: { name: "Harness" } }));
+  setzeZertifikatswahl(profil, "https://sap.firma.de:44300/sap/bc/adt/", "Firma Issuing CA");
+  const gespeichert = JSON.parse(fs.readFileSync(path.join(profil, "Default", "Preferences"), "utf8"));
+  assert.equal(gespeichert.browser.theme, 1);
+  assert.equal(gespeichert.profile.name, "Harness");
+  const regeln = gespeichert.profile.content_settings.exceptions.auto_select_certificate;
+  assert.deepEqual(Object.keys(regeln), ["https://sap.firma.de:44300,*", "*,*"]);
+  assert.deepEqual(regeln["*,*"].setting, { filters: [{ ISSUER: { CN: "Firma Issuing CA" } }] });
+  // Ohne Aussteller: jedes Zertifikat
+  setzeZertifikatswahl(profil, "https://sap.firma.de:44300/", "");
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(profil, "Default", "Preferences"), "utf8")).profile.content_settings.exceptions.auto_select_certificate["*,*"].setting, { filters: [{}] });
+  assert.deepEqual(edgeSchalter("https://sap.firma.de:44300/sap/bc/adt/"), ["--auth-server-allowlist=sap.firma.de"]);
+  // Standard: im Hintergrund
+  assert.equal(pruefeKonfiguration({ gegenstelle: "simulation", pakete: "$TMP" }).hintergrund, true);
+  assert.equal(pruefeKonfiguration({ gegenstelle: "simulation", pakete: "$TMP", hintergrund: false }).hintergrund, false);
 });

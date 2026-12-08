@@ -99,6 +99,7 @@ export function AgentenSeite() {
             <AgentFormular
               key={`${aktuell.id}-${JSON.stringify(aktuell)}`}
               agent={aktuell}
+              agenten={agenten}
               modelle={modelle}
               server={server}
               instructions={instructions}

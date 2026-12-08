@@ -1,12 +1,23 @@
 [
   {
-    "beschreibung": "KI-Schritt eines Workflows mit Ergebnisfeldern: kurze Antwort; das Ergebnis meldet die Simulation selbst mit Beispielwerten (ergebnis_melden)",
+    "beschreibung": "Agent oder Orchestrator eines Workflows mit strukturiertem Ergebnis: kurze Antwort; das Ergebnis meldet die Simulation selbst (Beispielwerte passend zu den Feldern)",
     "wennEnthaelt": [
       "melde dein ergebnis zum schluss"
     ],
     "schritte": [
       {
         "text": "Ich habe mir den Auftrag angesehen. *Simulation:* Das Ergebnis melde ich mit Beispielwerten über `ergebnis_melden`."
+      }
+    ]
+  },
+  {
+    "beschreibung": "Agent oder Orchestrator eines Workflows mit Text als Ergebnis, auch Aufträge eines Orchestrators: kurze Antwort",
+    "wennEnthaelt": [
+      "antworte mit dem ergebnis als text"
+    ],
+    "schritte": [
+      {
+        "text": "*(Simulation)* Erledigt. Kurzer Bericht: Die Aufgabe ist bearbeitet; in einer echten Sitzung stünde hier das Ergebnis des Agenten mit seinen Tools."
       }
     ]
   },
@@ -22,21 +33,19 @@
     ]
   },
   {
-    "beschreibung": "Workflow starten: Der Agent ruft workflow_starten auf (Agenten-Seite: Workflow „Tickets einschätzen“ zuordnen). Freigaben des Laufs erscheinen im Chat",
+    "beschreibung": "Workflow starten: Der Agent ruft workflow_starten auf (Agenten-Seite: Workflow „Wöchentliche Jira-Ticket-Qualitätsprüfung“ zuordnen). Freigaben des Laufs erscheinen im Chat",
     "wennEnthaelt": [
       "workflow"
     ],
     "schritte": [
       {
-        "text": "Ich starte den Workflow „Tickets einschätzen“."
+        "text": "Ich starte den Workflow „Wöchentliche Jira-Ticket-Qualitätsprüfung“."
       },
       {
         "tool": "workflow_starten",
         "argumente": {
-          "workflow": "tickets-einschaetzen",
-          "eingaben": {
-            "status": "Offen"
-          }
+          "workflow": "jira-ticket-qualitaetspruefung",
+          "eingaben": {}
         },
         "ergebnis": "Nicht ausgeführt: Dem Agenten ist der Workflow nicht zugeordnet (Seite Agenten → Workflows).",
         "fehlgeschlagen": true
@@ -119,6 +128,9 @@
     ],
     "schritte": [
       {
+        "denken": "Der Nutzer will eine neue Methode in ZCL_KUNDEN_SERVICE. Ich checke die Klasse zuerst aus, damit ich vom aktuellen Stand im System ausgehe. GET_NAME braucht nur NAME1 aus KNA1 – ein SELECT SINGLE auf das eine Feld reicht, kein SELECT *. Danach prüfen, speichern, aktivieren."
+      },
+      {
         "text": "Ich checke ZCL_KUNDEN_SERVICE aus und ergänze eine Methode GET_NAME."
       },
       {
@@ -152,7 +164,7 @@
         }
       },
       {
-        "text": "Fertig: `GET_NAME` ist in **ZCL_KUNDEN_SERVICE** gespeichert und aktiviert."
+        "text": "Fertig: `GET_NAME` ist in **ZCL_KUNDEN_SERVICE** gespeichert und aktiviert.\n\n- liest nur `NAME1` aus `KNA1` (kein `SELECT *`)\n- Syntaxprüfung ohne Befund\n\nDie Änderung siehst du unten – **Keep** behält sie, **Undo** schreibt den alten Stand zurück."
       }
     ]
   },
@@ -272,6 +284,9 @@
     ],
     "schritte": [
       {
+        "denken": "Ein neuer Report zum Ausprobieren: anlegen in $TMP, Quelltext schreiben, speichern, aktivieren."
+      },
+      {
         "tool": "adt-anlegen",
         "argumente": {
           "art": "programm",
@@ -298,7 +313,32 @@
         }
       },
       {
-        "text": "**ZHARNESS_DEMO** ist angelegt, gespeichert und aktiv. Unter den Tool-Karten siehst du den Vergleich; mit *Rückgängig* bzw. *Objekt löschen* nimmst du es zurück."
+        "text": "**ZHARNESS_DEMO** ist angelegt, gespeichert und aktiv. Unten siehst du die Änderung; *Keep* behält sie, *Undo* löscht das neue Objekt wieder."
+      }
+    ]
+  },
+  {
+    "beschreibung": "ADT: Klasse auschecken und ändern, aber nicht speichern – im Chat erscheint die Änderung als Entwurf; Keep speichert und aktiviert",
+    "wennEnthaelt": [
+      "entwurf"
+    ],
+    "schritte": [
+      {
+        "denken": "Ich ändere die Klasse nur im Arbeitsordner. Speichern und Aktivieren überlasse ich dem Nutzer über Keep."
+      },
+      {
+        "tool": "adt-auschecken",
+        "argumente": {
+          "name": "ZCL_KUNDEN_SERVICE",
+          "ueberschreiben": true
+        }
+      },
+      {
+        "datei": "abap/zcl_kunden_service.clas.abap",
+        "inhalt": "CLASS zcl_kunden_service DEFINITION PUBLIC FINAL CREATE PUBLIC.\n  PUBLIC SECTION.\n    \"! Liest einen Kunden\n    METHODS get_kunde IMPORTING iv_id TYPE kunnr RETURNING VALUE(rs_kunde) TYPE kna1.\nENDCLASS.\n\nCLASS zcl_kunden_service IMPLEMENTATION.\n  METHOD get_kunde.\n    SELECT SINGLE * FROM kna1 WHERE kunnr = @iv_id INTO @rs_kunde.\n  ENDMETHOD.\nENDCLASS.\n"
+      },
+      {
+        "text": "Ich habe in **ZCL_KUNDEN_SERVICE** einen Kommentar ergänzt, aber **nicht gespeichert**. Mit *Keep* speicherst und aktivierst du, mit *Undo* verwirfst du die Änderung."
       }
     ]
   },
@@ -311,12 +351,32 @@
     ],
     "schritte": [
       {
-        "text": "Bevor ich die Klasse anlege, brauche ich eine Angabe von dir."
+        "denken": "Für die neue Klasse fehlen mir zwei Angaben, an denen das Ergebnis hängt: das Paket und ob Testklassen gewünscht sind. Ich frage beides in einem Dialog."
+      },
+      {
+        "text": "Bevor ich die Klasse anlege, brauche ich zwei Angaben von dir."
       },
       {
         "tool": "rueckfrage_stellen",
         "argumente": {
-          "frage": "In welches Paket soll die neue Klasse ZCL_KUNDEN_EXPORT? Nur $TMP ist für Änderungen freigegeben – reicht das, oder soll ich einen Vorschlag für ein Kundenpaket machen?"
+          "fragen": [
+            {
+              "frage": "In welches Paket soll die neue Klasse ZCL_KUNDEN_EXPORT?",
+              "optionen": [
+                "$TMP (lokal, zum Ausprobieren)",
+                "Kundenpaket – mach mir einen Vorschlag"
+              ]
+            },
+            {
+              "frage": "Was soll die Klasse außer dem Export noch mitbringen?",
+              "optionen": [
+                "Testklassen",
+                "Dokumentation im Kopf",
+                "Ausnahmeklasse"
+              ],
+              "mehrfach": true
+            }
+          ]
         }
       },
       {
@@ -441,6 +501,9 @@
     ],
     "schritte": [
       {
+        "denken": "Der Nutzer fragt nach einem Ticket. Ich lese es über den Jira-Stellvertreter, statt zu raten."
+      },
+      {
         "text": "Ich schaue mir das Ticket an."
       },
       {
@@ -504,7 +567,10 @@
     "wennEnthaelt": [],
     "schritte": [
       {
-        "text": "**Simulation:** Du hast geschrieben: „{eingabe}“.\n\nIch bin kein echtes Modell (Agent: {agent}, Modell: {modell}). Probiere Nachrichten mit *Ticket*, *Klasse*, *Fehler*, *verschieben*, *Doku*, *verlinken*, *Rückfrage*, *ändern*, *langsam*, *Wer bist du*, *Workflow* oder für ADT *entwickle*, *Syntaxfehler*, *Kundenliste*, *Testklasse*, *Report*."
+        "denken": "Keine Regel im Drehbuch passt genau. Ich antworte mit der Standardantwort und nenne, was man ausprobieren kann."
+      },
+      {
+        "text": "**Simulation:** Du hast geschrieben: „{eingabe}“.\n\nIch bin kein echtes Modell (Agent: {agent}, Modell: {modell}). Probiere Nachrichten mit *Ticket*, *Klasse*, *Fehler*, *verschieben*, *Doku*, *verlinken*, *Rückfrage*, *ändern*, *langsam*, *Wer bist du*, *Workflow* oder für ADT *entwickle*, *Syntaxfehler*, *Kundenliste*, *Testklasse*, *Report*, *Entwurf*."
       }
     ]
   }

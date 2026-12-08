@@ -1,6 +1,7 @@
 // Verwaltung der MCP-Server: eintragen, ändern, Tools auslesen, Regeln setzen.
 import path from "node:path";
-import type { McpServer, McpServerDaten, ToolRegel } from "../../gemeinsam/typen.ts";
+import type { McpArt, McpServer, McpServerDaten, ToolRegel } from "../../gemeinsam/typen.ts";
+import { setzeWorkspaceEin } from "../arbeitsordner/arbeitsordner.ts";
 import { holeAlleAgenten } from "../datenbank/agenten.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import * as gespeichert from "../datenbank/mcp-server.ts";
@@ -24,31 +25,56 @@ export function holeServerUebersicht(db: Datenbank): McpServer[] {
   }));
 }
 
-/** Womit der Server gestartet wird. Ohne Arbeitsordner gilt der Projektordner. */
-export function startAngaben(server: McpServerDaten): StartAngaben {
+/**
+ * Womit der Server gestartet bzw. wie er erreicht wird. Ohne Arbeitsordner gilt der Projektordner.
+ * `workspaceOrdner`: Arbeitsordner der Aufgabe, für die der Server läuft – er ersetzt {workspace}.
+ */
+export function startAngaben(server: McpServerDaten, workspaceOrdner: string): StartAngaben {
+  const art = server.art ?? "stdio";
+  if (art !== "stdio") return { art, url: server.url ?? "", kopfzeilen: server.kopfzeilen ?? {} };
+  const ein = (text: string) => setzeWorkspaceEin(text, workspaceOrdner);
   return {
+    art,
     befehl: server.befehl,
-    argumente: server.argumente,
-    umgebung: server.umgebung,
-    arbeitsordner: path.resolve(projektOrdner, server.arbeitsordner || "."),
+    argumente: server.argumente.map(ein),
+    umgebung: Object.fromEntries(Object.entries(server.umgebung).map(([name, wert]) => [name, ein(wert)])),
+    arbeitsordner: path.resolve(projektOrdner, ein(server.arbeitsordner) || "."),
   };
 }
 
+const arten: McpArt[] = ["stdio", "http", "sse"];
+
+/** "NAME=wert"-Paare aus dem Formular als saubere Liste */
+const alsTexte = (roh: unknown): Record<string, string> => Object.fromEntries(Object.entries(roh ?? {}).map(([k, v]) => [String(k).trim(), String(v)]));
+
 /** Prüft, was aus dem Formular kommt, und macht daraus saubere Serverdaten. */
 export function pruefeEingabe(roh: any): McpServerDaten {
+  const art: McpArt = arten.includes(roh?.art) ? roh.art : "stdio";
   const daten: McpServerDaten = {
     schluessel: String(roh?.schluessel ?? "").trim(),
     name: String(roh?.name ?? "").trim(),
-    befehl: String(roh?.befehl ?? "").trim(),
-    argumente: Array.isArray(roh?.argumente) ? roh.argumente.map(String) : [],
-    umgebung: Object.fromEntries(Object.entries(roh?.umgebung ?? {}).map(([k, v]) => [k, String(v)])),
-    arbeitsordner: String(roh?.arbeitsordner ?? "").trim(),
+    art,
+    befehl: art === "stdio" ? String(roh?.befehl ?? "").trim() : "",
+    argumente: art === "stdio" && Array.isArray(roh?.argumente) ? roh.argumente.map(String) : [],
+    umgebung: art === "stdio" ? alsTexte(roh?.umgebung) : {},
+    arbeitsordner: art === "stdio" ? String(roh?.arbeitsordner ?? "").trim() : "",
+    url: art === "stdio" ? "" : String(roh?.url ?? "").trim(),
+    kopfzeilen: art === "stdio" ? {} : alsTexte(roh?.kopfzeilen),
   };
   if (!schluesselMuster.test(daten.schluessel)) {
     throw new Fehler(400, "Der Schlüssel muss mit einem Kleinbuchstaben beginnen und darf nur Kleinbuchstaben, Ziffern und _ enthalten (kein Bindestrich), z. B. jira.");
   }
   if (!daten.name) throw new Fehler(400, "Bitte einen Namen angeben.");
-  if (!daten.befehl) throw new Fehler(400, "Bitte den Startbefehl angeben, z. B. node oder npx.");
+  if (art === "stdio" && !daten.befehl) throw new Fehler(400, "Bitte den Startbefehl angeben, z. B. node oder npx.");
+  if (art !== "stdio") {
+    let adresse: URL;
+    try {
+      adresse = new URL(daten.url!);
+    } catch {
+      throw new Fehler(400, "Bitte die vollständige Adresse des Servers angeben, z. B. https://mcp.firma.de/mcp");
+    }
+    if (adresse.protocol !== "https:" && adresse.protocol !== "http:") throw new Fehler(400, "Die Adresse muss mit https:// oder http:// beginnen.");
+  }
   return daten;
 }
 
@@ -64,14 +90,17 @@ export function aendere(db: Datenbank, daten: McpServerDaten): void {
   gespeichert.aendereServer(db, daten);
 }
 
-/** Startet den Server kurz, liest seine Tools und speichert sie. Fehler werden am Server vermerkt. */
-export async function leseTools(db: Datenbank, schluessel: string): Promise<void> {
+/**
+ * Startet den Server kurz (bzw. verbindet sich), liest seine Tools und speichert sie. Fehler werden am
+ * Server vermerkt. `workspaceOrdner`: Ersatz für {workspace} – beim Auslesen der gemeinsame Workspace.
+ */
+export async function leseTools(db: Datenbank, schluessel: string, workspaceOrdner: string): Promise<void> {
   const server = gespeichert.holeServer(db, schluessel);
   if (!server) throw new Fehler(404, "Server nicht gefunden");
 
   let verbindung: McpVerbindung | null = null;
   try {
-    verbindung = await McpVerbindung.oeffne(startAngaben(server));
+    verbindung = await McpVerbindung.oeffne(startAngaben(server, workspaceOrdner));
     gespeichert.speichereTools(db, schluessel, await verbindung.listeTools());
   } catch (fehler) {
     gespeichert.speichereLeseFehler(db, schluessel, (fehler as Error).message);

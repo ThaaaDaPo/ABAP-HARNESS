@@ -17,6 +17,8 @@ interface AgentenZeile {
   instructions: string;
   skills: string;
   workflows: string;
+  beauftragt: string;
+  max_auftraege: number;
   erstellt_am: string;
 }
 
@@ -30,6 +32,8 @@ function ausZeile(zeile: AgentenZeile): Agent {
     instructions: JSON.parse(zeile.instructions),
     skills: JSON.parse(zeile.skills),
     workflows: JSON.parse(zeile.workflows),
+    beauftragt: JSON.parse(zeile.beauftragt),
+    maxAuftraege: zeile.max_auftraege,
     erstelltAm: zeile.erstellt_am,
   };
 }
@@ -48,20 +52,20 @@ export function holeAgent(db: Datenbank, id: string): Agent | null {
 /** Legt den Agenten an und gibt ihn zurück. Ohne `id` bekommt er eine neue. */
 export function legeAgentAn(db: Datenbank, daten: AgentDaten, id: string = randomUUID()): Agent {
   db.prepare(
-    `INSERT INTO agenten (id, name, auftrag, modell, denkaufwand, kontext, mcp_server, instructions, skills, workflows, erstellt_am)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO agenten (id, name, auftrag, modell, denkaufwand, kontext, mcp_server, instructions, skills, workflows, beauftragt, max_auftraege, erstellt_am)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(id, ...werte(daten), new Date().toISOString());
   return holeAgent(db, id)!;
 }
 
 export function aendereAgent(db: Datenbank, id: string, daten: AgentDaten): void {
   db.prepare(
-    `UPDATE agenten SET name = ?, auftrag = ?, modell = ?, denkaufwand = ?, kontext = ?, mcp_server = ?, instructions = ?, skills = ?, workflows = ?
-     WHERE id = ?`,
+    `UPDATE agenten SET name = ?, auftrag = ?, modell = ?, denkaufwand = ?, kontext = ?, mcp_server = ?, instructions = ?, skills = ?, workflows = ?,
+       beauftragt = ?, max_auftraege = ? WHERE id = ?`,
   ).run(...werte(daten), id);
 }
 
-function werte(daten: AgentDaten): string[] {
+function werte(daten: AgentDaten): (string | number)[] {
   const { modell, denkaufwand, kontext } = daten.modellWahl;
   return [
     daten.name,
@@ -73,6 +77,8 @@ function werte(daten: AgentDaten): string[] {
     JSON.stringify(daten.instructions),
     JSON.stringify(daten.skills),
     JSON.stringify(daten.workflows),
+    JSON.stringify(daten.beauftragt),
+    daten.maxAuftraege,
   ];
 }
 
@@ -82,6 +88,10 @@ function werte(daten: AgentDaten): string[] {
  */
 export function loescheAgent(db: Datenbank, id: string): void {
   db.prepare(`UPDATE aufgaben SET agent_id = ? WHERE agent_id = ?`).run(standardAgentId, id);
+  // Orchestratoren, die ihn beauftragen durften, verlieren ihn aus der Liste
+  for (const agent of holeAlleAgenten(db)) {
+    if (agent.beauftragt.includes(id)) aendereAgent(db, agent.id, { ...agent, beauftragt: agent.beauftragt.filter((a) => a !== id) });
+  }
   db.prepare(`DELETE FROM tool_regeln WHERE agent_id = ?`).run(id);
   db.prepare(`DELETE FROM agenten WHERE id = ?`).run(id);
 }
@@ -95,6 +105,18 @@ export function hatServer(db: Datenbank, agentId: string, server: string): boole
 export function entferneServerUeberall(db: Datenbank, server: string): void {
   for (const agent of holeAlleAgenten(db)) {
     if (agent.mcpServer.includes(server)) aendereAgent(db, agent.id, { ...agent, mcpServer: agent.mcpServer.filter((s) => s !== server) });
+  }
+}
+
+/**
+ * Eine Instruction bzw. ein Skill wurde umbenannt (`neu`) oder gelöscht (null): Die Zuordnung bei allen
+ * Agenten zieht mit, damit nichts ins Leere zeigt.
+ */
+export function ersetzeZuordnung(db: Datenbank, art: "instructions" | "skills", alt: string, neu: string | null): void {
+  for (const agent of holeAlleAgenten(db)) {
+    if (!agent[art].includes(alt)) continue;
+    const liste = agent[art].flatMap((p) => (p !== alt ? [p] : neu ? [neu] : []));
+    aendereAgent(db, agent.id, { ...agent, [art]: [...new Set(liste)] });
   }
 }
 

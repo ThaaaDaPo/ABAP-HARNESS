@@ -50,6 +50,14 @@ export function zuHtml(text: string): string {
   return DOMPurify.sanitize(markdown.parse(text) as string, reinigung);
 }
 
+/**
+ * Fertiges HTML (z. B. Confluence-Speicherformat in einem Vorschlag) mit denselben Regeln gereinigt.
+ * Unbekannte Tags (Makros wie ac:structured-macro) fallen weg, ihr Text bleibt.
+ */
+export function reinigeHtml(html: string): string {
+  return DOMPurify.sanitize(html, { ...reinigung, ALLOWED_TAGS: [...erlaubteTags, "div", "span", "sub", "sup", "u"] });
+}
+
 export function Markdown({ text }: { text: string }) {
   const html = useMemo(() => zuHtml(text), [text]);
   return <div className="markdown" dangerouslySetInnerHTML={{ __html: html }} />;

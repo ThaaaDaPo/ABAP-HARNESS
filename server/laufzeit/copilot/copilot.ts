@@ -1,6 +1,7 @@
 // Echte Laufzeit über das GitHub Copilot SDK.
 // Kann auf dem Privatrechner nicht getestet werden (kein Copilot erlaubt) – Vorlage war das
 // Prüfpaket (pruefpaket/src/schritte-copilot.js), das auf dem Firmenrechner erfolgreich lief.
+import path from "node:path";
 import {
   CopilotClient,
   defineTool,
@@ -20,35 +21,40 @@ import { erstelleGatewayHooks } from "./gateway-hooks.ts";
 
 // Steht immer im Auftrag. Ohne diesen Hinweis probiert der Agent gesperrte Wege mehrfach aus
 // (am Firmenrechner beobachtet: fünf Versuche für `dir`) und verbraucht dabei Credits.
-// Freigaben und Rückfragen warten im Aufruf (Chat, KI-Schritte) oder werden abgelegt – daher zwei Fassungen.
-function umgebungsRegeln(imChat: boolean): string {
-  return [
-    "Regeln dieser Umgebung:",
-    "- Shell-Befehle und Internetzugriff sind technisch gesperrt. Versuche sie nicht und suche keine Umwege.",
-    "- Dateien kannst du nur im Arbeitsverzeichnis lesen und schreiben.",
-    imChat
-      ? "- Manche Tool-Aufrufe brauchen eine Freigabe durch den Nutzer. Der Aufruf wartet dann, bis er entschieden hat – das ist normal. " +
-        "Kündige ihn nicht vorher an und frag nicht zusätzlich um Erlaubnis. Wünscht der Nutzer Änderungen, bekommst du sie als " +
-        "Ergebnis und rufst das Tool angepasst erneut auf. Hat er verworfen, hör ohne weiteren Text auf. " +
-        "Ist die Aufgabe mit dem freigegebenen Aufruf erledigt, genügt ein kurzer Satz."
-      : "- Manche Tool-Aufrufe brauchen eine Freigabe. Sie werden dann nicht ausgeführt, sondern als Vorschlag abgelegt, den der Nutzer freigibt; " +
-        "nach der Freigabe führt die Plattform sie selbst aus. Wiederhole sie nicht. Ist die Aufgabe damit erledigt, schließe ab. " +
-        "Brauchst du das Ergebnis zum Weitermachen, rufe auf_freigabe_warten auf und beende deine Antwort.",
-    // E-47: nur bei wirklich wichtigen Fragen, aber nicht so selten, dass das Ergebnis leidet.
-    "- Rückfragen: Fehlt dir eine Information oder Entscheidung, die das Ergebnis wesentlich verändert und die du nicht " +
-      "selbst klären kannst, rufe rueckfrage_stellen auf" +
-      (imChat ? " – es liefert dir die Antwort des Nutzers. " : " und beende danach deine Antwort. ") +
-      "Bündle mehrere Fragen in einer Rückfrage. Für Kleinigkeiten triff eine begründete Annahme und nenne sie im Ergebnis. " +
-      "Rate aber nicht, wenn das Ergebnis an der Frage hängt – lieber einmal fragen als eine falsche Lösung abliefern.",
-    "- Wird eine Aktion abgelehnt, nimm das hin und sage dem Nutzer, was du nicht tun konntest.",
-  ].join("\n");
-}
+// Freigaben und Rückfragen warten im Aufruf auf David (E-54) – im Chat wie im Workflow.
+const umgebungsRegeln = [
+  "Regeln dieser Umgebung:",
+  "- Shell-Befehle und Internetzugriff sind technisch gesperrt. Versuche sie nicht und suche keine Umwege.",
+  "- Dateien kannst du nur im Arbeitsverzeichnis lesen und schreiben.",
+  "- Manche Tool-Aufrufe brauchen eine Freigabe durch den Nutzer. Der Aufruf wartet dann, bis er entschieden hat – das ist normal. " +
+    "Kündige ihn nicht vorher an und frag nicht zusätzlich um Erlaubnis. Wünscht der Nutzer Änderungen, bekommst du sie als " +
+    "Ergebnis und rufst das Tool angepasst erneut auf. Hat er verworfen, hör ohne weiteren Text auf. " +
+    "Ist die Aufgabe mit dem freigegebenen Aufruf erledigt, genügt ein kurzer Satz.",
+  // E-47: nur bei wirklich wichtigen Fragen, aber nicht so selten, dass das Ergebnis leidet.
+  "- Rückfragen: Fehlt dir eine Information oder Entscheidung, die das Ergebnis wesentlich verändert und die du nicht " +
+    "selbst klären kannst, rufe rueckfrage_stellen auf – es liefert dir die Antwort des Nutzers. " +
+    "Bündle mehrere Fragen in einer Rückfrage. Für Kleinigkeiten triff eine begründete Annahme und nenne sie im Ergebnis. " +
+    "Rate aber nicht, wenn das Ergebnis an der Frage hängt – lieber einmal fragen als eine falsche Lösung abliefern.",
+  "- Wird eine Aktion abgelehnt, nimm das hin und sage dem Nutzer, was du nicht tun konntest.",
+].join("\n");
 
-/** Die eingetragenen MCP-Server in der Form, die Copilot erwartet. Copilot startet sie selbst. */
+/**
+ * Die eingetragenen MCP-Server in der Form, die Copilot erwartet. Copilot startet sie selbst bzw.
+ * verbindet sich mit ihnen (HTTP/SSE). {workspace} wird zum Arbeitsordner dieser Aufgabe.
+ */
 function mcpKonfiguration(einstellungen: SitzungsEinstellungen): Record<string, MCPServerConfig> {
   const konfiguration: Record<string, MCPServerConfig> = {};
   for (const server of einstellungen.mcpServer) {
-    const start = startAngaben(server);
+    const start = startAngaben(server, einstellungen.workspaceOrdner);
+    if (start.art !== "stdio") {
+      konfiguration[server.schluessel] = {
+        type: start.art,
+        url: start.url,
+        ...(Object.keys(start.kopfzeilen).length > 0 ? { headers: start.kopfzeilen } : {}),
+        tools: ["*"],
+      };
+      continue;
+    }
     konfiguration[server.schluessel] = {
       type: "stdio",
       command: start.befehl,
@@ -76,8 +82,12 @@ function plattformTools(einstellungen: SitzungsEinstellungen): Tool<any>[] {
   );
 }
 
-/** Voice Agent: nur Modell und Auftrag, sonst nichts. Dateizugriffe lehnt die Berechtigungsprüfung trotzdem ab. */
+/**
+ * Voice Agent: Modell, Auftrag und nur seine eigenen Werkzeuge (an den Agenten des Chats übergeben, Stand,
+ * entscheiden – E-112), keine eingebauten. Dateizugriffe lehnt die Berechtigungsprüfung trotzdem ab.
+ */
 function gespraechsKonfiguration(einstellungen: SitzungsEinstellungen): SessionConfig {
+  const eigene = plattformTools(einstellungen);
   return {
     ...(einstellungen.modell ? { model: einstellungen.modell } : {}),
     ...(einstellungen.denkaufwand ? { reasoningEffort: einstellungen.denkaufwand } : {}),
@@ -85,8 +95,9 @@ function gespraechsKonfiguration(einstellungen: SitzungsEinstellungen): SessionC
     workingDirectory: einstellungen.workspaceOrdner,
     systemMessage: { mode: "replace", content: einstellungen.auftrag },
     streaming: true,
-    // Leere Liste = kein einziges Tool, auch keine eingebauten (Dateien, Suche …).
-    availableTools: [],
+    tools: eigene,
+    // Nur die eigenen Werkzeuge freischalten – keine eingebauten (Dateien, Suche …). Leere Liste = gar keine.
+    availableTools: eigene.map((t) => t.name),
     onPermissionRequest: erstelleBerechtigungsPruefung(einstellungen.workspaceOrdner, einstellungen.gateway),
   };
 }
@@ -104,7 +115,7 @@ function sitzungsKonfiguration(einstellungen: SitzungsEinstellungen): SessionCon
     // "default" ausdrücklich (laut SDK erlaubt), damit ein Chat beim Zurückstellen nicht lang bleibt.
     contextTier: einstellungen.kontext === "lang" ? "long_context" : "default",
     workingDirectory: einstellungen.workspaceOrdner,
-    systemMessage: { mode: "append", content: `${einstellungen.auftrag}\n\n${umgebungsRegeln(einstellungen.wartetImAufruf)}` },
+    systemMessage: { mode: "append", content: `${einstellungen.auftrag}\n\n${umgebungsRegeln}` },
     streaming: true,
     tools: plattformTools(einstellungen),
     mcpServers: mcpKonfiguration(einstellungen),
@@ -132,7 +143,7 @@ class CopilotSitzung implements AgentenSitzung {
     });
   }
 
-  async sende(text: string): Promise<void> {
+  async sende(text: string, bilder: string[] = []): Promise<void> {
     // Fertig ist der Agent, wenn die Sitzung "idle" meldet. Kein Zeitlimit, denn Aufgaben
     // dürfen lange dauern; abbrechen geht über abbrechen().
     const fertig = new Promise<void>((erledigt) => {
@@ -141,7 +152,9 @@ class CopilotSitzung implements AgentenSitzung {
         erledigt();
       });
     });
-    await this.sitzung.send({ prompt: text });
+    // Bilder als Datei-Anhang: Die Laufzeit liest sie selbst von der Platte (SDK-README, „Image Support“).
+    const attachments = bilder.map((pfad) => ({ type: "file" as const, path: pfad, displayName: path.basename(pfad) }));
+    await this.sitzung.send({ prompt: text, ...(attachments.length > 0 ? { attachments } : {}) });
     await fertig;
   }
 

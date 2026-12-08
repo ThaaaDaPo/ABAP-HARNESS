@@ -113,7 +113,7 @@ export function oeffneDatenbank(datenOrdner: string): Datenbank {
 
     -- Läufe von Workflows (seit Phase 4). definition ist der Stand der Workflow-Datei beim Start,
     -- damit eine spätere Änderung der Datei einen laufenden Lauf nicht durcheinanderbringt.
-    -- aufgabe_id: Aufgabe des Laufs, an der Freigaben der festen Tool-Schritte hängen.
+    -- aufgabe_id: nur bei Läufen aus Phase 4 und dem Builder mit Tool-Bausteinen (feste Tool-Schritte); sonst leer.
     -- chat_aufgabe_id: aus diesem Chat gestartet – Freigaben erscheinen dort statt im Postfach (E-68).
     CREATE TABLE IF NOT EXISTS workflow_laeufe (
       nr                  INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -135,9 +135,9 @@ export function oeffneDatenbank(datenOrdner: string): Datenbank {
       beendet_am          TEXT
     );
 
-    -- Protokoll eines Laufs: je ausgeführtem Schritt (in Schleifen je Durchlauf) eine Zeile.
-    -- schluessel ist die Stelle im Ablauf, z. B. "schleife[2]/tool1". Beim Fortsetzen nach einer
-    -- Unterbrechung werden fertige Tool-, KI- und Workflow-Schritte daraus übernommen statt wiederholt.
+    -- Protokoll eines Laufs: je Baustein, je Teilausführung eines Stapels und je Auftrag eines
+    -- Orchestrators eine Zeile. schluessel ist die Stelle im Ablauf, z. B. "bewerten[2]" oder
+    -- "orchestrator/auftrag3". Beim Fortsetzen werden fertige Zeilen übernommen statt wiederholt.
     CREATE TABLE IF NOT EXISTS workflow_schritte (
       nr           INTEGER PRIMARY KEY AUTOINCREMENT,
       lauf_nr      INTEGER NOT NULL,
@@ -160,6 +160,13 @@ export function oeffneDatenbank(datenOrdner: string): Datenbank {
   `);
 
   // Seit Schritt 3. Bestehende Datenbanken (Firmenrechner) bekommen die Spalten nachgerüstet.
+  // MCP-Server über HTTP oder SSE (seit 2026-12-07); bisherige Server sind stdio
+  ergaenzeSpalte(db, "mcp_server", "art", "TEXT NOT NULL DEFAULT 'stdio'");
+  ergaenzeSpalte(db, "mcp_server", "url", "TEXT NOT NULL DEFAULT ''");
+  ergaenzeSpalte(db, "mcp_server", "kopfzeilen", "TEXT NOT NULL DEFAULT '{}'");
+  // Bilder, die mit einer eingereihten Nachricht ans Modell gehen (seit 2026-12-07, JSON-Liste absoluter Pfade)
+  ergaenzeSpalte(db, "warteschlange", "bilder", "TEXT NOT NULL DEFAULT '[]'");
+  // weiter_nach_freigabe gehörte zum Weg ohne Warten (E-45) und wird nicht mehr benutzt; sie bleibt, damit alte Datenbanken passen.
   ergaenzeSpalte(db, "postfach", "weiter_nach_freigabe", "INTEGER NOT NULL DEFAULT 0");
   ergaenzeSpalte(db, "postfach", "antwort", "TEXT");
   ergaenzeSpalte(db, "postfach", "erledigt_am", "TEXT");
@@ -181,6 +188,18 @@ export function oeffneDatenbank(datenOrdner: string): Datenbank {
   ergaenzeSpalte(db, "aufgaben", "workflow_lauf", "INTEGER");
   // Workflows, die ein Agent starten darf (JSON-Liste der Kennungen)
   ergaenzeSpalte(db, "agenten", "workflows", "TEXT NOT NULL DEFAULT '[]'");
+  // Seit dem Workflow-Builder: je Schritt Fehlerart, Roh-Ergebnis (Antworten der KI) und Anzahl Versuche.
+  // (Datenbanken aus dem Builder mit Tool-Bausteinen haben noch test_angaben und iteration – unbenutzt, harmlos.)
+  ergaenzeSpalte(db, "workflow_schritte", "fehler_art", "TEXT");
+  ergaenzeSpalte(db, "workflow_schritte", "roh", "TEXT");
+  ergaenzeSpalte(db, "workflow_schritte", "versuche", "INTEGER NOT NULL DEFAULT 0");
+  // Probelauf: jedes verändernde Tool braucht eine Freigabe (seit 2026-12-03)
+  ergaenzeSpalte(db, "workflow_laeufe", "probelauf", "INTEGER NOT NULL DEFAULT 0");
+  // Agenten, die ein Agent beauftragen darf (Orchestrator), und wie viele Aufträge höchstens (seit 2026-12-03)
+  ergaenzeSpalte(db, "agenten", "beauftragt", "TEXT NOT NULL DEFAULT '[]'");
+  ergaenzeSpalte(db, "agenten", "max_auftraege", "INTEGER NOT NULL DEFAULT 12");
+  // Aufgaben mit Herkunft "auftrag": ein Agent, den ein Orchestrator im Chat beauftragt hat – hier der Chat
+  ergaenzeSpalte(db, "aufgaben", "eltern_aufgabe", "TEXT");
 
   return db;
 }

@@ -113,8 +113,24 @@ export function AdtEinstellungen() {
               <span className="hinweis">Leer = Standardvariante des Systems.</span>
               <input value={entwurf.atcVariante} onChange={(e) => setze({ atcVariante: e.target.value })} />
             </label>
+            <label className="haken">
+              <input type="checkbox" checked={entwurf.hintergrund} onChange={(e) => setze({ hintergrund: e.target.checked })} />
+              Im Hintergrund anmelden
+              <span className="hinweis">
+                Edge läuft dann unsichtbar mit einem eigenen Profil der App und wählt das Zertifikat selbst. Geht das nicht, öffnet sich
+                Edge wie bisher zum Anmelden.
+              </span>
+            </label>
             <details className="erweitert">
               <summary>Anmeldung (erweitert)</summary>
+              <label>
+                Aussteller des Zertifikats
+                <span className="hinweis">
+                  Nur nötig, wenn du mehrere Zertifikate hast: der Aussteller (CN) des richtigen, z. B. „Firma Issuing CA“. Leer = das
+                  erste passende.
+                </span>
+                <input value={entwurf.zertifikatAussteller} onChange={(e) => setze({ zertifikatAussteller: e.target.value })} />
+              </label>
               <label>
                 Anmelde-Cookies
                 <span className="hinweis">Daran erkennt die App, dass die Anmeldung in Edge fertig ist. * = beliebige Fortsetzung.</span>
@@ -158,7 +174,7 @@ export function AdtEinstellungen() {
           </div>
           <div className="knopfreihe">
             <button className="knopf" onClick={() => fuehreAus(api.adtAnmelden)} disabled={beschaeftigt || anmeldung.zustand === "laeuft"}>
-              {anmeldung.zustand === "angemeldet" ? "Neu anmelden" : "Anmelden (Edge)"}
+              {anmeldung.zustand === "angemeldet" ? "Neu anmelden" : "Anmelden"}
             </button>
             <button
               className="knopf"
@@ -182,7 +198,7 @@ export function AdtEinstellungen() {
           {testErgebnis && <div className="hinweis">{testErgebnis}</div>}
         </div>
       )}
-      {beschaeftigt && <div className="denkt">Einen Moment … (bei der Anmeldung bitte in Edge anmelden)</div>}
+      {beschaeftigt && <div className="denkt">Einen Moment … (geht Edge auf, bitte dort anmelden)</div>}
       {fehler && <div className="fehlerleiste">{fehler}</div>}
     </section>
   );

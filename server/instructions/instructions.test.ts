@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { leseFrontmatter } from "./frontmatter.ts";
-import { durchsuche, legeInstructionAn, legeSkillAn, liesDatei, schreibeDatei } from "./instructions-ordner.ts";
+import { benenneInstructionUm, benenneSkillUm, durchsuche, legeInstructionAn, legeSkillAn, liesDatei, loescheInstruction, loescheSkill, schreibeDatei } from "./instructions-ordner.ts";
 
 const neuerOrdner = () => fs.mkdtempSync(path.join(os.tmpdir(), "harness-instructions-"));
 
@@ -58,4 +58,30 @@ test("Windows-Zeilenenden bleiben beim Speichern erhalten", () => {
   fs.writeFileSync(path.join(ordner, "win.instructions.md"), "eins\r\nzwei\r\n");
   schreibeDatei(ordner, "win.instructions.md", "eins\nzwei\ndrei\n");
   assert.equal(fs.readFileSync(path.join(ordner, "win.instructions.md"), "utf8"), "eins\r\nzwei\r\ndrei\r\n");
+});
+
+test("Umbenennen und Löschen: nur Instructions und Skill-Ordner im Ordner; Name im Kopf des Skills zieht mit", () => {
+  const ordner = neuerOrdner();
+  const pfad = legeInstructionAn(ordner, "alt");
+  assert.equal(benenneInstructionUm(ordner, pfad, "neu"), "neu.instructions.md");
+  assert.ok(fs.existsSync(path.join(ordner, "neu.instructions.md")) && !fs.existsSync(path.join(ordner, "alt.instructions.md")));
+  assert.throws(() => benenneInstructionUm(ordner, "neu.instructions.md", "Böse Namen"), /Kleinbuchstaben/);
+
+  fs.mkdirSync(path.join(ordner, "skills"));
+  fs.mkdirSync(path.join(ordner, "skills", "review"));
+  fs.writeFileSync(path.join(ordner, "skills", "review", "SKILL.md"), "---\r\nname: review\r\ndescription: Prüft\r\n---\r\nText\r\n");
+  fs.writeFileSync(path.join(ordner, "skills", "review", "beispiel.abap"), "x");
+  assert.equal(benenneSkillUm(ordner, "skills/review", "abap-review"), "skills/abap-review");
+  assert.equal(fs.readFileSync(path.join(ordner, "skills", "abap-review", "SKILL.md"), "utf8"), "---\r\nname: abap-review\r\ndescription: Prüft\r\n---\r\nText\r\n");
+  assert.deepEqual(durchsuche(ordner).skills.map((s) => [s.pfad, s.name]), [["skills/abap-review", "abap-review"]]);
+
+  // Kein Ausbruch und kein beliebiger Ordner
+  assert.throws(() => loescheSkill(ordner, "skills"), /keine SKILL.md/);
+  assert.throws(() => loescheSkill(ordner, ".."), /nicht im Instructions-Ordner/);
+  assert.throws(() => loescheInstruction(ordner, "skills/abap-review/SKILL.md"), /Nur \*\.instructions\.md/);
+
+  loescheSkill(ordner, "skills/abap-review");
+  loescheInstruction(ordner, "neu.instructions.md");
+  assert.deepEqual(durchsuche(ordner), { instructions: [], skills: [] });
+  assert.ok(fs.existsSync(path.join(ordner, "skills")), "der Oberordner bleibt");
 });

@@ -1,38 +1,38 @@
-// Chat-Seite: links die Chats, rechts der gewählte Chat mit Live-Verlauf.
-// Über dem Chat: Agent (im laufenden Chat wechselbar, E-56), Modell und was der Chat bisher verbraucht hat.
-// Vorschläge gibt David hier direkt frei, Rückfragen beantwortet er im Eingabefeld (E-52).
+// Chat-Seite: oben Titel, Agent (im laufenden Chat wechselbar, E-56) und Verbrauch; in der Mitte der
+// Verlauf, Runde für Runde (E-107); unten die Eingabe mit Modell, Thinking Effort und Context Window
+// (E-111) und dem Mikrofon (E-112). Die Liste der Chats steht in der Seitenleiste.
+// Vorschläge gibt David hier direkt frei, Rückfragen beantwortet er im Fragedialog (E-52, E-110).
 // Jeder Chat läuft für sich – auch während der Agent in einem anderen Chat arbeitet (E-57).
 import { useCallback, useEffect, useState } from "react";
-import type {
-  Agent,
-  Aufgabe,
-  AufgabenStatus,
-  Ereignis,
-  ModellInfo,
-  PostfachEintrag,
-  VerbrauchSumme,
-  ModellWahl as Wahl,
-} from "../../gemeinsam/typen.ts";
+import type { AdtEntwurf, Agent, Aufgabe, AufgabenStatus, ModellInfo, PostfachEintrag, VerbrauchSumme, ModellWahl as Wahl } from "../../gemeinsam/typen.ts";
 import * as api from "../api.ts";
-import { ChatListe } from "../komponenten/ChatListe.tsx";
+import { ModellLeiste } from "../komponenten/chat/ModellLeiste.tsx";
+import type { AnzeigeEreignis } from "../komponenten/chat/runden.ts";
+import { SprachPanel } from "../komponenten/chat/SprachPanel.tsx";
 import { Eingabefeld } from "../komponenten/Eingabefeld.tsx";
-import { ModellWahl } from "../komponenten/ModellWahl.tsx";
 import type { PostfachAktionen } from "../komponenten/PostfachKarte.tsx";
 import { Verlauf } from "../komponenten/Verlauf.tsx";
+import { Zeichen } from "../komponenten/Zeichen.tsx";
+import { useGebuendelt } from "../live/useGebuendelt.ts";
 import { useLiveEreignisse } from "../live/useLiveEreignisse.ts";
-import { useUebersicht } from "../live/useUebersicht.ts";
 import { tokenText, creditText } from "../verbrauch-text.ts";
+import { alsBase64 } from "../dateien-lesen.ts";
 
 interface Eigenschaften {
-  gewaehlteId: string | null;
-  waehle: (id: string | null) => void;
+  /** Der gewählte Chat aus der Liste in der Seitenleiste (kann kurz fehlen, bis die Liste geladen ist) */
+  aufgabe: Aufgabe | null;
+  chatId: string | null;
+  neuerChat: () => void;
+  /** Agent oder Modell geändert – die Seitenleiste hält die Liste */
+  chatGeaendert: (aufgabe: Aufgabe) => void;
   zeigeLauf: (nr: number) => void;
 }
 
-export function ChatSeite({ gewaehlteId, waehle, zeigeLauf }: Eigenschaften) {
-  const [aufgaben, setAufgaben] = useState<Aufgabe[]>([]);
-  const [ereignisse, setEreignisse] = useState<Ereignis[]>([]);
+export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf }: Eigenschaften) {
+  const [ereignisse, setEreignisse] = useState<AnzeigeEreignis[]>([]);
   const [laufenderText, setLaufenderText] = useState("");
+  const [denkText, setDenkText] = useState("");
+  const [absicht, setAbsicht] = useState("");
   const [status, setStatus] = useState<AufgabenStatus>("bereit");
   const [fehler, setFehler] = useState<string | null>(null);
   const [modelle, setModelle] = useState<ModellInfo[]>([]);
@@ -40,8 +40,13 @@ export function ChatSeite({ gewaehlteId, waehle, zeigeLauf }: Eigenschaften) {
   const [eintraege, setEintraege] = useState<PostfachEintrag[]>([]);
   const [beschaeftigt, setBeschaeftigt] = useState<number | null>(null);
   const [agenten, setAgenten] = useState<Agent[]>([]);
+  /** Objekte mit ungespeicherten Änderungen im Arbeitsordner des Chats */
+  const [entwuerfe, setEntwuerfe] = useState<AdtEntwurf[]>([]);
   /** Was der gewählte Chat bisher verbraucht hat */
   const [verbrauch, setVerbrauch] = useState<VerbrauchSumme | null>(null);
+  /** Was die laufende Antwort bisher verbraucht hat (live, bis die Summe im Verlauf steht) */
+  const [laufVerbrauch, setLaufVerbrauch] = useState<VerbrauchSumme | null>(null);
+  const [sprechen, setSprechen] = useState(false);
 
   // Modelle und Agenten ändern sich nicht, während die Seite offen ist; einmal laden reicht.
   useEffect(() => {
@@ -49,100 +54,104 @@ export function ChatSeite({ gewaehlteId, waehle, zeigeLauf }: Eigenschaften) {
     api.holeAgenten().then(setAgenten).catch((e) => setFehler(`Agenten: ${e.message}`));
   }, []);
 
-  const ladeListe = useCallback(() => {
-    api.holeAufgaben().then(setAufgaben).catch((e) => setFehler(e.message));
-  }, []);
+  const ladeEntwuerfe = useGebuendelt(() => {
+    // Ohne ADT-Anbindung gibt es keine Entwürfe – ein Fehler hier ist kein Fehler für David
+    if (chatId) api.holeEntwuerfe(chatId).then(setEntwuerfe).catch(() => setEntwuerfe([]));
+  }, 300);
 
-  useEffect(ladeListe, [ladeListe]);
-  // Titel und Status aller Chats aktuell halten – der Agent arbeitet auch in anderen Chats
-  useUebersicht("aufgaben", ladeListe);
-
-  // Beim Wechsel des Chats den gespeicherten Verlauf laden
+  // Beim Wechsel des Chats den gespeicherten Verlauf laden; ein Gespräch gehört zu genau einem Chat
   useEffect(() => {
     setEreignisse([]);
     setEintraege([]);
+    setEntwuerfe([]);
     setLaufenderText("");
+    setDenkText("");
+    setAbsicht("");
     setFehler(null);
     setVerbrauch(null);
-    if (!gewaehlteId) return;
+    setLaufVerbrauch(null);
+    setSprechen(false);
+    if (!chatId) return;
     api
-      .holeAufgabe(gewaehlteId)
+      .holeAufgabe(chatId)
       .then(({ aufgabe, ereignisse, postfach, verbrauch }) => {
         setEreignisse(ereignisse);
         setEintraege(postfach);
         setStatus(aufgabe.status);
         setVerbrauch(verbrauch);
+        if (aufgabe.status !== "arbeitet") ladeEntwuerfe();
       })
       .catch((e) => setFehler(e.message));
-  }, [gewaehlteId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chatId]);
 
   const ladeEintraege = useCallback(() => {
-    if (!gewaehlteId) return;
-    api.holePostfachDerAufgabe(gewaehlteId).then(setEintraege).catch((e) => setFehler(e.message));
-  }, [gewaehlteId]);
+    if (!chatId) return;
+    api.holePostfachDerAufgabe(chatId).then(setEintraege).catch((e) => setFehler(e.message));
+  }, [chatId]);
+
+  const ladeVerbrauch = useGebuendelt(() => {
+    if (chatId) api.holeVerbrauchDesChats(chatId).then(setVerbrauch).catch(() => {});
+  }, 1000);
 
   // Live-Ereignisse in die Anzeige übernehmen
-  useLiveEreignisse(gewaehlteId, (ereignis) => {
+  useLiveEreignisse(chatId, (ereignis) => {
     // Neue Vorschläge, Freigaben und Statuswechsel (z. B. Rückfrage beantwortet) ändern die Karten
     if (ereignis.art === "postfach" || ereignis.art === "postfach_aktion" || ereignis.art === "status") ladeEintraege();
-    // Ein Lauf ist fertig: Summe des Chats neu laden
-    if (ereignis.art === "lauf_verbrauch" && gewaehlteId) api.holeVerbrauchDesChats(gewaehlteId).then(setVerbrauch).catch(() => {});
+    // Nach jedem Modellaufruf und am Ende eines Laufs: Summe des Chats neu laden
+    if (ereignis.art === "lauf_verbrauch" || ereignis.art === "verbrauch_bisher") ladeVerbrauch();
+    // Gespeichert, aktiviert, zurückgenommen: Entwürfe neu ermitteln
+    if (ereignis.art.startsWith("adt_")) ladeEntwuerfe();
     switch (ereignis.art) {
+      case "verbrauch_bisher": {
+        const { art: _art, ...summe } = ereignis;
+        setLaufVerbrauch(summe);
+        break;
+      }
       case "agent_schreibt":
         setLaufenderText((bisher) => bisher + ereignis.textTeil);
         break;
+      case "agent_denkt":
+        setDenkText((bisher) => bisher + ereignis.textTeil);
+        break;
+      case "absicht":
+        setAbsicht(ereignis.text);
+        break;
       case "status":
         setStatus(ereignis.status);
-        if (ereignis.status !== "arbeitet") setLaufenderText("");
+        if (ereignis.status !== "arbeitet") {
+          setLaufenderText("");
+          setDenkText("");
+          setAbsicht("");
+          ladeEntwuerfe();
+        }
+        if (ereignis.status !== "arbeitet" && ereignis.status !== "wartet") setLaufVerbrauch(null);
         break;
       default:
-        // Eine fertige Nachricht ersetzt den Text, der bis dahin live mitlief
+        if (ereignis.art === "lauf_verbrauch") setLaufVerbrauch(null);
+        // Ein fertiger Gedanke bzw. eine fertige Nachricht ersetzt, was bis dahin live mitlief
+        if (ereignis.art === "gedanke") setDenkText("");
         if (ereignis.art === "agent_nachricht") setLaufenderText("");
-        setEreignisse((bisher) => [...bisher, ereignis]);
+        // Der Zeitpunkt ist nur für die Dauer im Prozess – gespeichert wird er nicht
+        setEreignisse((bisher) => [...bisher, { ...ereignis, zeitpunkt: new Date().toISOString() }]);
     }
   });
 
-  async function neuerChat() {
-    try {
-      // Der neue Chat bekommt den Agenten des gerade offenen Chats – meist will man mit ihm weitermachen.
-      const aufgabe = await api.legeAufgabeAn(aktuell?.agentId);
-      ladeListe();
-      waehle(aufgabe.id);
-    } catch (e) {
-      setFehler((e as Error).message);
-    }
-  }
-
-  async function loesche(aufgabe: Aufgabe) {
-    // Leere Chats ohne Rückfrage, alle anderen mit
-    const leer = aufgabe.id === gewaehlteId ? ereignisse.length === 0 : false;
-    if (!leer && !confirm(`Chat „${aufgabe.titel}“ löschen? Verlauf und offene Postfach-Einträge dieses Chats gehen verloren.`)) return;
-    try {
-      await api.loescheAufgabe(aufgabe.id);
-      if (aufgabe.id === gewaehlteId) waehle(null);
-      ladeListe();
-    } catch (e) {
-      setFehler((e as Error).message);
-    }
-  }
-
   async function aendereModell(wahl: Wahl) {
-    if (!gewaehlteId) return;
+    if (!chatId) return;
     setFehler(null);
     try {
-      const geaendert = await api.setzeModellWahl(gewaehlteId, wahl);
-      setAufgaben((liste) => liste.map((a) => (a.id === geaendert.id ? geaendert : a)));
+      chatGeaendert(await api.setzeModellWahl(chatId, wahl));
     } catch (e) {
       setFehler((e as Error).message);
     }
   }
 
   async function wechsleAgent(agentId: string) {
-    if (!gewaehlteId) return;
+    if (!chatId) return;
     setFehler(null);
     try {
-      const geaendert = await api.setzeAgentDesChats(gewaehlteId, agentId);
-      setAufgaben((liste) => liste.map((a) => (a.id === geaendert.id ? geaendert : a)));
+      chatGeaendert(await api.setzeAgentDesChats(chatId, agentId));
     } catch (e) {
       setFehler((e as Error).message);
     }
@@ -169,83 +178,101 @@ export function ChatSeite({ gewaehlteId, waehle, zeigeLauf }: Eigenschaften) {
     antworten: (text) => handle(eintrag.nr, () => api.antworten(eintrag.nr, text)),
   });
 
-  const aktuell = aufgaben.find((a) => a.id === gewaehlteId) ?? null;
   const offene = eintraege.filter((e) => e.status === "offen" || e.status === "fehlgeschlagen");
   const hinweisEingabe = offene.some((e) => e.art === "rueckfrage")
-    ? "Deine Antwort auf die Rückfrage"
-    : offene.some((e) => e.art === "freigabe" && !e.ohneKi)
+    ? "Oder hier frei antworten …"
+    : offene.some((e) => e.art === "freigabe")
       ? "Änderungswunsch zum Vorschlag – oder oben freigeben bzw. verwerfen"
-      : offene.some((e) => e.art === "freigabe")
-        ? "Ein fester Workflow-Schritt wartet: oben freigeben oder verwerfen"
-        : undefined;
+      : undefined;
 
-  async function sende(text: string) {
-    if (!gewaehlteId) return;
+  /** True, wenn der Server die Nachricht angenommen hat (dann leert sich das Eingabefeld) */
+  async function sende(text: string, dateien: File[]): Promise<boolean> {
+    if (!chatId) return false;
     setFehler(null);
     try {
-      await api.sendeNachricht(gewaehlteId, text);
+      await api.sendeNachricht(chatId, text, await Promise.all(dateien.map(alsBase64)));
+      return true;
     } catch (e) {
       setFehler((e as Error).message);
+      return false;
     }
   }
 
+  if (!chatId) {
+    return (
+      <div className="chat-seite">
+        <div className="chat-leer">
+          <h1>Was steht an?</h1>
+          <button className="knopf haupt" onClick={neuerChat}>
+            <Zeichen name="stift" /> Neuer Chat
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const agent = agenten.find((a) => a.id === aufgabe?.agentId);
+
   return (
     <div className="chat-seite">
-      <ChatListe aufgaben={aufgaben} gewaehlteId={gewaehlteId} waehle={waehle} neu={neuerChat} loesche={loesche} />
-
-      <section className="chat">
-        {gewaehlteId ? (
-          <>
-            {aktuell && (
-              <div className="modell-wahl">
-                <label>
-                  Agent
-                  <select value={aktuell.agentId} onChange={(e) => wechsleAgent(e.target.value)}>
-                    {agenten.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <ModellWahl
-                  modelle={modelle}
-                  wahl={aktuell.modellWahl}
-                  aendere={aendereModell}
-                  agentArbeitet={status === "arbeitet"}
-                  standardText={standardModellText(agenten.find((a) => a.id === aktuell.agentId), modelle)}
-                />
-                {verbrauch && verbrauch.aufrufe > 0 && (
-                  <span className="modell-info chat-verbrauch" title={`${verbrauch.aufrufe} Modellaufrufe in diesem Chat`}>
-                    Chat bisher: {tokenText(verbrauch.eingabeTokens + verbrauch.ausgabeTokens)} Tokens · {creditText(verbrauch)}
-                  </span>
-                )}
-              </div>
-            )}
-            <Verlauf
-              aufgabeId={gewaehlteId}
-              ereignisse={ereignisse}
-              laufenderText={laufenderText}
-              status={status}
-              eintraege={eintraege}
-              aktionen={aktionen}
-              beschaeftigt={beschaeftigt}
-              zeigeLauf={zeigeLauf}
-            />
-            {fehler && <div className="fehlerleiste">{fehler}</div>}
-            <Eingabefeld status={status} hinweis={hinweisEingabe} sende={sende} brecheAb={() => api.brecheAb(gewaehlteId)} />
-          </>
-        ) : (
-          <div className="leer mitte">Wähle links einen Chat oder lege einen neuen an.</div>
+      <header className="chat-kopf">
+        <span className="chat-kopf-titel">{aufgabe?.titel ?? ""}</span>
+        <span className="leiste-luecke" />
+        {verbrauch && verbrauch.aufrufe > 0 && (
+          <span className="leise-text" title={`${verbrauch.aufrufe} Modellaufrufe in diesem Chat`}>
+            {tokenText(verbrauch.eingabeTokens + verbrauch.ausgabeTokens)} Tokens · {creditText(verbrauch)}
+          </span>
         )}
-      </section>
+        {aufgabe && (
+          <label className="agent-wahl" title="Agent dieses Chats – wechselbar, gilt ab der nächsten Nachricht">
+            <Zeichen name="agent" groesse={14} />
+            <select value={aufgabe.agentId} onChange={(e) => void wechsleAgent(e.target.value)}>
+              {agenten.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+            <Zeichen name="pfeil" groesse={11} />
+          </label>
+        )}
+      </header>
+
+      <Verlauf
+        aufgabeId={chatId}
+        ereignisse={ereignisse}
+        laufenderText={laufenderText}
+        denkText={denkText}
+        absicht={absicht}
+        laufVerbrauch={laufVerbrauch}
+        status={status}
+        eintraege={eintraege}
+        aktionen={aktionen}
+        beschaeftigt={beschaeftigt}
+        zeigeLauf={zeigeLauf}
+        entwuerfe={entwuerfe}
+        aenderungenGeaendert={ladeEntwuerfe}
+      />
+
+      <div className="chat-unten">
+        {fehler && (
+          <div className="fehlerleiste" onClick={() => setFehler(null)}>
+            {fehler}
+          </div>
+        )}
+        {sprechen && <SprachPanel key={chatId} aufgabeId={chatId} schliesse={() => setSprechen(false)} />}
+        <Eingabefeld
+          status={status}
+          hinweis={hinweisEingabe}
+          sende={sende}
+          brecheAb={() => void api.brecheAb(chatId)}
+          sprechen={{ aktiv: sprechen, umschalten: () => setSprechen(!sprechen) }}
+          leiste={
+            aufgabe && <ModellLeiste modelle={modelle} wahl={aufgabe.modellWahl} agent={agent} aendere={(w) => void aendereModell(w)} agentArbeitet={status === "arbeitet"} />
+          }
+        />
+        <div className="eingabe-fuss leise-text">Enter sendet · Umschalt+Enter neue Zeile · Dateien hineinziehen oder einfügen</div>
+      </div>
     </div>
   );
-}
-
-/** „Standard des Agenten (Modellname)“ – damit klar ist, welches Modell ohne eigene Wahl gilt. */
-function standardModellText(agent: Agent | undefined, modelle: ModellInfo[]): string {
-  const id = agent?.modellWahl.modell;
-  if (!id) return "Standard des Agenten (automatisch)";
-  return `Standard des Agenten (${modelle.find((m) => m.id === id)?.name ?? id})`;
 }

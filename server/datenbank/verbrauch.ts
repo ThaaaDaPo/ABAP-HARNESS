@@ -55,8 +55,25 @@ export function summeDesLaufs(db: Datenbank, lauf: string): VerbrauchSumme {
   return summeAus(db.prepare(`SELECT ${summenSql} FROM verbrauch WHERE lauf = ?`).get(lauf) as unknown as SummenZeile);
 }
 
+/** Was ein Chat verbraucht hat – samt der Agenten, die ein Orchestrator in diesem Chat beauftragt hat. */
 export function summeDerAufgabe(db: Datenbank, aufgabeId: string): VerbrauchSumme {
-  return summeAus(db.prepare(`SELECT ${summenSql} FROM verbrauch WHERE aufgabe_id = ?`).get(aufgabeId) as unknown as SummenZeile);
+  return summeAus(
+    db
+      .prepare(`SELECT ${summenSql} FROM verbrauch WHERE aufgabe_id = ? OR aufgabe_id IN (SELECT id FROM aufgaben WHERE eltern_aufgabe = ?)`)
+      .get(aufgabeId, aufgabeId) as unknown as SummenZeile,
+  );
+}
+
+/**
+ * Was eine Aufgabe in einem Zeitabschnitt verbraucht hat – für den Ablauf-Baum: Arbeitet derselbe Agent
+ * nacheinander an mehreren Aufträgen (gleiche Sitzung), gehört jedem Auftrag nur sein Abschnitt.
+ */
+export function summeDerAufgabeZwischen(db: Datenbank, aufgabeId: string, von: string, bis: string | null): VerbrauchSumme {
+  return summeAus(
+    db
+      .prepare(`SELECT ${summenSql} FROM verbrauch WHERE aufgabe_id = ? AND zeitpunkt >= ? AND (? IS NULL OR zeitpunkt <= ?)`)
+      .get(aufgabeId, von, bis, bis) as unknown as SummenZeile,
+  );
 }
 
 /** Alles, was die KI-Schritte eines Workflow-Laufs verbraucht haben (Credit-Limit je Lauf, E-69). */

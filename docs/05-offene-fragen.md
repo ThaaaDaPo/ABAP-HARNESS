@@ -20,13 +20,33 @@ Runden 1–3 und die Freigabe sind erledigt (E-06 bis E-39).
   (`github.com/k2-fsa/sherpa-onnx/releases`)? Falls nicht: Welcher Weg für rund 530 MB Modelle –
   zweites ZIP, Netzlaufwerk, Proxy-Einstellung? Klärt sich bei der Abnahme (11-sprechen.md, Punkt 2–4).
 
-- **N2 – Voice Agent in den Chat**: Wann und wie (Mikrofon-Knopf im Chat, eigener Agent mit
-  Tools)? Erst wenn die Testseite gut funktioniert (E-73).
+- **W1 – Workflows**: Passen die Vorschläge V-18, V-19 und V-26 bis V-37 (06-entscheidungen) –
+  vor allem: alle Daten davor automatisch an jeden Agenten (V-26), Fehler einzelner Elemente im
+  Stapel-Ergebnis statt Abbruch (V-27), Standard 12 Aufträge je Orchestrator (V-29), was im
+  Probelauf als „lesend“ gilt (V-33), Wiederholen in neuen Sitzungen (V-35), Baustein anhalten =
+  Lauf „fehlgeschlagen“ und fortsetzbar statt endgültig abgebrochen (V-37)? Klärt sich mit der
+  Abnahme (12-workflow-builder.md).
+- **W2 – Beispiel-Agenten**: Sollen die Beispiel-Workflows ihre Agenten (Projektmanager, Coding-,
+  Review-, Doku-, GPT-, Claude-Agent und die Orchestrator-Agenten `jira-orchestrator`,
+  `diskussionsleitung`) beim ersten Start selbst anlegen, oder legst du sie an (E-62)?
+- **W3 – Orchestrator im Chat bremsen**: Reicht die Höchstzahl der Aufträge je Nachricht (so gebaut,
+  V-32), oder soll es für Orchestratoren im Chat zusätzlich ein Credit-Limit je Nachricht geben?
+
+- **W4 – Vorschläge V-38 bis V-44** (Lücken geschlossen, 06-entscheidungen): Arbeitsordner je Aufgabe,
+  lesbare Argumente im Postfach, Übergabenotiz, Grenzen für Anhänge, Hintergrund-
+  Anmeldung mit eigenem Edge-Profil, Kopfzeilen von HTTP-Servern im Klartext in der Datenbank. Klärt
+  sich mit der Abnahme ([13-luecken-geschlossen](13-luecken-geschlossen.md)).
+
+- **N3 – Neue Oberfläche** (E-107 bis E-113): Vorschläge V-45 bis V-52 bestätigen oder ändern –
+  vor allem, ob der Sprachassistent auf Davids ausdrückliches Wort freigeben darf (V-45). Dazu am
+  Firmenrechner: Liefert Copilot den Gedankengang der Modelle (V-51)? Klärt sich mit der Abnahme
+  ([14-oberflaeche-neu](14-oberflaeche-neu.md)). (N2, Voice Agent im Chat, ist mit E-112 entschieden.)
 
 ## Zurückgestellt
 
-- Transporte und Arbeiten außerhalb `$TMP`: nach Abstimmung im Unternehmen (E-13, E-28).
-- Teams-Benachrichtigung (E-21).
+- Transporte und Arbeiten außerhalb `$TMP`: nach Abstimmung im Unternehmen (E-13, E-28); vorerst
+  alles in `$TMP` (E-95).
+- Teams-Benachrichtigung (E-21). Die Benachrichtigungen im Browser bleiben, wie sie sind (E-101).
 - **Limit je Chat-Nachricht**: Für Workflow-Läufe gibt es seit E-69 ein Limit (500 AI-Credits).
   Für Chats weiter keins (E-60). Offen bleibt, ob die AI-Credits der App die Einheit der
   GitHub-Abrechnung sind – Vergleich am Firmenrechner.
