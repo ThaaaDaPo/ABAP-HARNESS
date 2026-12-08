@@ -124,10 +124,10 @@ function pruefeKnoten(knoten: Knoten, definition: WorkflowDefinition, umgebung: 
       else if (!agent) fehler(`Den Agenten „${c.agentId}“ gibt es nicht. Bitte auf der Agenten-Seite anlegen oder einen anderen wählen.`, knoten.id);
       else if (agent.beauftragt.length === 0) fehler(`„${agent.name}“ darf keine anderen Agenten beauftragen. Auf der Agenten-Seite unter „Darf beauftragen“ Agenten anhaken.`, knoten.id);
       else {
-        // Wen er tatsächlich beauftragen kann: vorhanden und selbst kein Orchestrator (keine Verschachtelung)
-        const nutzbar = agent.beauftragt.filter((id) => (agentMit(id)?.beauftragt.length ?? 1) === 0);
+        // Wen er tatsächlich beauftragen kann: vorhanden und nicht er selbst (Orchestratoren beauftragen weiter, E-117)
+        const nutzbar = agent.beauftragt.filter((id) => id !== agent.id && agentMit(id));
         if (nutzbar.length === 0) fehler(`„${agent.name}“ hat keine Agenten, die er beauftragen kann.`, knoten.id);
-        else if (nutzbar.length < agent.beauftragt.length) warnung("Nicht alle seine Agenten stehen zur Wahl – gelöschte und andere Orchestratoren lässt er aus.", knoten.id);
+        else if (nutzbar.length < agent.beauftragt.length) warnung("Nicht alle seine Agenten stehen zur Wahl – gelöschte lässt er aus.", knoten.id);
       }
       if (!c.ziel.trim()) fehler("Das Ziel fehlt.", knoten.id);
       pruefeErgebnisUndStapel(knoten, definition, fehler);

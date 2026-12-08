@@ -1,8 +1,9 @@
 // Formular eines Agenten: Name, Auftrag, Standardmodell, MCP-Server, Instructions, Skills, Workflows und
 // welche Agenten er beauftragen darf (dann ist er ein Orchestrator – im Chat und im Workflow).
 // Gespeichert wird mit „Speichern“; die Regeln je Tool darunter (AgentRegeln) wirken sofort.
-// Beim Sprachassistenten stehen statt MCP-Server, Skills, Workflows und „Darf beauftragen“ (die er nicht
-// bekommt) seine fest eingebauten Werkzeuge und Regeln – sichtbar, nicht änderbar.
+// Beim Sprachassistenten stehen statt MCP-Server, Skills und Workflows (die er nicht bekommt) seine fest
+// eingebauten Werkzeuge und Regeln – sichtbar, nicht änderbar. „Darf beauftragen“ hat er wie jeder (E-118).
+// Orchestratoren lassen sich beauftragen und beauftragen dann weiter (E-117); nur Kreise sperrt die App.
 import { useState } from "react";
 import { startVon } from "../../gemeinsam/workflow/pruefen.ts";
 import type { Agent, AgentDaten, InstructionsUebersicht, McpServer, ModellInfo, SprachAgentInfo, WorkflowInfo } from "../../gemeinsam/typen.ts";
@@ -42,9 +43,10 @@ export function AgentFormular({ agent, agenten, modelle, server, instructions, w
   // Nur Workflows mit „Start durch Agent“ sind wählbar; zugeordnete ohne diesen Haken werden angezeigt, damit man sie abwählen kann.
   const startbar = workflows.filter((w) => w.definition && startVon(w.definition).durchAgent);
   const nichtStartbar = daten.workflows.filter((id) => !startbar.some((w) => w.id === id));
-  // Beauftragen: alle anderen Agenten. Orchestratoren lassen sich nicht beauftragen (keine Verschachtelung).
+  // Beauftragen: alle anderen Agenten – auch Orchestratoren, die dann weiter beauftragen (E-117)
   const andere = agenten.filter((a) => a.id !== agent.id);
-  const beauftragtVon = agenten.filter((a) => a.id !== agent.id && a.beauftragt.includes(agent.id)).map((a) => a.name);
+  // Beauftragt der hier Angehakte auch diesen Agenten zurück, verhindert die App den Kreis beim Ausführen
+  const zurueck = (a: Agent) => a.beauftragt.includes(agent.id);
 
   return (
     <form
@@ -174,28 +176,33 @@ export function AgentFormular({ agent, agenten, modelle, server, instructions, w
         ))}
       </fieldset>
 
+        </>
+      )}
+
       <fieldset className="feld">
         <legend className="feld-titel">Darf beauftragen</legend>
         <span className="hinweis">
-          Angehakte Agenten kann dieser Agent mit dem Tool agent_beauftragen beauftragen – dann ist er ein Orchestrator: im Chat und im
-          Orchestrator-Baustein von Workflows. Jeder beauftragte Agent arbeitet mit seinen eigenen Tools und Regeln; seine Freigaben
-          erscheinen im Chat bzw. im Postfach.
+          {istSprache
+            ? "Angehakte Agenten kann der Sprachassistent mit dem Tool agent_beauftragen direkt beauftragen – zusätzlich zum Agenten des Chats. Er wartet nicht darauf: Der Auftrag beginnt im Chat eine eigene Runde, das Ergebnis sagt er an, sobald es da ist. Freigaben erscheinen im Chat."
+            : "Angehakte Agenten kann dieser Agent mit dem Tool agent_beauftragen beauftragen – dann ist er ein Orchestrator: im Chat und im Orchestrator-Baustein von Workflows. Jeder beauftragte Agent arbeitet mit seinen eigenen Tools und Regeln; seine Freigaben erscheinen im Chat bzw. im Postfach."}{" "}
+          Ist ein angehakter Agent selbst Orchestrator, beauftragt er nach seiner eigenen Liste weiter. Wer in der Auftragskette schon weiter oben steht, wird
+          darunter nicht noch einmal beauftragt – so entsteht kein Kreis.
         </span>
-        {andere.map((a) => {
-          const istOrchestrator = a.beauftragt.length > 0;
-          return (
-            <label key={a.id} className={istOrchestrator && !daten.beauftragt.includes(a.id) ? "haken gesperrt" : "haken"}>
-              <input
-                type="checkbox"
-                checked={daten.beauftragt.includes(a.id)}
-                disabled={istOrchestrator && !daten.beauftragt.includes(a.id)}
-                onChange={(e) => setze({ beauftragt: umschalten(daten.beauftragt, a.id, e.target.checked) })}
-              />
-              {a.name}
-              {istOrchestrator && <span className="hinweis">ist selbst Orchestrator – kann nicht beauftragt werden</span>}
-            </label>
-          );
-        })}
+        {andere.map((a) => (
+          <label key={a.id} className="haken">
+            <input
+              type="checkbox"
+              checked={daten.beauftragt.includes(a.id)}
+              onChange={(e) => setze({ beauftragt: umschalten(daten.beauftragt, a.id, e.target.checked) })}
+            />
+            {a.name}
+            {a.beauftragt.length > 0 && (
+              <span className="hinweis">
+                Orchestrator – beauftragt selbst weiter{zurueck(a) ? ` (auch ${daten.name || "diesen Agenten"}; diesen Rückweg sperrt die App)` : ""}
+              </span>
+            )}
+          </label>
+        ))}
         {daten.beauftragt.length > 0 && (
           <label className="zeile-klein">
             Höchstens
@@ -207,17 +214,10 @@ export function AgentFormular({ agent, agenten, modelle, server, instructions, w
               value={daten.maxAuftraege}
               onChange={(e) => setze({ maxAuftraege: Math.round(Number(e.target.value)) })}
             />
-            Aufträge – im Chat je Nachricht, im Workflow je Ausführung
+            {istSprache ? "Aufträge je Äußerung" : "Aufträge – im Chat je Nachricht, als Beauftragter je Auftrag, im Workflow je Ausführung"}
           </label>
         )}
-        {daten.beauftragt.length > 0 && beauftragtVon.length > 0 && (
-          <span className="fehler-text">
-            Wird selbst von {beauftragtVon.join(", ")} beauftragt. Als Orchestrator steht er dort nicht mehr zur Wahl (keine Verschachtelung).
-          </span>
-        )}
       </fieldset>
-        </>
-      )}
 
       <div className="knopfreihe">
         <button type="submit" className="knopf haupt" disabled={beschaeftigt || !geaendert}>

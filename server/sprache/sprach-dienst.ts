@@ -1,11 +1,13 @@
 // Verbindet das Sprechen im Chat mit Modellen, Agent, Laufzeit und Chat (E-112). Ein Gespräch gehört zu
 // einem Chat: Der Sprachassistent redet selbst, gibt Arbeit an den Agenten des Chats weiter und bekommt
-// bei jedem Statuswechsel des Chats eine Meldung (fertig, wartet auf Freigabe), die er ansagt.
+// bei jedem Statuswechsel des Chats eine Meldung (fertig, wartet auf Freigabe), die er ansagt. Darf er
+// beauftragen (E-118), erteilt er Aufträge im Chat und bekommt deren Ergebnis ebenfalls als Meldung.
 // Gespräche liegen nur im Speicher – im Chat bleibt, was an den Agenten ging und was er geantwortet hat.
 // Der Verbrauch wird gespeichert (Seite „Verbrauch“, Agent „Sprachassistent“).
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import type { AufgabenStatus, Ereignis, Pruefung, SprachAgentInfo, SprachEreignis, SprachStatus } from "../../gemeinsam/typen.ts";
+import type { ChatAuftraege } from "../beauftragung/chat-auftraege.ts";
 import type { ChatDienst } from "../chat/chat-dienst.ts";
 import { aendereAgent, holeAgent } from "../datenbank/agenten.ts";
 import * as aufgaben from "../datenbank/aufgaben.ts";
@@ -21,7 +23,7 @@ import { ladeBausteine, type Bausteine } from "./bausteine.ts";
 import { Gespraech } from "./gespraech.ts";
 import { ModellLader } from "./modelle.ts";
 import { chatRegeln, schnellesModell, sprachAgentId } from "./sprach-agent.ts";
-import { erstelleSprachWerkzeuge, letzteAntwort, offeneEintraegeText, sprachWerkzeugInfos, standText } from "./sprach-werkzeuge.ts";
+import { erstelleSprachWerkzeuge, letzteAntwort, offeneEintraegeText, sprachAuftragsWerkzeug, sprachWerkzeugInfos, standText } from "./sprach-werkzeuge.ts";
 
 /** Merker in app_einstellungen: Das schnelle Modell wurde einmal vorgeschlagen, danach entscheidet David. */
 const modellVorgeschlagen = "sprache.modellVorgeschlagen";
@@ -32,6 +34,11 @@ interface GespraechsEintrag {
   aufgabeId: string;
   /** Letzter bekannter Status des Chats – für die Meldung „fertig“ */
   chatStatus: AufgabenStatus;
+  /**
+   * Hat der Agent des Chats seit der letzten Meldung gearbeitet? Nur dann ist „fertig“ seine Meldung –
+   * wartet und endet nur ein Auftrag des Sprachassistenten, kommt dessen Ergebnis eigens.
+   */
+  agentArbeitete: boolean;
   /** Freigaben und Rückfragen, die schon angesagt wurden */
   angesagt: Set<string>;
   sitzung: AgentenSitzung | null;
@@ -56,13 +63,15 @@ export class SprachDienst {
   private gespraeche = new Map<string, GespraechsEintrag>();
   private chat: ChatDienst;
   private postfach: PostfachDienst;
+  private auftraege: ChatAuftraege;
 
-  constructor(db: Datenbank, laufzeit: AgentenLaufzeit, einstellungen: Einstellungen, chat: ChatDienst, postfach: PostfachDienst) {
+  constructor(db: Datenbank, laufzeit: AgentenLaufzeit, einstellungen: Einstellungen, chat: ChatDienst, postfach: PostfachDienst, auftraege: ChatAuftraege) {
     this.db = db;
     this.laufzeit = laufzeit;
     this.einstellungen = einstellungen;
     this.chat = chat;
     this.postfach = postfach;
+    this.auftraege = auftraege;
     this.modellOrdner = path.join(einstellungen.datenOrdner, "modelle");
     this.lader = new ModellLader(this.modellOrdner);
     // Statuswechsel der Chats: fertig oder wartet auf David → der Sprachassistent sagt es an
@@ -127,6 +136,7 @@ export class SprachDienst {
       gespraech: undefined!,
       aufgabeId,
       chatStatus: chat.status,
+      agentArbeitete: chat.status === "arbeitet",
       angesagt: new Set(),
       sitzung: null,
       stand: "",
@@ -172,13 +182,15 @@ export class SprachDienst {
   static agentInfo(): SprachAgentInfo {
     return {
       werkzeuge: sprachWerkzeugInfos(),
-      regeln: chatRegeln("{agent}"),
+      // Mit der Regel zu agent_beauftragen – die gilt nur, wenn er beauftragen darf (steht auf der Seite dabei)
+      regeln: chatRegeln("{agent}", true),
       ersteAeusserung:
         "Vor die erste Äußerung eines Gesprächs setzt die App den Stand des Chats: Status des Agenten, offene Freigaben und Rückfragen mit Nummer, die letzte Aufgabe und die letzte Antwort.",
       meldungen: [
-        "Der Agent des Chats wartet auf eine Freigabe oder hat eine Rückfrage (je Eintrag einmal).",
+        "Der Agent des Chats wartet auf eine Freigabe oder hat eine Rückfrage (je Eintrag einmal) – auch ein Agent, den der Sprachassistent beauftragt hat.",
         "Der Agent ist fertig (mit seiner letzten Antwort zum Zusammenfassen).",
         "Der Agent wurde abgebrochen.",
+        "Ein Auftrag, den der Sprachassistent mit agent_beauftragen erteilt hat, ist zu Ende (mit dem Ergebnis zum Zusammenfassen).",
       ],
     };
   }
@@ -192,6 +204,7 @@ export class SprachDienst {
       if (eintrag.aufgabeId !== aufgabeId) continue;
       const vorher = eintrag.chatStatus;
       eintrag.chatStatus = status;
+      if (status === "arbeitet") eintrag.agentArbeitete = true;
       if (status === "wartet") {
         const neu = offeneEintraegeText(this.db, aufgabeId).filter((text) => !eintrag.angesagt.has(text));
         if (neu.length === 0) continue;
@@ -200,7 +213,8 @@ export class SprachDienst {
           `Der Agent wartet auf eine Entscheidung des Nutzers:\n${neu.join("\n")}\nSag kurz, worum es geht, und frag, wie er entscheidet.`,
           neu.some((t) => t.startsWith("Rückfrage")) ? "Der Agent hat eine Rückfrage" : "Der Agent wartet auf deine Freigabe",
         );
-      } else if ((status === "bereit" || status === "erledigt" || status === "abgebrochen") && (vorher === "arbeitet" || vorher === "wartet")) {
+      } else if ((status === "bereit" || status === "erledigt" || status === "abgebrochen") && (vorher === "arbeitet" || vorher === "wartet") && eintrag.agentArbeitete) {
+        eintrag.agentArbeitete = false;
         const antwort = letzteAntwort(this.db, aufgabeId);
         const was = status === "abgebrochen" ? "wurde abgebrochen" : "ist fertig";
         eintrag.gespraech.meldeApp(
@@ -262,7 +276,9 @@ export class SprachDienst {
 
   private async baueSitzung(id: string, eintrag: GespraechsEintrag): Promise<AgentenSitzung> {
     const einstellungen = this.sitzungsEinstellungen(id, eintrag);
-    const stand = JSON.stringify([einstellungen.auftrag, einstellungen.modell, einstellungen.denkaufwand, einstellungen.kontext]);
+    // Auch die Werkzeuge: Ändert David „Darf beauftragen“, kommt agent_beauftragen dazu oder ändert seine Liste
+    const werkzeuge = einstellungen.plattformTools.map((w) => [w.name, w.beschreibung]);
+    const stand = JSON.stringify([einstellungen.auftrag, einstellungen.modell, einstellungen.denkaufwand, einstellungen.kontext, werkzeuge]);
     if (eintrag.sitzung && eintrag.stand === stand) return eintrag.sitzung;
 
     const weiterleiten = (ereignis: Ereignis) => eintrag.empfaenger(ereignis);
@@ -274,6 +290,16 @@ export class SprachDienst {
       : await this.laufzeit.starte(einstellungen, weiterleiten);
     eintrag.stand = stand;
     return eintrag.sitzung;
+  }
+
+  /** Ein Auftrag des Sprachassistenten ist zu Ende: Er sagt das Ergebnis an. */
+  private auftragZuEnde(eintrag: GespraechsEintrag, agentName: string, nr: number, ausgang: { erfolgreich: boolean; text: string }): void {
+    if (!this.gespraeche.has(eintrag.gespraech.id)) return;
+    const text = ausgang.text.length > 2500 ? `${ausgang.text.slice(0, 2500)} …` : ausgang.text;
+    eintrag.gespraech.meldeApp(
+      `Dein Auftrag #${nr} an ${agentName} ist zu Ende${ausgang.erfolgreich ? "" : " – nicht erfolgreich"}:\n${text}\n\nFasse es in ein bis drei gesprochenen Sätzen zusammen.`,
+      `Auftrag an ${agentName} ${ausgang.erfolgreich ? "ist fertig" : "ist nicht gelungen"}`,
+    );
   }
 
   private sitzungsEinstellungen(id: string, eintrag: GespraechsEintrag): SitzungsEinstellungen {
@@ -288,12 +314,20 @@ export class SprachDienst {
       postfach: this.postfach,
       aufgabeId: eintrag.aufgabeId,
     });
+    const beauftragen = sprachAuftragsWerkzeug({
+      db: this.db,
+      auftraege: this.auftraege,
+      aufgabeId: eintrag.aufgabeId,
+      runde: () => eintrag.gespraech.aktuelleRunde,
+      ergebnis: (agentName, nr, ausgang) => this.auftragZuEnde(eintrag, agentName, nr, ausgang),
+    });
+    if (beauftragen) werkzeuge.push(beauftragen);
     return {
       agentName: agent.name,
       auftrag: [
         agent.auftrag,
         instructionsText(this.einstellungen.instructionsOrdner, agent.instructions),
-        chatRegeln(chatAgent?.name ?? "Agent"),
+        chatRegeln(chatAgent?.name ?? "Agent", beauftragen !== null),
       ]
         .filter(Boolean)
         .join("\n\n"),

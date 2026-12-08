@@ -248,8 +248,13 @@ export function holeAuftraege(db: Datenbank, laufNr: number, basis: string): Lau
   const zeilen = db
     .prepare(`SELECT * FROM workflow_schritte WHERE lauf_nr = ? AND art = 'auftrag' AND substr(schluessel, 1, ?) = ? ORDER BY nr`)
     .all(laufNr, basis.length + 1, `${basis}/`) as unknown as SchrittZeile[];
-  return zeilen.map(schrittAusZeile);
+  // Nur die eigenen: Aufträge beauftragter Orchestratoren liegen eine Ebene tiefer ("<basis>/auftrag1/auftrag2")
+  return zeilen.map(schrittAusZeile).filter((s) => istDirektUnter(s.schluessel, basis));
 }
+
+/** Liegt die Zeile direkt unter `basis` (nicht unter einem Auftrag darunter)? */
+export const istDirektUnter = (schluessel: string, basis: string): boolean =>
+  schluessel.startsWith(`${basis}/`) && !schluessel.slice(basis.length + 1).includes("/");
 
 export interface SchrittBeginn {
   knotenId: string;

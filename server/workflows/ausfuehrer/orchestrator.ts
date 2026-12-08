@@ -14,7 +14,13 @@
 //
 // Fortsetzen: Unterbrochene Aufträge werden zuerst in ihrer Sitzung zu Ende gebracht; der Orchestrator
 // bekommt ihre Ergebnisse und macht dann in seiner Sitzung weiter.
+//
+// Verschachtelt (E-117): Ist ein beauftragter Agent selbst Orchestrator, bekommt er ebenfalls
+// agent_beauftragen – mit seiner eigenen Liste und Höchstzahl (je Auftrag), ohne die Agenten über ihm in
+// der Kette (keine Kreise). Seine Aufträge stehen eine Ebene tiefer ("<auftrag>/auftrag<n>"); Abbrechen und
+// Fortsetzen gehen dort genauso.
 import type { KnotenVon, LaufSchritt } from "../../../gemeinsam/workflow/typen.ts";
+import type { Agent } from "../../../gemeinsam/typen.ts";
 import {
   abgebrochenText,
   agentenListe,
@@ -58,100 +64,122 @@ export async function orchestratorAusfuehren(knoten: KnotenVon<"orchestrator">, 
   const orchestrator = holeAgent(db, c.agentId);
   if (!orchestrator) throw new KnotenFehler("technisch", `Den Agenten „${c.agentId}“ gibt es nicht.`);
   if (!istOrchestrator(orchestrator)) throw new KnotenFehler("technisch", `„${orchestrator.name}“ darf keine anderen Agenten beauftragen (Agenten-Seite).`);
-  const agenten = beauftragbareAgenten(db, orchestrator);
-  if (agenten.length === 0) throw new KnotenFehler("technisch", `„${orchestrator.name}“ hat keine Agenten, die er beauftragen kann.`);
-  const basis = k.schluessel;
-  const nameVon = (id: string) => agenten.find((a) => a.id === id)?.name ?? holeAgent(db, id)?.name ?? id;
+  const oben = beauftragung(orchestrator, k.schluessel, element ? 2 : 1, [orchestrator.id]);
+  if (oben.agenten.length === 0) throw new KnotenFehler("technisch", `„${orchestrator.name}“ hat keine Agenten, die er beauftragen kann.`);
+  const titelBasis = `${k.lauf.workflowName} · ${knoten.name}${element ? ` (${element.index + 1}/${element.anzahl})` : ""}`;
 
   /** Nachricht an einen beauftragten Agenten: der Auftrag und die Daten, die der Orchestrator bekommen hat */
-  const auftragsNachricht = (nr: number, auftrag: string) =>
-    [
-      `Auftrag #${nr} vom Orchestrator im Workflow „${k.lauf.workflowName}“:`,
+  function auftragsNachricht(nr: number, auftrag: string, auftraggeber: string): string {
+    const von = auftraggeber === orchestrator!.name ? "vom Orchestrator" : `von ${auftraggeber}`;
+    return [
+      `Auftrag #${nr} ${von} im Workflow „${k.lauf.workflowName}“:`,
       "",
       auftrag.trim(),
       ...datenAbschnitt(element ? [{ name: "element", wert: element.wert }, ...daten] : daten, "Eingabedaten des Workflows"),
       ...auftragsErgebnisText,
     ].join("\n");
-
-  /** Führt einen Auftrag aus (neu oder fortgesetzt) und liefert den Text für den Orchestrator. */
-  async function erledige(zeile: { schluessel: string; nr: number; agentId: string; auftrag: string }, vorher: LaufSchritt | null): Promise<string> {
-    const name = nameVon(zeile.agentId);
-    const kontext: SchrittKontext = {
-      ...k,
-      schluessel: zeile.schluessel,
-      vorher,
-      vermerke: (angaben) => {
-        laeufe.vermerkeImSchritt(db, k.lauf.nr, zeile.schluessel, angaben);
-        k.umgebung.geaendert();
-      },
-    };
-    laeufe.beginneSchritt(db, k.lauf.nr, zeile.schluessel, { knotenId: knoten.id, typ: "auftrag", name, durchlauf: String(zeile.nr), ebene: element ? 2 : 1, eingabe: { agent: zeile.agentId, auftrag: zeile.auftrag } });
-    k.umgebung.geaendert();
-    // Gleicher Agent, gleiche Sitzung – solange sie nicht gerade an einem anderen Auftrag arbeitet
-    const frueher = laeufe.holeAuftraege(db, k.lauf.nr, basis).filter((a) => a.schluessel !== zeile.schluessel && (a.eingabe as { agent?: string })?.agent === zeile.agentId && a.aufgabeId);
-    const weiterIn = frueher.map((a) => a.aufgabeId!).findLast((id) => !k.umgebung.chat.istBeschaeftigt(id));
-    try {
-      const ergebnis = String(
-        await fuehreAufgabeAus(kontext, {
-          agentId: zeile.agentId,
-          titel: `${k.lauf.workflowName} · ${knoten.name}${element ? ` (${element.index + 1}/${element.anzahl})` : ""} · ${name} · Lauf #${k.lauf.nr}`,
-          nachricht: auftragsNachricht(zeile.nr, zeile.auftrag),
-          form: { art: "text" },
-          vorgaben: { systemText: beauftragtText("workflow"), ersetzeAuftrag: false },
-          // Beauftragte bekommen die Eingabedaten – also auch die Bilder darin
-          bilder: bilderIn(daten),
-          ...(weiterIn ? { weiterIn } : {}),
-        }),
-      );
-      laeufe.beendeSchritt(db, k.lauf.nr, zeile.schluessel, { status: "fertig", ergebnis });
-      return `Ergebnis von ${name} (Auftrag #${zeile.nr}):\n${ergebnis}`;
-    } catch (fehler) {
-      const abbruch = fehler instanceof LaufAbbruch;
-      // David hat genau diesen Auftrag angehalten (V-37): Der Orchestrator erfährt es und macht weiter.
-      const einzeln = fehler instanceof KnotenFehler && fehler.art === "abbruch";
-      const meldung = fehler instanceof Error ? fehler.message : String(fehler);
-      laeufe.beendeSchritt(db, k.lauf.nr, zeile.schluessel, {
-        status: abbruch || einzeln ? "abgebrochen" : "fehler",
-        meldung,
-        fehlerArt: fehler instanceof KnotenFehler ? fehler.art : "abbruch",
-      });
-      if (abbruch) throw fehler;
-      // Hält David den ganzen Baustein an, endet hier auch der Orchestrator
-      k.pruefeAbbruch();
-      if (einzeln) return abgebrochenText(zeile.nr, name);
-      return `Auftrag #${zeile.nr} an ${name} ist fehlgeschlagen: ${meldung}`;
-    } finally {
-      k.umgebung.geaendert();
-    }
   }
 
-  const werkzeug = auftragsWerkzeug({
-    agenten,
-    max: orchestrator.maxAuftraege,
-    bisher: () => laeufe.holeAuftraege(db, k.lauf.nr, basis).length,
-    erledige: (agent, auftrag, nr) => erledige({ schluessel: `${basis}/auftrag${nr}`, nr, agentId: agent.id, auftrag }, null),
-  });
+  /**
+   * agent_beauftragen für einen Orchestrator der Kette: oben der des Bausteins, darunter beauftragte
+   * Orchestratoren. `basis`: seine Zeile im Protokoll, `ebene`: Ebene seiner Aufträge, `kette`: die Agenten
+   * von oben bis zu ihm – sie stehen nicht zur Wahl.
+   */
+  function beauftragung(auftraggeber: Agent, basis: string, ebene: number, kette: string[]) {
+    const agenten = beauftragbareAgenten(db, auftraggeber, kette);
+    const nameVon = (id: string) => agenten.find((a) => a.id === id)?.name ?? holeAgent(db, id)?.name ?? id;
 
-  /** Beim Fortsetzen: unterbrochene Aufträge zu Ende bringen und dem Orchestrator berichten */
-  async function vorFortsetzen(): Promise<string[]> {
-    const hinweise: string[] = [];
-    for (const auftrag of laeufe.holeAuftraege(db, k.lauf.nr, basis)) {
-      if (auftrag.status === "fertig" || auftrag.status === "fehler") continue;
-      const angaben = auftrag.eingabe as { agent: string; auftrag: string };
-      const nr = Number(auftrag.durchlauf);
-      hinweise.push(`Auftrag #${nr} an ${nameVon(angaben.agent)} war unterbrochen und wurde jetzt zu Ende gebracht – erteile ihn nicht noch einmal. ${await erledige({ schluessel: auftrag.schluessel, nr, agentId: angaben.agent, auftrag: angaben.auftrag }, auftrag)}`);
+    /** Führt einen Auftrag aus (neu oder fortgesetzt) und liefert den Text für den Auftraggeber. */
+    async function erledige(zeile: { schluessel: string; nr: number; agentId: string; auftrag: string }, vorher: LaufSchritt | null): Promise<string> {
+      const name = nameVon(zeile.agentId);
+      const kontext: SchrittKontext = {
+        ...k,
+        schluessel: zeile.schluessel,
+        vorher,
+        vermerke: (angaben) => {
+          laeufe.vermerkeImSchritt(db, k.lauf.nr, zeile.schluessel, angaben);
+          k.umgebung.geaendert();
+        },
+      };
+      laeufe.beginneSchritt(db, k.lauf.nr, zeile.schluessel, { knotenId: knoten.id, typ: "auftrag", name, durchlauf: String(zeile.nr), ebene, eingabe: { agent: zeile.agentId, auftrag: zeile.auftrag } });
+      k.umgebung.geaendert();
+      // Gleicher Agent, gleiche Sitzung – solange sie nicht gerade an einem anderen Auftrag arbeitet
+      const frueher = laeufe.holeAuftraege(db, k.lauf.nr, basis).filter((a) => a.schluessel !== zeile.schluessel && (a.eingabe as { agent?: string })?.agent === zeile.agentId && a.aufgabeId);
+      const weiterIn = frueher.map((a) => a.aufgabeId!).findLast((id) => !k.umgebung.chat.istBeschaeftigt(id));
+      // Ist der Beauftragte selbst Orchestrator, beauftragt er weiter – eine Ebene tiefer
+      const beauftragter = holeAgent(db, zeile.agentId);
+      const unter = beauftragter && istOrchestrator(beauftragter) ? beauftragung(beauftragter, zeile.schluessel, ebene + 1, [...kette, beauftragter.id]) : null;
+      const mitUnter = unter && unter.agenten.length > 0 ? unter : null;
+      try {
+        const ergebnis = String(
+          await fuehreAufgabeAus(kontext, {
+            agentId: zeile.agentId,
+            titel: `${titelBasis} · ${name} · Lauf #${k.lauf.nr}`,
+            nachricht: auftragsNachricht(zeile.nr, zeile.auftrag, auftraggeber.name),
+            form: { art: "text" },
+            vorgaben: {
+              systemText: [beauftragtText("workflow"), mitUnter && orchestratorText(mitUnter.agenten, beauftragter!.maxAuftraege, "auftrag")].filter(Boolean).join("\n\n"),
+              ersetzeAuftrag: false,
+            },
+            ...(mitUnter ? { werkzeuge: [mitUnter.werkzeug], vorFortsetzen: mitUnter.vorFortsetzen } : {}),
+            // Beauftragte bekommen die Eingabedaten – also auch die Bilder darin
+            bilder: bilderIn(daten),
+            ...(weiterIn ? { weiterIn } : {}),
+          }),
+        );
+        laeufe.beendeSchritt(db, k.lauf.nr, zeile.schluessel, { status: "fertig", ergebnis });
+        return `Ergebnis von ${name} (Auftrag #${zeile.nr}):\n${ergebnis}`;
+      } catch (fehler) {
+        const abbruch = fehler instanceof LaufAbbruch;
+        // David hat genau diesen Auftrag angehalten (V-37): Der Auftraggeber erfährt es und macht weiter.
+        const einzeln = fehler instanceof KnotenFehler && fehler.art === "abbruch";
+        const meldung = fehler instanceof Error ? fehler.message : String(fehler);
+        laeufe.beendeSchritt(db, k.lauf.nr, zeile.schluessel, {
+          status: abbruch || einzeln ? "abgebrochen" : "fehler",
+          meldung,
+          fehlerArt: fehler instanceof KnotenFehler ? fehler.art : "abbruch",
+        });
+        if (abbruch) throw fehler;
+        // Hält David den ganzen Baustein an, endet hier auch der Orchestrator
+        k.pruefeAbbruch();
+        if (einzeln) return abgebrochenText(zeile.nr, name);
+        return `Auftrag #${zeile.nr} an ${name} ist fehlgeschlagen: ${meldung}`;
+      } finally {
+        k.umgebung.geaendert();
+      }
     }
-    return hinweise;
+
+    const werkzeug = auftragsWerkzeug({
+      agenten,
+      max: auftraggeber.maxAuftraege,
+      kette: () => kette,
+      bisher: () => laeufe.holeAuftraege(db, k.lauf.nr, basis).length,
+      erledige: (agent, auftrag, nr) => erledige({ schluessel: `${basis}/auftrag${nr}`, nr, agentId: agent.id, auftrag }, null),
+    });
+
+    /** Beim Fortsetzen: unterbrochene Aufträge zu Ende bringen und dem Auftraggeber berichten */
+    async function vorFortsetzen(): Promise<string[]> {
+      const hinweise: string[] = [];
+      for (const auftrag of laeufe.holeAuftraege(db, k.lauf.nr, basis)) {
+        if (auftrag.status === "fertig" || auftrag.status === "fehler") continue;
+        const angaben = auftrag.eingabe as { agent: string; auftrag: string };
+        const nr = Number(auftrag.durchlauf);
+        hinweise.push(`Auftrag #${nr} an ${nameVon(angaben.agent)} war unterbrochen und wurde jetzt zu Ende gebracht – erteile ihn nicht noch einmal. ${await erledige({ schluessel: auftrag.schluessel, nr, agentId: angaben.agent, auftrag: angaben.auftrag }, auftrag)}`);
+      }
+      return hinweise;
+    }
+
+    return { agenten, werkzeug, vorFortsetzen };
   }
 
   return fuehreAufgabeAus(k, {
     agentId: orchestrator.id,
-    titel: `${k.lauf.workflowName} · ${knoten.name}${element ? ` (${element.index + 1}/${element.anzahl})` : ""} · Lauf #${k.lauf.nr}`,
-    nachricht: orchestratorNachricht(knoten, k.lauf.workflowName, agenten, daten, element),
+    titel: `${titelBasis} · Lauf #${k.lauf.nr}`,
+    nachricht: orchestratorNachricht(knoten, k.lauf.workflowName, oben.agenten, daten, element),
     form: c.ergebnis,
-    vorgaben: { systemText: orchestratorText(agenten, orchestrator.maxAuftraege, "workflow"), ersetzeAuftrag: false },
-    werkzeuge: [werkzeug],
-    vorFortsetzen,
+    vorgaben: { systemText: orchestratorText(oben.agenten, orchestrator.maxAuftraege, "workflow"), ersetzeAuftrag: false },
+    werkzeuge: [oben.werkzeug],
+    vorFortsetzen: oben.vorFortsetzen,
     bilder: bilderIn(daten),
   });
 }

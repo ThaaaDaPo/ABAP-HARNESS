@@ -129,7 +129,7 @@ nicht gesehen hat – sonst bestätigt er nur dessen Annahmen.
 Umgesetzt als **Fähigkeit eines Agenten**: Ein Agent, der andere beauftragen darf (Agenten-Seite),
 bekommt das Tool `agent_beauftragen` – im Chat und im Orchestrator-Baustein von Workflows. Höchstzahl
 der Aufträge beim Agenten, jeder Auftrag sichtbar (im Chat als Karte, im Workflow im Protokoll),
-keine Verschachtelung. Code: `server/beauftragung/` ([12-workflow-builder](12-workflow-builder.md)).
+verschachtelbar ohne Kreise (E-117). Code: `server/beauftragung/` ([12-workflow-builder](12-workflow-builder.md)).
 Ursprüngliche Überlegung:
 Kein allwissender Dauer-Agent, sondern ein Agent mit genau zwei Fähigkeiten: Arbeit in Aufgaben
 zerlegen und Aufgaben an Fachagenten vergeben (Tool `aufgabe_anlegen`), danach deren Ergebnisse

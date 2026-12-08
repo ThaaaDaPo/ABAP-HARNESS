@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Ereignis, ModellInfo, SprachEreignis } from "../../gemeinsam/typen.ts";
-import { holeAgent } from "../datenbank/agenten.ts";
+import { aendereAgent, holeAgent } from "../datenbank/agenten.ts";
+import { ChatAuftraege } from "../beauftragung/chat-auftraege.ts";
 import type { AgentenSitzung } from "../laufzeit/laufzeit.ts";
 import { aufbauen, warteBis } from "../testhilfe.ts";
 import { legeNeuenAn, loesche } from "../agenten/agenten-dienst.ts";
@@ -13,7 +14,7 @@ import { SprachDienst } from "./sprach-dienst.ts";
 import { fuerSprache, SatzSammler } from "./saetze.ts";
 import { richteSprachAgentenEin, schnellesModell, sprachAgentId } from "./sprach-agent.ts";
 import { alsWav } from "./wav.ts";
-import { erstelleSprachWerkzeuge } from "./sprach-werkzeuge.ts";
+import { erstelleSprachWerkzeuge, sprachAuftragsWerkzeug } from "./sprach-werkzeuge.ts";
 import { holeEreignisse } from "../datenbank/ereignisse.ts";
 
 test("Sätze kommen heraus, sobald sie fertig sind – Abkürzungen und Zahlen beenden keinen Satz", () => {
@@ -171,6 +172,75 @@ test("Gespräch: Neue Äußerung unterbricht die laufende Antwort – deren Rest
   assert.ok(!vonArt(nachUnterbrechung, "audio").some((a) => a.runde === 1), "kein Audio der alten Runde mehr");
 });
 
+test("Gespräch: Pause und weitersprechen, bevor er antwortet – beides geht zusammen an das Modell, nichts verloren", async () => {
+  // Die erste Antwort braucht eine Weile; David spricht weiter, bevor ein Wort kommt
+  const { gespraech, ereignisse, gesendet } = gespraechMitPlatzhaltern({ "Wie spät ist es? Halt, was anderes.": "Gern." });
+  let erstesWort = true;
+  const sitzung = gespraech as unknown as { umgebung: { sitzung: (e: (x: Ereignis) => void) => Promise<AgentenSitzung> } };
+  const original = sitzung.umgebung.sitzung;
+  sitzung.umgebung.sitzung = async (empfaenger) => {
+    const s = await original(empfaenger);
+    return {
+      ...s,
+      async sende(text) {
+        // Erste Runde: das Modell braucht lange, bevor es etwas schreibt
+        if (erstesWort) {
+          erstesWort = false;
+          gesendet.push(text);
+          await new Promise((weiter) => setTimeout(weiter, 50));
+          return;
+        }
+        return s.sende(text);
+      },
+    };
+  };
+  gespraech.nimmAudio(new Float32Array([1]));
+  await warteBis(() => gesendet.length === 1);
+  gespraech.nimmAudio(new Float32Array([2]));
+  await warteBis(() => vonArt(ereignisse, "antwort_fertig").length === 1);
+
+  assert.deepEqual(gesendet, ["Wie spät ist es?", "Wie spät ist es? Halt, was anderes."], "der erste Teil geht mit");
+  assert.deepEqual(vonArt(ereignisse, "erkannt").map((e) => e.text), ["Wie spät ist es?", "Halt, was anderes."]);
+  assert.deepEqual(vonArt(ereignisse, "mitgeschickt").map((e) => e.text), ["Wie spät ist es?"], "sichtbar, was mitging");
+  assert.equal(vonArt(ereignisse, "antwort_fertig")[0].text, "Gern.");
+});
+
+test("Gespräch: Unterbrochen, bevor er antwortete, und dann nur ein Geräusch – die Antwort wird nachgeholt", async () => {
+  const { gespraech, ereignisse, gesendet } = gespraechMitPlatzhaltern({ "Wie spät ist es?": "Acht Uhr." }, 20);
+  let hoert = false;
+  const umgebung = (gespraech as unknown as { umgebung: { sprachende: { hoertSprache: () => boolean }; erkenner: { erkenne: (s: Float32Array) => Promise<string> } } }).umgebung;
+  umgebung.sprachende.hoertSprache = () => hoert;
+  const erkenne = umgebung.erkenner.erkenne;
+  umgebung.erkenner.erkenne = async (samples) => {
+    await new Promise((weiter) => setTimeout(weiter, 30));
+    return erkenne(samples);
+  };
+  // Erkennung dauert: Währenddessen beginnt ein Geräusch (VAD hört „Sprache“) und endet ohne Äußerung
+  gespraech.nimmAudio(new Float32Array([1]));
+  await warteBis(() => ereignisse.some((e) => e.art === "zustand" && e.zustand === "erkennt"));
+  hoert = true;
+  gespraech.nimmAudio(new Float32Array([0]));
+  await warteBis(() => vonArt(ereignisse, "unterbrochen").length === 1);
+  hoert = false;
+  gespraech.nimmAudio(new Float32Array([0]));
+  await warteBis(() => vonArt(ereignisse, "antwort_fertig").length === 1);
+  assert.deepEqual(gesendet, ["Wie spät ist es?"], "genau einmal gesendet – in der nachgeholten Runde");
+  assert.equal(vonArt(ereignisse, "erkannt")[0].text, "Wie spät ist es?", "auch die unterbrochene Runde zeigt, was erkannt wurde");
+  assert.deepEqual(vonArt(ereignisse, "mitgeschickt").map((e) => e.titel), ["Noch unbeantwortet – jetzt beantwortet"]);
+  assert.equal(vonArt(ereignisse, "antwort_fertig")[0].text, "Acht Uhr.");
+});
+
+test("Gespräch: Hat die Antwort schon begonnen, gilt das Gesagte als beantwortet – es geht nicht noch einmal mit", async () => {
+  const lang = Array.from({ length: 20 }, (_, i) => `Satz ${i}.`).join(" ");
+  const { gespraech, ereignisse, gesendet } = gespraechMitPlatzhaltern({ "Wie spät ist es?": lang, "Halt, was anderes.": "Gern." }, 10);
+  gespraech.nimmAudio(new Float32Array([1]));
+  await warteBis(() => vonArt(ereignisse, "antwort_teil").length >= 1);
+  gespraech.nimmAudio(new Float32Array([2]));
+  await warteBis(() => vonArt(ereignisse, "antwort_fertig").length === 1);
+  assert.deepEqual(gesendet, ["Wie spät ist es?", "Halt, was anderes."]);
+  assert.equal(vonArt(ereignisse, "mitgeschickt").length, 0);
+});
+
 test("Gespräch: Meldungen der App werden angesagt, sobald gerade nichts läuft – mit Hinweis für die Oberfläche", async () => {
   const { gespraech, ereignisse, gesendet } = gespraechMitPlatzhaltern({ "Wie spät ist es?": "Acht Uhr.", "[Meldung der App]\nDer Agent ist fertig.": "Der Agent ist fertig." }, 10);
   gespraech.nimmAudio(new Float32Array([1]));
@@ -207,6 +277,55 @@ test("Sprachassistent im Chat (E-112): Auftrag an den Agenten weitergeben, Stand
   assert.match(await rufe("entscheiden", { nr, entscheidung: "antworten", text: "$TMP" }), /übergeben/);
   await warteBis(() => status(id) === "bereit");
   assert.equal(antwort, "Antwort des Nutzers:\n$TMP");
+});
+
+test("Sprachassistent beauftragt direkt (E-118): Auftrag läuft im Chat als eigene Runde, er wartet nicht, das Ergebnis kommt als Meldung", async () => {
+  let freigabe: (() => void) | null = null;
+  const weiter = new Promise<void>((los) => (freigabe = los));
+  const { db, chat, status } = aufbauen(async (text, sitzung, m) => {
+    if (sitzung.agentName === "Leitung") {
+      await weiter;
+      return m({ art: "agent_nachricht", text: "Modul steht." });
+    }
+    m({ art: "agent_nachricht", text: "Ich bin der Agent des Chats." });
+  });
+  const auftraege = new ChatAuftraege(db, chat);
+  richteSprachAgentenEin(db);
+  const leitung = legeNeuenAn(db, { name: "Leitung", auftrag: "Ich leite größere Vorhaben." });
+  const sprache = holeAgent(db, sprachAgentId)!;
+  aendereAgent(db, sprachAgentId, { ...sprache, beauftragt: [leitung.id], maxAuftraege: 1 });
+  const { id } = await chat.neueAufgabe();
+
+  const ergebnisse: string[] = [];
+  let runde = 1;
+  const werkzeug = sprachAuftragsWerkzeug({ db, auftraege, aufgabeId: id, runde: () => runde, ergebnis: (name, nr, a) => ergebnisse.push(`${name} #${nr}: ${a.text}`) })!;
+  assert.deepEqual((werkzeug.parameter as any).properties.agent.enum, [leitung.id]);
+  assert.match(werkzeug.beschreibung, /Kehrt sofort zurück/);
+
+  assert.match(await werkzeug.fuehreAus({ agent: leitung.id, auftrag: "Bau das Modul." }), /^Auftrag #1 an Leitung erteilt/);
+  assert.match(await werkzeug.fuehreAus({ agent: leitung.id, auftrag: "Noch eins." }), /Limit von 1 Aufträgen/, "Höchstzahl je Äußerung");
+  // Im Chat: eigene Runde, als „per Sprache“ markiert, darunter der Auftrag
+  const ereignisse = holeEreignisse(db, id);
+  const nachricht = ereignisse.find((e) => e.art === "nutzer_nachricht");
+  assert.ok(nachricht?.art === "nutzer_nachricht" && nachricht.quelle === "sprache" && nachricht.text === "Auftrag an Leitung: Bau das Modul.");
+  assert.ok(ereignisse.some((e) => e.art === "auftrag_start" && e.agentName === "Leitung"));
+  assert.notEqual(status(id), "arbeitet", "der Agent des Chats arbeitet dabei nicht");
+
+  freigabe!();
+  await warteBis(() => ergebnisse.length === 1);
+  assert.equal(ergebnisse[0], "Leitung #1: Ergebnis von Leitung (Auftrag #1):\nModul steht.");
+
+  // Neue Äußerung: Die Höchstzahl gilt wieder; arbeitet der Agent des Chats, wird abgelehnt
+  runde = 2;
+  chat.nimmNachrichtAn(id, "Mach was.");
+  assert.match(await werkzeug.fuehreAus({ agent: leitung.id, auftrag: "Jetzt." }), /Nicht ausgeführt: Der Agent des Chats arbeitet gerade/);
+  await warteBis(() => status(id) === "bereit");
+  assert.match(await werkzeug.fuehreAus({ agent: leitung.id, auftrag: "Jetzt." }), /^Auftrag #1 an Leitung erteilt/);
+  await warteBis(() => ergebnisse.length === 2);
+
+  // Ohne „Darf beauftragen“ gibt es das Werkzeug nicht
+  aendereAgent(db, sprachAgentId, { ...holeAgent(db, sprachAgentId)!, beauftragt: [] });
+  assert.equal(sprachAuftragsWerkzeug({ db, auftraege, aufgabeId: id, runde: () => 1, ergebnis: () => {} }), null);
 });
 
 test("Sprachassistent kann den Agenten des Chats wechseln, aber nicht zu sich selbst", async () => {
@@ -269,8 +388,9 @@ test("Sprechen: nichts unsichtbar – Werkzeug-Aufrufe und der mitgeschickte Sta
 
 test("Agenten-Seite: Werkzeuge, Regeln und Meldungen des Sprachassistenten stehen offen da", () => {
   const info = SprachDienst.agentInfo();
-  assert.deepEqual(info.werkzeuge.map((w) => w.name), ["an_agent_geben", "stand_abfragen", "entscheiden", "agenten_auflisten", "agent_wechseln", "agent_anhalten"]);
+  assert.deepEqual(info.werkzeuge.map((w) => w.name), ["an_agent_geben", "stand_abfragen", "entscheiden", "agenten_auflisten", "agent_wechseln", "agent_anhalten", "agent_beauftragen"]);
   assert.ok(info.werkzeuge.every((w) => w.beschreibung.length > 20));
-  assert.match(info.regeln, /an_agent_geben/);
-  assert.equal(info.meldungen.length, 3);
+  assert.match(info.werkzeuge.at(-1)!.beschreibung, /^Nur, wenn unter „Darf beauftragen“/);
+  assert.match(info.regeln, /an_agent_geben[\s\S]*agent_beauftragen/);
+  assert.equal(info.meldungen.length, 4);
 });

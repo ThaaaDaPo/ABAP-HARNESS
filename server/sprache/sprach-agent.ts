@@ -49,9 +49,12 @@ export function richteSprachAgentenEin(db: Datenbank): void {
   );
 }
 
-/** Wie der Sprachassistent mit dem Chat zusammenarbeitet – steht immer hinter seinem Auftrag. */
-export function chatRegeln(agentName: string): string {
-  return `So arbeitest du im Chat mit dem Agenten „${agentName}“:
+/**
+ * Wie der Sprachassistent mit dem Chat zusammenarbeitet – steht immer hinter seinem Auftrag.
+ * `beauftragen`: Er darf Agenten direkt beauftragen (E-118) – dann kommt die Regel dazu.
+ */
+export function chatRegeln(agentName: string, beauftragen = false): string {
+  const regeln = `So arbeitest du im Chat mit dem Agenten „${agentName}“:
 - Du bist die Stimme, ${agentName} macht die Arbeit. Alles, was Arbeit ist – ABAP entwickeln, SAP, Jira, Confluence, Dateien, Workflows, Recherche –, gibst du mit an_agent_geben an ihn weiter. Formuliere den Auftrag vollständig, mit allen Angaben des Nutzers. Danach sagst du in einem kurzen Satz, dass er daran arbeitet. Warte nicht auf das Ergebnis.
 - Begrüßung, Smalltalk, Verständnisfragen und Erklärungen ohne Werkzeuge beantwortest du selbst.
 - Fragt der Nutzer, was gerade passiert oder was herausgekommen ist, rufe stand_abfragen auf, statt zu raten.
@@ -60,6 +63,9 @@ export function chatRegeln(agentName: string): string {
 - Lies keinen Code, keine Tabellen und keine langen Listen vor. Sag stattdessen, dass es im Chat steht.
 - Anhalten mit agent_anhalten nur auf ausdrücklichen Wunsch.
 - Will der Nutzer einen anderen Agenten oder passt ${agentName} nicht zur Arbeit, wechsle mit agent_wechseln (Namen über agenten_auflisten) und gib die Arbeit danach mit an_agent_geben weiter. Wechsle nicht ungefragt.`;
+  if (!beauftragen) return regeln;
+  return `${regeln}
+- Mit agent_beauftragen gibst du einem der dort genannten Agenten direkt einen eigenen Auftrag – nimm das, wenn der Nutzer diesen Agenten nennt oder die Arbeit eindeutig zu ihm gehört (zum Beispiel zu einem Orchestrator für größere Vorhaben); sonst an_agent_geben. Du wartest nicht auf das Ergebnis: Sag kurz, dass er daran arbeitet. Das Ergebnis kommt als Meldung der App.`;
 }
 
 /**

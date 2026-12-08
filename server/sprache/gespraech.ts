@@ -4,6 +4,12 @@
 // Spricht David dazwischen oder sagt etwas Neues, wird die laufende Runde abgebrochen: Die neue
 // Äußerung gilt. Jede Runde hat eine Nummer; was zu einer alten Runde gehört, wird verworfen.
 //
+// Nichts Gesagtes geht verloren: Macht David eine Pause und spricht weiter, bevor eine Antwort begonnen
+// hat, endet die erste Runde ohne Antwort. Ihr Text bleibt „unbeantwortet“ und geht mit der nächsten
+// Äußerung zusammen an das Modell (im Panel als „mitgeschickt“ sichtbar). War die Unterbrechung nur ein
+// Geräusch, holt die App die Antwort darauf nach. Als beantwortet gilt ein Text, sobald das Modell zu
+// schreiben oder ein Werkzeug aufzurufen begonnen hat – sonst würde z. B. ein Auftrag doppelt erteilt.
+//
 // Im Chat (E-112) meldet die App außerdem, was der Agent des Chats getan hat oder braucht („Meldung der
 // App“). Solche Meldungen warten, bis gerade keine Runde läuft und David nicht spricht – dann sagt der
 // Sprachassistent sie in einer eigenen Runde an. Alles, was dabei an das Modell geht, und jeder
@@ -27,7 +33,8 @@ export interface GespraechsUmgebung {
   kontext?: () => string;
 }
 
-type Eingabe = { audio: Float32Array } | { text: string } | { meldung: string; anzeige: string };
+/** `nachholen`: keine neue Äußerung – die unbeantworteten beantworten (nach einer Unterbrechung durch ein Geräusch) */
+type Eingabe = { audio: Float32Array } | { text: string } | { nachholen: true } | { meldung: string; anzeige: string };
 
 /** Wie lange beim Unterbrechen höchstens auf das Ende der alten Runde gewartet wird */
 const abbruchWartezeitMs = 3000;
@@ -52,6 +59,10 @@ export class Gespraech {
   private meldungen: { meldung: string; anzeige: string }[] = [];
   /** Den Stand des Chats bekommt der Sprachassistent einmal, mit der ersten Äußerung */
   private kontextGegeben = false;
+  /** Erkannte Äußerungen, auf die noch keine Antwort begonnen hat – in der Reihenfolge des Sprechens */
+  private unbeantwortet: { text: string }[] = [];
+  /** Runden, die gerade auf das Ende der vorigen warten – solange startet nichts anderes von selbst */
+  private anstehend = 0;
 
   constructor(id: string, umgebung: GespraechsUmgebung) {
     this.id = id;
@@ -69,8 +80,9 @@ export class Gespraech {
     }
     this.hoerteSprache = hoertSprache;
     for (const aeusserung of aeusserungen) void this.neueRunde({ audio: aeusserung });
-    // David hat aufgehört zu sprechen, ohne dass eine Äußerung entstand: Wartendes jetzt ansagen
-    if (!hoertSprache && aeusserungen.length === 0) this.sageMeldungAn();
+    // David hat aufgehört zu sprechen, ohne dass eine Äußerung entstand (Geräusch): Unbeantwortetes
+    // nachholen, sonst Wartendes ansagen
+    if (!hoertSprache && aeusserungen.length === 0) this.machWeiter();
   }
 
   /** Nummer der laufenden (bzw. letzten) Runde */
@@ -84,8 +96,15 @@ export class Gespraech {
     this.sageMeldungAn();
   }
 
+  /** Wenn gerade nichts läuft: erst Unbeantwortetes beantworten, dann Meldungen der App ansagen. */
+  private machWeiter(): void {
+    if (this.laufendeRunde || this.anstehend > 0 || this.hoerteSprache) return;
+    if (this.unbeantwortet.length > 0) void this.neueRunde({ nachholen: true });
+    else this.sageMeldungAn();
+  }
+
   private sageMeldungAn(): void {
-    if (this.laufendeRunde || this.hoerteSprache || this.meldungen.length === 0) return;
+    if (this.laufendeRunde || this.anstehend > 0 || this.hoerteSprache || this.meldungen.length === 0) return;
     void this.neueRunde(this.meldungen.shift()!);
   }
 
@@ -118,7 +137,12 @@ export class Gespraech {
   }
 
   private async neueRunde(eingabe: Eingabe): Promise<void> {
-    await this.unterbreche();
+    this.anstehend++;
+    try {
+      await this.unterbreche();
+    } finally {
+      this.anstehend--;
+    }
     const runde = ++this.runde;
     const aktuell = () => runde === this.runde;
     const ablauf = this.fuehreRundeAus(runde, eingabe, aktuell).catch((fehler: Error) => {
@@ -129,31 +153,68 @@ export class Gespraech {
     if (this.laufendeRunde === ablauf) {
       this.laufendeRunde = null;
       if (aktuell()) this.setzeZustand("hoert");
-      this.sageMeldungAn();
+      this.machWeiter();
     }
   }
 
   private async fuehreRundeAus(runde: number, eingabe: Eingabe, aktuell: () => boolean): Promise<void> {
     this.aeusserungEnde = Date.now();
     let text: string;
+    /** Die Äußerungen, die diese Runde beantwortet */
+    let beantwortet: { text: string }[] = [];
     if ("meldung" in eingabe) {
       text = `[Meldung der App]\n${eingabe.meldung}`;
       this.umgebung.melde({ art: "app_meldung", runde, text: eingabe.anzeige, details: text });
-    } else if ("audio" in eingabe) {
-      this.setzeZustand("erkennt");
-      text = await this.umgebung.erkenner.erkenne(eingabe.audio);
-      if (!aktuell()) return;
-      this.umgebung.melde({ art: "erkannt", runde, text, dauerMs: Date.now() - this.aeusserungEnde });
-      // Nichts verstanden (Räuspern, Tür): einfach weiter zuhören.
-      if (!text) return;
     } else {
-      text = eingabe.text.trim();
-      this.umgebung.melde({ art: "erkannt", runde, text, dauerMs: 0 });
-      if (!text) return;
+      if ("audio" in eingabe) {
+        this.setzeZustand("erkennt");
+        const erkannt = await this.umgebung.erkenner.erkenne(eingabe.audio);
+        // Auch wenn David inzwischen weiterspricht: Das Gesagte zählt und kommt in die nächste Runde
+        if (erkannt) this.unbeantwortet.push({ text: erkannt });
+        this.umgebung.melde({ art: "erkannt", runde, text: erkannt, dauerMs: Date.now() - this.aeusserungEnde });
+      } else if ("text" in eingabe) {
+        const getippt = eingabe.text.trim();
+        if (getippt) this.unbeantwortet.push({ text: getippt });
+        this.umgebung.melde({ art: "erkannt", runde, text: getippt, dauerMs: 0 });
+      }
+      if (!aktuell()) return;
+      // Nichts (mehr) zu beantworten – z. B. nur ein Räuspern: einfach weiter zuhören.
+      if (this.unbeantwortet.length === 0) return;
+      beantwortet = [...this.unbeantwortet];
+      text = beantwortet.map((a) => a.text).join(" ");
+      // Was davor gesagt und noch nicht beantwortet war, geht mit – sichtbar im Panel
+      const frueher = "nachholen" in eingabe ? beantwortet : beantwortet.slice(0, -1);
+      if (frueher.length > 0) {
+        this.umgebung.melde({
+          art: "mitgeschickt",
+          runde,
+          titel: "nachholen" in eingabe ? "Noch unbeantwortet – jetzt beantwortet" : "Davor Gesagtes mitgeschickt (noch unbeantwortet)",
+          text: frueher.map((a) => a.text).join(" "),
+        });
+      }
     }
+    /** Ab jetzt gilt das Gesagte als beantwortet: Das Modell schreibt oder ruft ein Werkzeug auf */
+    const angekommen = () => {
+      if (beantwortet.length === 0) return;
+      this.unbeantwortet = this.unbeantwortet.filter((a) => !beantwortet.includes(a));
+      beantwortet = [];
+    };
+    try {
+      await this.antworte(runde, text, aktuell, angekommen, !("meldung" in eingabe));
+    } catch (fehler) {
+      // Bei einem Fehler nicht endlos nachholen
+      angekommen();
+      throw fehler;
+    }
+    if (aktuell()) angekommen();
+  }
+
+  /** Schickt den Text an den Sprachassistenten und spricht seine Antwort. `vomNutzer`: Davids Äußerung, keine Meldung. */
+  private async antworte(runde: number, eingabeText: string, aktuell: () => boolean, angekommen: () => void, vomNutzer: boolean): Promise<void> {
+    let text = eingabeText;
 
     // Mit der ersten Äußerung erfährt der Sprachassistent, wo der Chat gerade steht
-    if (!this.kontextGegeben && this.umgebung.kontext && !("meldung" in eingabe)) {
+    if (!this.kontextGegeben && this.umgebung.kontext && vomNutzer) {
       this.kontextGegeben = true;
       const stand = this.umgebung.kontext();
       this.umgebung.melde({ art: "mitgeschickt", runde, titel: "Stand des Chats mitgeschickt", text: stand });
@@ -172,6 +233,7 @@ export class Gespraech {
     const sitzung = await this.umgebung.sitzung((ereignis) => {
       // Werkzeug-Aufrufe immer zeigen – auch aus einer unterbrochenen Runde, denn ausgeführt sind sie trotzdem
       if (ereignis.art === "tool_start") {
+        angekommen();
         const aufruf = { art: "werkzeug" as const, runde, aufrufId: ereignis.aufrufId, name: ereignis.toolName, argumente: ereignis.argumente };
         werkzeuge.set(ereignis.aufrufId, aufruf);
         this.umgebung.melde(aufruf);
@@ -184,6 +246,7 @@ export class Gespraech {
       }
       if (!aktuell()) return;
       if (ereignis.art === "agent_schreibt") {
+        angekommen();
         antwort += ereignis.textTeil;
         this.ersterText ??= Date.now();
         this.umgebung.melde({ art: "antwort_teil", runde, textTeil: ereignis.textTeil });

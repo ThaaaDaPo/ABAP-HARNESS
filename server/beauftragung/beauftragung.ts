@@ -2,12 +2,14 @@
 // beauftragen darf, das Tool agent_beauftragen und die Texte für ihn und die Beauftragten.
 //
 // Ein Orchestrator ist ein Agent mit der Liste „darf beauftragen“ (Agenten-Seite). Er hat seinen eigenen
-// Auftrag, sein Modell, Instructions, Skills und Tools wie jeder Agent. Beauftragte Agenten beauftragen
-// selbst niemanden: Wer selbst Orchestrator ist, steht nicht zur Wahl, und beauftragte Aufgaben bekommen
-// das Tool nicht. So gibt es keine Verschachtelung und keine Kreise.
+// Auftrag, sein Modell, Instructions, Skills und Tools wie jeder Agent. Verschachteln geht (E-117): Ist
+// ein beauftragter Agent selbst Orchestrator, beauftragt er weiter – wen, bestimmt allein seine Liste.
+// Gesperrt sind nur Kreise: Wer in der Auftragskette schon weiter oben arbeitet, lässt sich darunter
+// nicht noch einmal beauftragen (A → B → A würde nie enden).
 //
-// Gegen Endlosschleifen und Kosten: höchstens `maxAuftraege` Aufträge – im Chat je Nachricht, im
-// Workflow je Ausführung des Bausteins (dort gelten zusätzlich Credit- und Zeitlimit des Laufs).
+// Gegen Endlosschleifen und Kosten: höchstens `maxAuftraege` Aufträge je Orchestrator – im Chat je
+// Nachricht, als Beauftragter je Auftrag, im Workflow je Ausführung des Bausteins (dort gelten zusätzlich
+// Credit- und Zeitlimit des Laufs).
 import type { Agent } from "../../gemeinsam/typen.ts";
 import { holeAgent } from "../datenbank/agenten.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
@@ -30,11 +32,14 @@ function kurz(text: string): string {
   return einzeilig.length > 220 ? `${einzeilig.slice(0, 219)}…` : einzeilig;
 }
 
-/** Die Agenten, die der Orchestrator tatsächlich beauftragen kann: vorhanden, nicht er selbst, kein Orchestrator. */
-export function beauftragbareAgenten(db: Datenbank, orchestrator: Agent): BeauftragbarerAgent[] {
+/**
+ * Die Agenten, die der Orchestrator tatsächlich beauftragen kann: vorhanden, nicht er selbst und nicht in
+ * der Auftragskette über ihm (`kette`: Kennungen der Agenten von oben bis zu ihm).
+ */
+export function beauftragbareAgenten(db: Datenbank, orchestrator: Agent, kette: string[] = []): BeauftragbarerAgent[] {
   return orchestrator.beauftragt.flatMap((id) => {
     const agent = holeAgent(db, id);
-    if (!agent || agent.id === orchestrator.id || istOrchestrator(agent)) return [];
+    if (!agent || agent.id === orchestrator.id || kette.includes(agent.id)) return [];
     return [{ id: agent.id, name: agent.name, beschreibung: kurz(agent.auftrag) }];
   });
 }
@@ -45,6 +50,13 @@ export const agentenListe = (agenten: BeauftragbarerAgent[]): string =>
 export interface AuftragsAblauf {
   agenten: BeauftragbarerAgent[];
   max: number;
+  /**
+   * Die Auftragskette über dem Orchestrator, er selbst zuletzt (Agenten-Kennungen). Wer darin steht, wird
+   * nicht beauftragt – sonst entstünde ein Kreis. Eine Funktion, weil sich die Kette im Chat je Auftrag ändert.
+   */
+  kette?: () => string[];
+  /** Ersetzt den ersten Teil der Tool-Beschreibung (z. B. beim Sprachassistenten: kehrt sofort zurück) */
+  beschreibung?: string;
   /** Wie viele Aufträge schon erteilt sind (im Chat in dieser Nachricht, im Workflow in dieser Ausführung) */
   bisher(): number;
   /** Führt den Auftrag aus und liefert den Text, den der Orchestrator als Ergebnis bekommt. */
@@ -57,10 +69,11 @@ export function auftragsWerkzeug(ablauf: AuftragsAblauf): PlattformTool {
   return {
     name: auftragsToolName,
     beschreibung:
-      "Gibt einem der verfügbaren Agenten einen Auftrag und wartet auf sein Ergebnis. Der Agent arbeitet mit seinen eigenen Tools; " +
-      "Freigaben darin entscheidet der Nutzer. Formuliere den Auftrag vollständig – der Agent kennt nur diesen Auftrag. " +
-      "Unabhängige Aufträge laufen gleichzeitig, wenn du das Tool mehrmals in derselben Antwort aufrufst.\n" +
-      `Agenten:\n${agentenListe(agenten)}`,
+      (ablauf.beschreibung ??
+        "Gibt einem der verfügbaren Agenten einen Auftrag und wartet auf sein Ergebnis. Der Agent arbeitet mit seinen eigenen Tools; " +
+          "Freigaben darin entscheidet der Nutzer. Formuliere den Auftrag vollständig – der Agent kennt nur diesen Auftrag. " +
+          "Unabhängige Aufträge laufen gleichzeitig, wenn du das Tool mehrmals in derselben Antwort aufrufst.") +
+      `\nAgenten:\n${agentenListe(agenten)}`,
     parameter: {
       type: "object",
       properties: {
@@ -75,6 +88,9 @@ export function auftragsWerkzeug(ablauf: AuftragsAblauf): PlattformTool {
       const agent = agenten.find((a) => a.id === agentId);
       if (!agent) return `Fehler: „${agentId}“ ist kein verfügbarer Agent. Möglich: ${agenten.map((a) => a.id).join(", ")}.`;
       if (!auftrag) return "Fehler: Der Auftrag ist leer.";
+      if (ablauf.kette?.().includes(agent.id)) {
+        return `Nicht beauftragt: ${agent.name} arbeitet in dieser Auftragskette schon weiter oben – ein Kreis würde nie enden. Erledige es selbst oder beauftrage einen anderen Agenten.`;
+      }
       const nr = ablauf.bisher() + 1;
       if (nr > max) {
         return `Nicht beauftragt: Das Limit von ${max} Aufträgen ist erreicht. Erteile keine weiteren Aufträge; liefere jetzt dein Ergebnis – wenn es unvollständig ist, mit ehrlichem Hinweis.`;
@@ -89,8 +105,11 @@ export function auftragsWerkzeug(ablauf: AuftragsAblauf): PlattformTool {
   };
 }
 
-/** Wird an den Auftrag des Orchestrators angehängt. */
-export function orchestratorText(agenten: BeauftragbarerAgent[], max: number, ort: "chat" | "workflow"): string {
+/**
+ * Wird an den Auftrag des Orchestrators angehängt. `ort`: im Chat (Agent des Chats), im Workflow
+ * (Orchestrator-Baustein) oder selbst beauftragt (von einem anderen Orchestrator, im Chat wie im Workflow).
+ */
+export function orchestratorText(agenten: BeauftragbarerAgent[], max: number, ort: "chat" | "workflow" | "auftrag"): string {
   const einstieg =
     ort === "workflow"
       ? "Du bist gerade der Orchestrator in einem Workflow der Plattform. Deine Aufgabe ist zu koordinieren: Lass die fachliche Arbeit " +
@@ -108,7 +127,7 @@ export function orchestratorText(agenten: BeauftragbarerAgent[], max: number, or
       "die Agenten arbeiten dann parallel. Was auf ein Ergebnis angewiesen ist, beauftragst du erst, wenn es da ist.",
     "- Prüfe jedes Ergebnis kritisch. Bei Mängeln beauftrage erneut mit konkreten Hinweisen oder einen anderen Agenten.",
     "- Reagiere auf Fehler und abgelehnte Freigaben: nicht stur wiederholen, sondern einen anderen Weg wählen oder es offen benennen.",
-    `- Du hast höchstens ${max} Aufträge${ort === "chat" ? " je Nachricht des Nutzers" : ""}. Plane entsprechend.`,
+    `- Du hast höchstens ${max} Aufträge${ort === "chat" ? " je Nachricht des Nutzers" : ort === "auftrag" ? " für diesen Auftrag" : ""}. Plane entsprechend.`,
     "- Behaupte keine Prüfung oder Änderung als erledigt, die kein Agent tatsächlich gemeldet hat.",
   ].join("\n");
 }

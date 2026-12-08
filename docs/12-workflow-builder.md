@@ -62,8 +62,10 @@ Agenten-Seite unter „Darf beauftragen“: die Agenten, die er beauftragen darf
 Aufträge (1–50, Standard 12). Er hat seinen eigenen Auftrag, sein Modell, Instructions, Skills und
 MCP-Server wie jeder Agent. Derselbe Orchestrator funktioniert **im Chat** und im Orchestrator-Baustein;
 der Baustein wählt nur noch den Orchestrator-Agenten und legt Ziel, Anforderungen, Ergebnis und Stapel
-fest. Keine Verschachtelung: Wer selbst Orchestrator ist, lässt sich nicht beauftragen, und beauftragte
-Agenten bekommen das Tool nie.
+fest. Verschachteln geht (E-117, ändert E-91): Ist ein beauftragter Agent selbst Orchestrator, bekommt
+er ebenfalls `agent_beauftragen` (seine Liste, seine Höchstzahl je Auftrag) – ohne die Agenten über ihm
+in der Kette, damit kein Kreis entsteht. Seine Aufträge stehen eine Ebene tiefer im Protokoll
+(`<auftrag>/auftrag<n>`) und im Ablauf-Baum unter seinem Auftrag.
 
 Zu seinen eigenen Tools kommen:
 

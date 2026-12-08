@@ -1,5 +1,5 @@
 // Der Ablauf-Baum eines Workflow-Laufs: die Bausteine in der Reihenfolge des Ablaufs (auch die noch
-// offenen), darunter die Elemente eines Stapels, die Aufträge eines Orchestrators, die Tool-Aufrufe
+// offenen), darunter die Elemente eines Stapels, die Aufträge eines Orchestrators (auch verschachtelt), die Tool-Aufrufe
 // jedes Agenten und Workflows, die ein Agent gestartet hat – mit deren eigenem Baum.
 //
 // Abbrechen lässt sich jeder laufende Baustein, jedes Element und jeder Auftrag (V-37).
@@ -138,8 +138,9 @@ function arbeit(k: Kontext, zeile: LaufSchritt): AblaufKnoten[] {
     liste.push(...aktivitaet(k.db, { aufgabeId: zeile.aufgabeId, ...abschnitt, aktiv: k.laufAktiv && istAktiv(zeile.status) }));
     liste.push(...unterlaeufe(k.db, zeile.aufgabeId, abschnitt));
   }
+  // Nur die eigenen Aufträge; die eines beauftragten Orchestrators hängen unter dessen Auftrag (E-117)
   for (const auftrag of k.schritte) {
-    if (auftrag.typ === "auftrag" && auftrag.schluessel.startsWith(`${zeile.schluessel}/`)) liste.push({ zeit: auftrag.gestartetAm, knoten: auftragKnoten(k, auftrag) });
+    if (auftrag.typ === "auftrag" && laeufe.istDirektUnter(auftrag.schluessel, zeile.schluessel)) liste.push({ zeit: auftrag.gestartetAm, knoten: auftragKnoten(k, auftrag) });
   }
   return sortiert(liste);
 }

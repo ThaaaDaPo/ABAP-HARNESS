@@ -312,11 +312,12 @@ export interface AgentDaten {
   workflows: string[];
   /**
    * Agenten, die dieser Agent beauftragen darf – dann ist er ein Orchestrator: Im Chat bekommt er das Tool
-   * agent_beauftragen, im Workflow passt er in den Orchestrator-Baustein. Beauftragte Agenten beauftragen
-   * selbst niemanden (keine Verschachtelung).
+   * agent_beauftragen, im Workflow passt er in den Orchestrator-Baustein. Wird er selbst beauftragt, beauftragt
+   * er weiter (E-117); nur Agenten, die in der Auftragskette schon über ihm stehen, nicht (keine Kreise).
+   * Beim Sprachassistenten: Aufträge aus dem Gespräch (E-118).
    */
   beauftragt: string[];
-  /** Höchstzahl der Aufträge: im Chat je Nachricht, im Workflow je Ausführung des Bausteins */
+  /** Höchstzahl der Aufträge: im Chat je Nachricht, als Beauftragter je Auftrag, im Workflow je Ausführung des Bausteins, im Gespräch je Äußerung */
   maxAuftraege: number;
 }
 

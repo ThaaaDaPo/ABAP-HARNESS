@@ -30,7 +30,12 @@ Runden 1–3 und die Freigabe sind erledigt (E-06 bis E-39).
   Review-, Doku-, GPT-, Claude-Agent und die Orchestrator-Agenten `jira-orchestrator`,
   `diskussionsleitung`) beim ersten Start selbst anlegen, oder legst du sie an (E-62)?
 - **W3 – Orchestrator im Chat bremsen**: Reicht die Höchstzahl der Aufträge je Nachricht (so gebaut,
-  V-32), oder soll es für Orchestratoren im Chat zusätzlich ein Credit-Limit je Nachricht geben?
+  V-32), oder soll es für Orchestratoren im Chat zusätzlich ein Credit-Limit je Nachricht geben? Seit
+  E-117 (Verschachteln) wichtiger: Jede Ebene hat ihre eigene Höchstzahl (zwei Ebenen mit je 12 = bis zu
+  144 Aufträge). Reicht das, oder soll die Höchstzahl für den ganzen Baum unter einer Nachricht gelten?
+- **N4 – Sprachassistent wie jeder Agent (E-118)**: „Darf beauftragen“ hat er jetzt. Soll er auch
+  MCP-Server, Skills und Workflows bekommen? Dann bräuchten seine eigenen Tool-Aufrufe Freigaben im Chat,
+  während das Gespräch läuft, und er würde langsamer antworten (größerer Auftrag, mehr Tools).
 
 - **W4 – Vorschläge V-38 bis V-44** (Lücken geschlossen, 06-entscheidungen): Arbeitsordner je Aufgabe,
   lesbare Argumente im Postfach, Übergabenotiz, Grenzen für Anhänge, Hintergrund-

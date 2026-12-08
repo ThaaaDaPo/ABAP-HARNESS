@@ -42,12 +42,12 @@ const postfach = new PostfachDienst(db, chat, aufrufer);
 richteOrdnerEin(einstellungen.workflowOrdner, beispiele());
 const workflows = new WorkflowDienst(db, einstellungen.workflowOrdner, chat, aufrufer);
 // Orchestratoren im Chat: agent_beauftragen für Agenten, die andere beauftragen dürfen
-new ChatAuftraege(db, chat);
+const auftraege = new ChatAuftraege(db, chat);
 const zeitsteuerung = new Zeitsteuerung(workflows.zeitplanQuelle());
 // Vergleich und Rückgängig für Änderungen des ADT-MCP im Chat
 const aenderungen = new AenderungenDienst(db, einstellungen, chat, aufrufer);
 // Sprechen im Chat: Erkennung und Stimme lokal; fehlende Modelle lädt die App beim Start im Hintergrund.
-const sprache = new SprachDienst(db, laufzeit, einstellungen, chat, postfach);
+const sprache = new SprachDienst(db, laufzeit, einstellungen, chat, postfach, auftraege);
 sprache.ladeModelleImHintergrund();
 const { app, vite } = await erstelleHttpServer(
   einstellungen,

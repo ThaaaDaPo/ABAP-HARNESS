@@ -66,7 +66,10 @@ Sprachassistenten im Panel, sein fest Eingebautes auf der Agenten-Seite, Hinweis
 Nachricht – alles, was die App von sich aus tut oder mitschickt, muss sichtbar sein. **Nachgebessert
 (E-115, E-116)**: Modell im Chat gilt auch für neue Chats; das Modell des Agenten nur, wenn er beauftragt
 wird (Sprachassistent, Orchestrator, Workflow – `server/chat/modell-regel.ts`); Sprachassistent kann den
-Agenten wechseln; erster ADT-Aufruf scheiterte (tote Verbindung zur App) – Wiederholen im ADT-MCP. Stand
+Agenten wechseln; erster ADT-Aufruf scheiterte (tote Verbindung zur App) – Wiederholen im ADT-MCP. **Am Abend (E-117,
+E-118)**: Orchestratoren lassen sich verschachteln (nur Kreise gesperrt, im Chat und im Workflow);
+der Sprachassistent hat „Darf beauftragen“ und erteilt Aufträge, ohne zu warten (Ergebnis als Meldung);
+Sprechpause verlor Gesagtes – jetzt geht Unbeantwortetes mit der nächsten Äußerung mit. Fragen W3, N4. Stand
 und Abnahme in [docs/14-oberflaeche-neu.md](docs/14-oberflaeche-neu.md).
 Stand, Erkenntnisse und bekannte Lücken in
 [docs/08-phase-1.md](docs/08-phase-1.md).

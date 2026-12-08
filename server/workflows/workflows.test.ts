@@ -17,6 +17,7 @@ import { setzeRegel, standardTool } from "../datenbank/tool-regeln.ts";
 import { holeLauf, holeSchritte } from "../datenbank/workflow-laeufe.ts";
 import type { SitzungsEinstellungen } from "../laufzeit/laufzeit.ts";
 import { aufbauen, warteBis, type Verhalten } from "../testhilfe.ts";
+import { ablaufDesLaufs } from "../ablauf/lauf-ablauf.ts";
 import { ChatDienst } from "../chat/chat-dienst.ts";
 import { abonniere, uebersichtKanal } from "../chat/live-verteiler.ts";
 import { SimulationsLaufzeit } from "../laufzeit/simulation/simulation.ts";
@@ -412,6 +413,88 @@ test("Orchestrator: beauftragt selbst, bekommt Ergebnisse zurück, Limit greift,
   ]);
   assert.equal(auftraege[0].aufgabeId, auftraege[3].aufgabeId, "derselbe Agent arbeitet in seiner Sitzung weiter");
   assert.notEqual(auftraege[0].aufgabeId, auftraege[1].aufgabeId);
+});
+
+test("Orchestrator verschachtelt (E-117): beauftragter Orchestrator beauftragt weiter, ohne Kreis; eigene Höchstzahl je Auftrag; Baum eine Ebene tiefer", async () => {
+  const antworten: Record<string, string[]> = {};
+  const { db, lege, lauf, schritte, sitzungsStarts, agentAnlegen } = await mitWorkflows(async (_text, sitzung, m) => {
+    const beauftrage = sitzung.plattformTools.find((t) => t.name === "agent_beauftragen");
+    const merke = (antwort: string) => (antworten[sitzung.agentName] ??= []).push(antwort);
+    if (sitzung.agentName === "Leitung") {
+      merke(await beauftrage!.fuehreAus({ agent: "unter", auftrag: "Kümmere dich um das Modul." }));
+      return antworte(m, "Projekt fertig.");
+    }
+    if (sitzung.agentName === "Unterleitung") {
+      merke(await beauftrage!.fuehreAus({ agent: "leitung", auftrag: "Mach du." }));
+      for (const auftrag of ["Teil 1", "Teil 2"]) merke(await beauftrage!.fuehreAus({ agent: "entwickler", auftrag }));
+      return antworte(m, "Modul fertig.");
+    }
+    antworte(m, "Code steht.");
+  });
+  agentAnlegen("entwickler", "Entwickler");
+  agentAnlegen("leitung", "Leitung", ["unter"]);
+  // Die Leitung steht auch auf ihrer Liste – im Lauf darunter aber nicht zur Wahl (Kreis)
+  agentAnlegen("unter", "Unterleitung", ["entwickler", "leitung"], 1);
+  lege("verschachtelt", { knoten: [start(), orchestrator("orch", "leitung"), output("aus", "orch")], kanten: kette("start", "orch", "aus") });
+  const ergebnis = await lauf("verschachtelt");
+  assert.equal(ergebnis.status, "erfolgreich", ergebnis.fehler ?? "");
+
+  assert.match(antworten.Unterleitung[0], /Fehler: „leitung“ ist kein verfügbarer Agent\. Möglich: entwickler\./);
+  assert.match(antworten.Unterleitung[1], /^Ergebnis von Entwickler \(Auftrag #1\):\nCode steht\.$/);
+  assert.match(antworten.Unterleitung[2], /Limit von 1 Aufträgen ist erreicht/, "eigene Höchstzahl, je Auftrag");
+  assert.match(antworten.Leitung[0], /^Ergebnis von Unterleitung \(Auftrag #1\):\nModul fertig\.$/);
+
+  // Die Unterleitung ist Beauftragte und Orchestrator zugleich
+  const unter = sitzungsStarts.find((s) => s.agentName === "Unterleitung")!;
+  assert.match(unter.auftrag, /im Auftrag eines Orchestrators[\s\S]*Du kannst andere Agenten[\s\S]*höchstens 1 Aufträge für diesen Auftrag/);
+  const werkzeug = unter.plattformTools.find((t) => t.name === "agent_beauftragen")!;
+  assert.deepEqual((werkzeug.parameter as any).properties.agent.enum, ["entwickler"]);
+  assert.ok(!sitzungsStarts.find((s) => s.agentName === "Entwickler")!.plattformTools.some((t) => t.name === "agent_beauftragen"));
+
+  const auftraege = schritte(ergebnis.nr).filter((s) => s.typ === "auftrag");
+  assert.deepEqual(auftraege.map((a) => [a.schluessel, a.name, a.ebene, a.status]), [
+    ["orch/auftrag1", "Unterleitung", 1, "fertig"],
+    ["orch/auftrag1/auftrag1", "Entwickler", 2, "fertig"],
+  ]);
+  const baum = ablaufDesLaufs(db, ergebnis.nr);
+  const auftragOben = baum.find((k) => k.titel === "orch")!.kinder.filter((k) => k.art === "auftrag");
+  assert.deepEqual(auftragOben.map((k) => k.titel), ["Auftrag #1 → Unterleitung"]);
+  assert.deepEqual(auftragOben[0].kinder.filter((k) => k.art === "auftrag").map((k) => k.titel), ["Auftrag #1 → Entwickler"]);
+});
+
+test("Orchestrator verschachtelt nach Neustart: Der unterbrochene Auftrag ganz unten wird zu Ende gebracht, darüber geht es in den Sitzungen weiter", async () => {
+  const erst = await mitWorkflows(async (_text, sitzung, m) => {
+    const beauftrage = sitzung.plattformTools.find((t) => t.name === "agent_beauftragen");
+    if (sitzung.agentName === "Leitung") return void (await beauftrage!.fuehreAus({ agent: "unter", auftrag: "Kümmere dich um die Doku." }));
+    if (sitzung.agentName === "Unterleitung") return void (await beauftrage!.fuehreAus({ agent: "entwickler", auftrag: "Lege die Doku an." }));
+    await sitzung.gateway.vorAufruf(seite, { bereich: "ABAP", titel: "Verschachtelt-Neustart", inhalt: "x" });
+    antworte(m, "angelegt");
+  });
+  erst.agentAnlegen("entwickler", "Entwickler");
+  erst.agentAnlegen("unter", "Unterleitung", ["entwickler"]);
+  erst.agentAnlegen("leitung", "Leitung", ["unter"]);
+  erst.lege("verschachteltneu", { knoten: [start(), orchestrator("orch", "leitung"), output("aus", "orch")], kanten: kette("start", "orch", "aus") });
+  const { nr } = erst.starte("verschachteltneu");
+  await warteBis(() => holeEintraegeDesLaufs(erst.db, nr).some((e) => e.status === "offen"));
+  const vorschlag = holeEintraegeDesLaufs(erst.db, nr)[0].nr;
+
+  const nachrichten: [string, string][] = [];
+  const neu = await mitWorkflows(async (text, sitzung, m) => {
+    nachrichten.push([sitzung.agentName, text]);
+    if (sitzung.agentName === "Leitung") return antworte(m, "Alles erledigt.");
+    if (sitzung.agentName === "Unterleitung") return antworte(m, "Doku erledigt.");
+    antworte(m, "Doku liegt an.");
+  }, erst.ordner);
+  neu.dienst.raeumeNachNeustartAuf();
+  neu.dienst.fortsetzen(nr);
+  await warteBis(() => holeLauf(neu.db, nr)?.status === "wartet");
+  await neu.postfach.freigeben(vorschlag);
+  const ende = await neu.dienst.warteAufEnde(nr);
+  assert.equal(ende.status, "erfolgreich", ende.fehler ?? "");
+  assert.deepEqual(nachrichten.map(([wer]) => wer), ["Entwickler", "Unterleitung", "Leitung"], "von unten nach oben, je einmal");
+  assert.match(nachrichten[1][1], /Auftrag #1 an Entwickler war unterbrochen und wurde jetzt zu Ende gebracht[\s\S]*Doku liegt an\./);
+  assert.match(nachrichten[2][1], /Auftrag #1 an Unterleitung war unterbrochen und wurde jetzt zu Ende gebracht[\s\S]*Doku erledigt\./);
+  assert.equal(neu.schritte(nr).filter((s) => s.typ === "auftrag").length, 2);
 });
 
 test("Orchestrator: Mehrere Aufträge in einer Antwort laufen gleichzeitig, jeder in eigener Sitzung, gezählt ohne Doppel", async () => {

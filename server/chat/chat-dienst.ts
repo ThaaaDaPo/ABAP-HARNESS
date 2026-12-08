@@ -16,7 +16,7 @@
 // Aufträge im Chat: Ein Orchestrator (Agent, der andere beauftragen darf) gibt Agenten Aufträge. Jeder
 // beauftragte Agent arbeitet als eigene Aufgabe mit Herkunft "auftrag"; seine Freigaben erscheinen im
 // Chat des Orchestrators und werden wie im Workflow behandelt (Ablehnen → er reagiert selbst). Bricht
-// David den Chat ab oder löscht ihn, gilt das auch für die beauftragten Agenten.
+// David den Chat ab oder löscht ihn, gilt das auch für die beauftragten Agenten – verschachtelt bis unten.
 import { randomUUID } from "node:crypto";
 import type { AufgabenStatus, Ereignis, ModellInfo, ModellWahl } from "../../gemeinsam/typen.ts";
 import { holeAgent, standardAgentId } from "../datenbank/agenten.ts";
@@ -60,6 +60,8 @@ export interface ChatErgaenzung {
   sitzungsVorgaben?(aufgabe: aufgaben.AufgabeIntern): SitzungsVorgaben | null;
   /** Der Status einer Aufgabe hat sich geändert (z. B. wartet auf David) */
   statusGeaendert?(aufgabeId: string, status: AufgabenStatus): void;
+  /** Aufgaben, die diese beauftragt hat (verschachtelte Aufträge) – beim Abbrechen halten sie mit an */
+  beauftragteVon?(aufgabeId: string): string[];
 }
 
 export interface SitzungsVorgaben {
@@ -394,10 +396,15 @@ export class ChatDienst {
 
   /** Hält den Agenten an oder nimmt die Aufgabe aus der Warteschlange. Im Verlauf bleibt ein Hinweis. */
   async brecheAb(aufgabeId: string): Promise<void> {
+    // Beauftragte Agenten halten zuerst an – sonst arbeiten sie ohne ihren Auftraggeber weiter. Beim Chat
+    // alle seine Aufträge (auch die des Sprachassistenten), bei einem beauftragten Orchestrator seine.
+    const beauftragte = new Set([
+      ...aufgaben.holeAuftraegeDesChats(this.db, aufgabeId).map((a) => a.id),
+      ...this.ergaenzungen.flatMap((e) => e.beauftragteVon?.(aufgabeId) ?? []),
+    ]);
     if (this.laufend.has(aufgabeId)) {
       this.melde(aufgabeId, { art: "abbruch", text: "Von dir abgebrochen." });
-      // Beauftragte Agenten dieses Chats halten zuerst an – sonst arbeiten sie ohne Orchestrator weiter
-      for (const auftrag of aufgaben.holeAuftraegeDesChats(this.db, aufgabeId)) if (this.laufend.has(auftrag.id)) await this.brecheAb(auftrag.id);
+      for (const id of beauftragte) if (this.laufend.has(id)) await this.brecheAb(id);
       // Wartet ein Aufruf auf David, gilt er als verworfen – sonst bliebe er hängen. Auch Aufrufe dieser
       // Aufgabe, über die in einem anderen Chat entschieden wird (einzeln abgebrochener Agent, V-37).
       const wartend = new Set([...this.entscheidungen.vonAufgabe(aufgabeId), ...this.entscheidungen.vonHerkunft(aufgabeId)]);
@@ -405,6 +412,7 @@ export class ChatDienst {
       await this.sitzungen.get(aufgabeId)?.abbrechen();
       return;
     }
+    for (const id of beauftragte) if (this.laufend.has(id)) await this.brecheAb(id);
     if (warteschlange.stehtAn(this.db, aufgabeId)) this.melde(aufgabeId, { art: "abbruch", text: "Aus der Warteschlange genommen." });
     warteschlange.entferne(this.db, aufgabeId);
     this.aktualisiereStatus(aufgabeId);

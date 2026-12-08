@@ -81,7 +81,9 @@ bearbeitet, steht über dem Chat und lässt sich jederzeit wechseln.
 Unter **Darf beauftragen** hakt man Agenten an, die dieser Agent beauftragen darf – dann ist er ein
 **Orchestrator**: Im Chat gibt er anderen Agenten Aufträge (je Auftrag eine Karte mit Stand,
 Ergebnis und Verlauf; Freigaben der Beauftragten erscheinen im selben Chat), und im Workflow passt er
-in den Orchestrator-Baustein. Die Höchstzahl der Aufträge gilt im Chat je Nachricht.
+in den Orchestrator-Baustein. Die Höchstzahl der Aufträge gilt im Chat je Nachricht. Orchestratoren
+lassen sich ebenfalls beauftragen und beauftragen dann weiter; nur Kreise sperrt die App. Auch der
+Sprachassistent hat „Darf beauftragen“: Er gibt angehakten Agenten aus dem Gespräch heraus Aufträge.
 
 ### ABAP entwickeln (ADT-MCP)
 

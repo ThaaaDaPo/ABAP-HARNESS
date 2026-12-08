@@ -2,10 +2,14 @@
 // des Chats weiter (der kann ein Orchestrator sein und selbst andere beauftragen), den Stand fragt er ab,
 // und über Freigaben und Rückfragen entscheidet er nur auf Davids ausdrückliches Wort.
 // Den Agenten des Chats kann er wechseln (wie die Auswahl im Chat), damit es weitergeht, wenn der falsche dran ist.
+// Darf er beauftragen (Agenten-Seite, E-118), gibt er angehakten Agenten – z. B. einem Orchestrator – direkt
+// Aufträge (agent_beauftragen). Er wartet nicht darauf; das Ergebnis meldet ihm die App.
 // Alles geht über dieselben Wege wie die Knöpfe im Chat – es gibt keine Abkürzung am Postfach vorbei.
 // Sichtbar ist alles: Jeder Aufruf steht im Sprach-Panel, die Werkzeuge selbst auf der Agenten-Seite.
 import { stelleDar } from "../../gemeinsam/argumente-darstellung.ts";
 import type { SprachWerkzeugInfo } from "../../gemeinsam/typen.ts";
+import { auftragsWerkzeug, beauftragbareAgenten } from "../beauftragung/beauftragung.ts";
+import type { AuftragsAusgang, ChatAuftraege } from "../beauftragung/chat-auftraege.ts";
 import type { ChatDienst } from "../chat/chat-dienst.ts";
 import { holeAgent, holeAlleAgenten } from "../datenbank/agenten.ts";
 import * as aufgaben from "../datenbank/aufgaben.ts";
@@ -200,7 +204,7 @@ export function erstelleSprachWerkzeuge(k: SprachWerkzeugKontext): PlattformTool
     },
     {
       name: "agent_anhalten",
-      beschreibung: "Hält den Agenten des Chats an (bricht seine laufende Arbeit ab). Nur auf ausdrücklichen Wunsch des Nutzers.",
+      beschreibung: "Hält den Agenten des Chats an (bricht seine laufende Arbeit ab), dazu Aufträge, die du mit agent_beauftragen erteilt hast. Nur auf ausdrücklichen Wunsch des Nutzers.",
       parameter: { type: "object", properties: {} },
       async fuehreAus() {
         await k.chat.brecheAb(k.aufgabeId);
@@ -210,7 +214,54 @@ export function erstelleSprachWerkzeuge(k: SprachWerkzeugKontext): PlattformTool
   ];
 }
 
+export interface SprachAuftragsKontext {
+  db: Datenbank;
+  auftraege: ChatAuftraege;
+  aufgabeId: string;
+  /** Nummer der laufenden Runde – die Höchstzahl gilt je Äußerung */
+  runde: () => number;
+  /** Der Auftrag ist zu Ende: Die App meldet es dem Sprachassistenten */
+  ergebnis: (agentName: string, nr: number, ausgang: AuftragsAusgang) => void;
+}
+
+const sprachAuftragsText =
+  "Gibt einem bestimmten Agenten einen eigenen Auftrag – zusätzlich zum Agenten des Chats, z. B. einem Orchestrator, der weitere Agenten beauftragt. " +
+  "Formuliere den Auftrag vollständig, mit allen Angaben des Nutzers – der Agent kennt nur diesen Auftrag. Der Auftrag erscheint im Chat. " +
+  "Kehrt sofort zurück; wenn der Agent fertig ist, bekommst du eine Meldung der App mit seinem Ergebnis. Freigaben darin erscheinen im Chat und werden dir gemeldet.";
+
+/**
+ * agent_beauftragen für den Sprachassistenten (E-118) – nur, wenn er Agenten beauftragen darf. Wie beim
+ * Orchestrator, aber ohne Warten: Der Auftrag läuft im Chat, das Ergebnis kommt als Meldung der App.
+ */
+export function sprachAuftragsWerkzeug(k: SprachAuftragsKontext): PlattformTool | null {
+  const sprache = holeAgent(k.db, sprachAgentId);
+  const agenten = sprache ? beauftragbareAgenten(k.db, sprache) : [];
+  if (!sprache || agenten.length === 0) return null;
+  let zaehler = { runde: -1, anzahl: 0 };
+  return auftragsWerkzeug({
+    agenten,
+    max: sprache.maxAuftraege,
+    beschreibung: sprachAuftragsText,
+    bisher: () => (zaehler.runde === k.runde() ? zaehler.anzahl : 0),
+    async erledige(agent, auftrag, nr) {
+      const laeuft = k.auftraege.beauftrageAusGespraech(k.aufgabeId, agent, auftrag, nr);
+      zaehler = { runde: k.runde(), anzahl: nr };
+      void laeuft.then((ausgang) => k.ergebnis(agent.name, nr, ausgang));
+      return `Auftrag #${nr} an ${agent.name} erteilt. Er arbeitet daran; du bekommst eine Meldung, wenn er fertig ist oder etwas braucht.`;
+    },
+  });
+}
+
 /** Name, Beschreibung und Argumente der Werkzeuge – für die Agenten-Seite. Ausgeführt wird dabei nichts. */
 export function sprachWerkzeugInfos(): SprachWerkzeugInfo[] {
-  return erstelleSprachWerkzeuge({} as SprachWerkzeugKontext).map(({ name, beschreibung, parameter }) => ({ name, beschreibung, parameter }));
+  const feste = erstelleSprachWerkzeuge({} as SprachWerkzeugKontext).map(({ name, beschreibung, parameter }) => ({ name, beschreibung, parameter }));
+  const beauftragen = auftragsWerkzeug({ agenten: [], max: 0, beschreibung: sprachAuftragsText, bisher: () => 0, erledige: async () => "" });
+  return [
+    ...feste,
+    {
+      name: beauftragen.name,
+      beschreibung: `Nur, wenn unter „Darf beauftragen“ Agenten angehakt sind – dahinter steht dann ihre Liste. ${sprachAuftragsText}`,
+      parameter: beauftragen.parameter,
+    },
+  ];
 }

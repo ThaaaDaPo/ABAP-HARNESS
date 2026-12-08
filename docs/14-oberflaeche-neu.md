@@ -207,6 +207,67 @@ Regeln nennen ab der nächsten Äußerung den neuen Agenten. Nicht ungefragt, ni
 
 Siehe [09-phase-3](09-phase-3.md), „Befunde vom Firmenrechner“ (2026-12-08).
 
+## Verschachteln, Sprachassistent beauftragt, Sprechpause (2026-12-08, E-117, E-118)
+
+### Orchestrator beauftragt Orchestrator (E-117)
+
+Davids Frage: Warum kann ein Orchestrator keinen anderen beauftragen? Das war eine Vorsicht aus E-91
+(Kreise, Kosten, Übersicht), keine technische Grenze. Jetzt entscheidet allein der Haken unter „Darf
+beauftragen“:
+
+- Angehakte Orchestratoren stehen zur Wahl; beauftragt, bekommen sie `agent_beauftragen` mit ihrer
+  eigenen Liste und Höchstzahl (als Beauftragter **je Auftrag**) und den Zusatz „Du kannst andere
+  Agenten beauftragen …“ hinter dem Text für Beauftragte.
+- **Kreise** sperrt die App: Wer in der Auftragskette schon weiter oben arbeitet, wird darunter nicht
+  beauftragt („Nicht beauftragt: … arbeitet in dieser Auftragskette schon weiter oben“; im Workflow
+  steht er gar nicht erst in der Liste). Der abgelehnte Versuch zählt nicht als Auftrag.
+- **Chat**: Alle Aufgaben gehören zum Chat (Freigaben und Rückfragen dort). `auftrag_start/-ende` steht
+  im Verlauf des Auftraggebers; der Ablauf-Baum hängt die Aufträge eines beauftragten Orchestrators
+  unter dessen Auftrag. Abbrechen des Chats oder eines Auftrags hält alles darunter mit an.
+- **Workflow**: Aufträge eine Ebene tiefer im Protokoll (`orch/auftrag1/auftrag2`), im Baum darunter;
+  Abbrechen eines Auftrags nimmt seine Unteraufträge mit; Fortsetzen nach Neustart bringt die Kette von
+  unten nach oben zu Ende.
+- Agenten-Seite: Orchestratoren sind nicht mehr gesperrt, sondern mit „Orchestrator – beauftragt selbst
+  weiter“ markiert; beauftragt er auch den Agenten, den man gerade bearbeitet, steht dabei, dass die App
+  diesen Rückweg sperrt.
+- Code: [beauftragung.ts](../server/beauftragung/beauftragung.ts) (Kette, Kreis), [chat-auftraege.ts](../server/beauftragung/chat-auftraege.ts),
+  [orchestrator.ts](../server/workflows/ausfuehrer/orchestrator.ts) (`beauftragung` je Ebene),
+  [chat-ablauf.ts](../server/ablauf/chat-ablauf.ts), `holeAuftraege` liefert nur die eigenen Aufträge.
+
+Hinweis zu den Kosten: Jede Ebene hat ihre eigene Höchstzahl – zwei Ebenen mit je 12 sind bis zu 144
+Aufträge. Eine Grenze für den ganzen Baum gibt es (noch) nicht; Davids Entscheidung, ob nötig.
+
+### Sprachassistent darf beauftragen (E-118)
+
+Davids Wunsch: den Sprachassistenten behandeln wie jeden Agenten, nur dass er spricht. Erster Schritt:
+
+- Agenten-Seite → Sprachassistent → **Darf beauftragen** (wie bei allen, Höchstzahl je Äußerung). Ist
+  etwas angehakt, bekommt er `agent_beauftragen` und eine Regel dazu (beides unter „Fest eingebaut“).
+- Er **wartet nicht**: Das Werkzeug kehrt sofort zurück. Im Chat beginnt eine eigene Runde „Auftrag an
+  …: …“ (per Sprache markiert), darunter der Ablauf-Baum. Freigaben erscheinen im Chat, der
+  Sprachassistent sagt sie an. Ist der Auftrag zu Ende, bekommt er eine „[Meldung der App]“ mit dem
+  Ergebnis und fasst es zusammen.
+- Solange der Agent des Chats arbeitet, lehnt das Werkzeug ab (sonst geriete dessen Antwort in die
+  Runde des Auftrags). `agent_anhalten` hält auch seine Aufträge an.
+- „Der Agent ist fertig“ meldet die App nur noch, wenn der Agent des Chats wirklich gearbeitet hat –
+  nicht, wenn nur ein Auftrag des Sprachassistenten auf eine Freigabe wartete.
+- **Offen (Frage an David)**: MCP-Server, Skills und Workflows bekommt er weiterhin nicht. Sollen auch die
+  frei wählbar sein? Dann bräuchten seine eigenen Tool-Aufrufe Freigaben im Chat, während er spricht.
+
+### Sprechpause: Gesagtes ging verloren
+
+Befund (David): Sagt man etwas, macht eine Pause und spricht weiter, bevor er antwortet, fehlte ein
+Teil. Ursache: Nach 0,6 s Stille gilt eine Äußerung als fertig und die Runde startet. Spricht David
+weiter, bricht die App diese Runde ab – auch wenn noch keine Antwort begonnen hatte. Die neue Runde
+schickte nur den neuen Teil; der erste war weg (bei einem Geräusch statt Sprache sogar alles).
+
+Jetzt ([gespraech.ts](../server/sprache/gespraech.ts)): Erkanntes bleibt „unbeantwortet“, bis das Modell zu
+schreiben oder ein Werkzeug aufzurufen beginnt. Die nächste Äußerung geht **zusammen** mit dem
+Unbeantworteten an das Modell; im Sprach-Panel steht „Davor Gesagtes mitgeschickt“. War es nur ein
+Geräusch, holt die App die Antwort nach („Noch unbeantwortet – jetzt beantwortet“). Hatte die Antwort
+schon begonnen, geht nichts doppelt (sonst würde z. B. ein Auftrag zweimal erteilt). Auch eine
+unterbrochene Runde zeigt jetzt, was erkannt wurde.
+
 ## Aufbau der Oberfläche (neu und geändert)
 
 | Datei | Aufgabe |
@@ -226,7 +287,9 @@ CSS-Variablen (`@xyflow/react` 13 kennt kein `colorMode`).
 
 ## Getestet hier
 
-- `npm run typpruefung`, `npm test` (136 Tests; seit E-115/E-116 auch: Modell je Quelle der Nachricht,
+- `npm run typpruefung`, `npm test` (143 Tests; seit E-117/E-118 auch: Verschachteln im Chat und im
+  Workflow samt Kreis, Baum, Abbrechen und Fortsetzen nach Neustart, Aufträge des Sprachassistenten,
+  Sprechpause und nachgeholte Antwort; seit E-115/E-116 auch: Modell je Quelle der Nachricht,
   Vorgabe für neue Chats, Agent wechseln per Sprache, Wiederholen im ADT-MCP; seit E-114 auch: Werkzeug- und Mitgeschickt-Ereignisse,
   fest Eingebautes des Sprachassistenten, Hinweis unter der Nachricht; neu: Keep/Entwurf im ADT-MCP, Fragedialog,
   Denken/Absicht aus Copilot-Ereignissen, Meldungen im Gespräch, Werkzeuge des Sprachassistenten).
@@ -276,3 +339,14 @@ CSS-Variablen (`@xyflow/react` 13 kennt kein `colorMode`).
     …-Agenten“ → oben im Chat wechselt der Agent, und die nächste Aufgabe macht der neue?
 16. **Erster ADT-Aufruf**: App neu starten, neuer Chat, gleich eine ADT-Aufgabe → klappt der erste
     Aufruf ohne „nicht erreichbar“? (Wenn doch: Foto der Meldung, sie nennt jetzt den Grund.)
+17. **Verschachteln (E-117)**: Agent „Leitung“ darf „Unterleitung“ beauftragen, „Unterleitung“ darf
+    einen Entwickler-Agenten. Im Chat mit der Leitung eine größere Aufgabe geben → Baum zeigt „Auftrag
+    an Unterleitung“ und darunter „Auftrag an Entwickler“? Freigaben des Entwicklers im selben Chat?
+    Abbrechen hält alle an? Dasselbe im Orchestrator-Baustein eines Workflows. Foto vom Baum.
+18. **Sprachassistent beauftragt (E-118)**: Agenten-Seite → Sprachassistent → unter „Darf beauftragen“
+    die Leitung anhaken. Im Gespräch: „Gib der Leitung den Auftrag …“ → sagt er sofort, dass sie
+    daran arbeitet? Im Chat eine Runde „Auftrag an Leitung: …“ mit Baum? Sagt er das Ergebnis an, wenn
+    sie fertig ist (und Freigaben dazwischen)?
+19. **Sprechpause**: Einen Satz sagen, kurz Pause (eine Sekunde), weitersprechen, bevor er antwortet →
+    antwortet er auf beides? Im Sprach-Panel „Davor Gesagtes mitgeschickt“? Auch mit Räuspern in der
+    Pause.
