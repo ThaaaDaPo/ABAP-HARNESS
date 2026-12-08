@@ -61,7 +61,13 @@ Entwürfe; `mcp/adt/behalten.ts`), **Fragedialog** (`rueckfrage_stellen` mit `fr
 Effort (Regler)/Context Window (Umschalter) unter dem Eingabefeld; **Sprechen im Chat** statt eigener
 Seite – der Sprachassistent gibt Arbeit an den Agenten des Chats weiter und sagt Ergebnisse an
 (`server/sprache/sprach-werkzeuge.ts`). UI-Code unter `oberflaeche/komponenten/chat/`. Vorschläge V-45
-bis V-52 offen. Stand und Abnahme in [docs/14-oberflaeche-neu.md](docs/14-oberflaeche-neu.md).
+bis V-52 offen. **Keine versteckten Funktionen (E-114)**: Werkzeug-Aufrufe und Meldungen des
+Sprachassistenten im Panel, sein fest Eingebautes auf der Agenten-Seite, Hinweise der App unter der
+Nachricht – alles, was die App von sich aus tut oder mitschickt, muss sichtbar sein. **Nachgebessert
+(E-115, E-116)**: Modell im Chat gilt auch für neue Chats; das Modell des Agenten nur, wenn er beauftragt
+wird (Sprachassistent, Orchestrator, Workflow – `server/chat/modell-regel.ts`); Sprachassistent kann den
+Agenten wechseln; erster ADT-Aufruf scheiterte (tote Verbindung zur App) – Wiederholen im ADT-MCP. Stand
+und Abnahme in [docs/14-oberflaeche-neu.md](docs/14-oberflaeche-neu.md).
 Stand, Erkenntnisse und bekannte Lücken in
 [docs/08-phase-1.md](docs/08-phase-1.md).
 Aufbau des Codes: [README.md](README.md).

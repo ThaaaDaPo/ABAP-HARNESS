@@ -20,6 +20,20 @@ import { Markdown } from "./Markdown.tsx";
 import { PostfachKarte, type PostfachAktionen } from "./PostfachKarte.tsx";
 import { Zeichen } from "./Zeichen.tsx";
 
+/** Was die App vor Davids Nachricht an den Agenten gehängt hat – aufklappbar, damit nichts verborgen bleibt */
+function Mitgeschickt({ hinweis, notiz }: { hinweis: string; notiz: string }) {
+  const teile = [hinweis && "Hinweis der App", notiz && "Übergabenotiz"].filter(Boolean).join(" und ");
+  return (
+    <details className="mitgeschickt">
+      <summary>
+        <Zeichen name="info" groesse={12} /> Die App hat dem Agenten dazu mitgeschickt: {teile}
+      </summary>
+      {hinweis && <pre>{`[Hinweis der App: ${hinweis}]`}</pre>}
+      {notiz && <pre>{notiz}</pre>}
+    </details>
+  );
+}
+
 interface Eigenschaften {
   aufgabeId: string;
   ereignisse: AnzeigeEreignis[];
@@ -89,6 +103,11 @@ function Fusszeile({ runde, text }: { runde: Runde; text: string | null }) {
     <div className="antwort-fuss">
       {text && <KopierKnopf text={text} titel="Antwort kopieren" />}
       {teile.length > 0 && <span>{teile.join(" · ")}</span>}
+      {runde.modellVomAgenten && (
+        <span title="Beauftragt (z. B. vom Sprachassistenten): Der Agent arbeitet dann mit dem Modell aus seinen Einstellungen, nicht mit der Wahl des Chats.">
+          Modell des Agenten
+        </span>
+      )}
       {runde.verbrauch && runde.verbrauch.aufrufe > 0 && <span title="Verbrauch dieser Nachricht, laut Copilot">{verbrauchText(runde.verbrauch)}</span>}
     </div>
   );
@@ -149,6 +168,9 @@ export function Verlauf(e: Eigenschaften) {
                     {runde.nutzer.text}
                     {runde.nutzer.dateien && runde.nutzer.dateien.length > 0 && <Dateien aufgabeId={aufgabeId} dateien={runde.nutzer.dateien} />}
                   </div>
+                  {runde.mitgeschickt.map((m, j) => (
+                    <Mitgeschickt key={j} hinweis={m.hinweis} notiz={m.notiz} />
+                  ))}
                 </div>
               )}
 

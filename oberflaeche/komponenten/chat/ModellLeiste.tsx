@@ -1,8 +1,8 @@
 // Unter dem Eingabefeld (E-111): Modell, Thinking Effort als Schieberegler und Context Window als
 // Umschalter. Angeboten wird nur, was das Modell kann – ohne Denkstufen kein Regler, ohne langen
-// Kontext kein Umschalter. Steht der Chat auf dem Standard des Agenten, gelten dessen Werte; wer den
-// Regler bewegt, legt das Modell des Agenten für diesen Chat fest (E-51: gilt ab der nächsten Nachricht).
-import type { Agent, ModellInfo, ModellWahl as Wahl } from "../../../gemeinsam/typen.ts";
+// Kontext kein Umschalter. Gilt ab der nächsten Nachricht (E-51). Die Wahl übernimmt jeder neue Chat, bis
+// David sie ändert; das Modell des Agenten gilt nur, wenn er beauftragt wird (E-115).
+import type { ModellInfo, ModellWahl as Wahl } from "../../../gemeinsam/typen.ts";
 import { Zeichen } from "../Zeichen.tsx";
 
 /** Die Stufen kommen vom SDK auf Englisch. */
@@ -25,16 +25,12 @@ export function kontextKurz(tokens: number | null): string {
 interface Eigenschaften {
   modelle: ModellInfo[];
   wahl: Wahl;
-  agent: Agent | undefined;
   aendere: (wahl: Wahl) => void;
   agentArbeitet: boolean;
 }
 
-export function ModellLeiste({ modelle, wahl, agent, aendere, agentArbeitet }: Eigenschaften) {
-  // Ohne eigene Wahl gilt, was beim Agenten eingestellt ist
-  const gilt: Wahl = wahl.modell ? wahl : (agent?.modellWahl ?? { modell: "", denkaufwand: "", kontext: "standard" });
+export function ModellLeiste({ modelle, wahl: gilt, aendere, agentArbeitet }: Eigenschaften) {
   const modell = modelle.find((m) => m.id === gilt.modell) ?? null;
-  const agentModell = modelle.find((m) => m.id === agent?.modellWahl.modell);
   const hinweis = agentArbeitet ? " – gilt ab der nächsten Nachricht" : "";
 
   function waehleModell(id: string) {
@@ -57,9 +53,9 @@ export function ModellLeiste({ modelle, wahl, agent, aendere, agentArbeitet }: E
 
   return (
     <div className="modell-leiste">
-      <label className="leiste-wahl" title={`Modell für diesen Chat${hinweis}`}>
-        <select value={wahl.modell} onChange={(e) => waehleModell(e.target.value)}>
-          <option value="">{agentModell ? `${agentModell.name} (Agent)` : "Automatisch (Agent)"}</option>
+      <label className="leiste-wahl" title={`Modell für diesen Chat – neue Chats übernehmen die Wahl${hinweis}. Beauftragte Agenten (z. B. vom Sprachassistenten) nehmen ihr eigenes Modell.`}>
+        <select value={gilt.modell} onChange={(e) => waehleModell(e.target.value)}>
+          <option value="">Automatisch</option>
           {modelle.map((m) => (
             <option key={m.id} value={m.id}>
               {m.name}

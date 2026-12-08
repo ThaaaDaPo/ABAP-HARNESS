@@ -273,3 +273,32 @@ test("Keep bei schon gespeicherten Änderungen aktiviert nur; Entwurf verwerfen 
   assert.match(fs.readFileSync(datei(klasse), "utf8"), /SELECT SINGLE kunnr/, "Stand vom System zurück");
   assert.deepEqual(findeEntwuerfe(workspaceOrdner), []);
 });
+
+test("App-Zugang: bricht eine Verbindung zur App ohne Antwort ab, versucht er es neu (erster ADT-Aufruf scheiterte)", async () => {
+  const http = await import("node:http");
+  const { AppZugang } = await import("./app-zugang.ts");
+  let anfragen = 0;
+  const server = http.createServer((anfrage, antwort) => {
+    anfragen++;
+    // Wie eine gerade von der App geschlossene Verbindung: ohne Antwort weg
+    if (anfragen === 1) return anfrage.socket.destroy();
+    antwort.setHeader("Content-Type", "application/json");
+    antwort.end(JSON.stringify({ gegenstelle: "simulation" }));
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const ordner = fs.mkdtempSync(path.join(os.tmpdir(), "zugang-"));
+  const datei = path.join(ordner, "zugang.json");
+  const { port } = server.address() as { port: number };
+  fs.writeFileSync(datei, JSON.stringify({ adresse: `http://127.0.0.1:${port}`, schluessel: "s" }));
+  try {
+    const konfiguration = await new AppZugang(datei).konfiguration();
+    assert.equal(konfiguration.gegenstelle, "simulation");
+    assert.equal(anfragen, 2);
+  } finally {
+    server.close();
+  }
+
+  // Läuft die App wirklich nicht, kommt nach den Versuchen eine Meldung mit dem Grund
+  fs.writeFileSync(datei, JSON.stringify({ adresse: `http://127.0.0.1:${port}`, schluessel: "s" }));
+  await assert.rejects(new AppZugang(datei).konfiguration(), /nicht erreichbar \(.+\)\. Läuft ABAP-HARNESS\?/);
+});

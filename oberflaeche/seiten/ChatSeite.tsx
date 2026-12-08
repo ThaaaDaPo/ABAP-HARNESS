@@ -211,8 +211,6 @@ export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf
     );
   }
 
-  const agent = agenten.find((a) => a.id === aufgabe?.agentId);
-
   return (
     <div className="chat-seite">
       <header className="chat-kopf">
@@ -268,7 +266,7 @@ export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf
           brecheAb={() => void api.brecheAb(chatId)}
           sprechen={{ aktiv: sprechen, umschalten: () => setSprechen(!sprechen) }}
           leiste={
-            aufgabe && <ModellLeiste modelle={modelle} wahl={aufgabe.modellWahl} agent={agent} aendere={(w) => void aendereModell(w)} agentArbeitet={status === "arbeitet"} />
+            aufgabe && <ModellLeiste modelle={modelle} wahl={aufgabe.modellWahl} aendere={(w) => void aendereModell(w)} agentArbeitet={status === "arbeitet"} />
           }
         />
         <div className="eingabe-fuss leise-text">Enter sendet · Umschalt+Enter neue Zeile · Dateien hineinziehen oder einfügen</div>

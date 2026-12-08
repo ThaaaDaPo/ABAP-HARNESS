@@ -174,6 +174,14 @@ Neu im Hauptprojekt, aber schon vom Prüfpaket über Nexus geladen: `abap-adt-ap
   bewährte Form (Name und URL, je Objekt); weitere inaktive Teile, die SAP nennt, werden mit SAPs
   eigenen Angaben nachaktiviert. **Danach geht es** (Rückmeldung David, 2026-11-25): Anlegen,
   Speichern und Aktivieren am echten System bestätigt.
+- 2026-12-08 (Rückmeldung David): Der **erste** ADT-Aufruf eines Chats scheiterte immer mit „Die App
+  ist unter http://127.0.0.1:4711 nicht erreichbar“, der zweite ging. Vermutete Ursache: Zwischen
+  der ersten Anfrage an die App (Konfiguration) und der zweiten (Cookie) lädt der ADT-MCP die
+  SAP-Bibliothek; das blockiert ihn einige Sekunden, die App schließt inzwischen die offen gehaltene
+  Verbindung (Node-Standard 5 s), und die zweite Anfrage läuft auf die tote Verbindung. Behoben
+  doppelt: [app-zugang.ts](../mcp/adt/app-zugang.ts) versucht es bei fehlender Antwort bis zu
+  dreimal (die Meldung nennt jetzt auch den Grund), und die App hält Verbindungen 65 s offen
+  ([start.ts](../server/start.ts)). Test bildet den Abbruch nach. **Am Firmenrechner zu bestätigen.**
 
 ## Abnahme ADT-MCP auf dem Firmenrechner
 

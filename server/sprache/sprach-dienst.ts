@@ -5,7 +5,7 @@
 // Der Verbrauch wird gespeichert (Seite „Verbrauch“, Agent „Sprachassistent“).
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import type { AufgabenStatus, Ereignis, Pruefung, SprachEreignis, SprachStatus } from "../../gemeinsam/typen.ts";
+import type { AufgabenStatus, Ereignis, Pruefung, SprachAgentInfo, SprachEreignis, SprachStatus } from "../../gemeinsam/typen.ts";
 import type { ChatDienst } from "../chat/chat-dienst.ts";
 import { aendereAgent, holeAgent } from "../datenbank/agenten.ts";
 import * as aufgaben from "../datenbank/aufgaben.ts";
@@ -21,7 +21,7 @@ import { ladeBausteine, type Bausteine } from "./bausteine.ts";
 import { Gespraech } from "./gespraech.ts";
 import { ModellLader } from "./modelle.ts";
 import { chatRegeln, schnellesModell, sprachAgentId } from "./sprach-agent.ts";
-import { erstelleSprachWerkzeuge, letzteAntwort, offeneEintraegeText, standText } from "./sprach-werkzeuge.ts";
+import { erstelleSprachWerkzeuge, letzteAntwort, offeneEintraegeText, sprachWerkzeugInfos, standText } from "./sprach-werkzeuge.ts";
 
 /** Merker in app_einstellungen: Das schnelle Modell wurde einmal vorgeschlagen, danach entscheidet David. */
 const modellVorgeschlagen = "sprache.modellVorgeschlagen";
@@ -111,13 +111,16 @@ export class SprachDienst {
     };
   }
 
-  /** Neues Gespräch im Chat: lädt beim ersten Mal die Modelle in den Speicher (ein paar Sekunden). */
-  async neuesGespraech(aufgabeId: string): Promise<string> {
+  /**
+   * Neues Gespräch im Chat: lädt beim ersten Mal die Modelle in den Speicher (ein paar Sekunden).
+   * `modellGesetzt`: Hat die App dabei ein schnelles Modell eingetragen, steht es hier – das Panel zeigt es an.
+   */
+  async neuesGespraech(aufgabeId: string): Promise<{ id: string; modellGesetzt: string | null }> {
     const chat = aufgaben.holeAufgabe(this.db, aufgabeId);
     if (!chat) throw new Fehler(404, "Chat nicht gefunden.");
     if (!this.lader.alleVorhanden()) throw new Fehler(409, "Die Modelle für Erkennung und Stimme fehlen noch.");
     const bausteine = await this.holeBausteine();
-    await this.schlageModellVor();
+    const modellGesetzt = await this.schlageModellVor();
 
     const id = randomUUID();
     const eintrag: GespraechsEintrag = {
@@ -149,7 +152,7 @@ export class SprachDienst {
     // Sitzung gleich aufbauen, damit die erste Antwort nicht darauf warten muss. Ein Fehler
     // (z. B. Copilot nicht angemeldet) zeigt sich bei der ersten Runde.
     this.sitzungFuer(id, eintrag, () => {}).catch(() => {});
-    return id;
+    return { id, modellGesetzt };
   }
 
   abonniere(id: string, abonnent: (ereignis: SprachEreignis) => void): () => void {
@@ -163,6 +166,21 @@ export class SprachDienst {
     const eintrag = this.gespraeche.get(id);
     if (!eintrag) throw new Fehler(404, "Gespräch nicht gefunden – bitte neu starten.");
     return eintrag.gespraech;
+  }
+
+  /** Was der Sprachassistent fest dazubekommt – für die Agenten-Seite. Muss zu chatStatusGeaendert passen. */
+  static agentInfo(): SprachAgentInfo {
+    return {
+      werkzeuge: sprachWerkzeugInfos(),
+      regeln: chatRegeln("{agent}"),
+      ersteAeusserung:
+        "Vor die erste Äußerung eines Gesprächs setzt die App den Stand des Chats: Status des Agenten, offene Freigaben und Rückfragen mit Nummer, die letzte Aufgabe und die letzte Antwort.",
+      meldungen: [
+        "Der Agent des Chats wartet auf eine Freigabe oder hat eine Rückfrage (je Eintrag einmal).",
+        "Der Agent ist fertig (mit seiner letzten Antwort zum Zusammenfassen).",
+        "Der Agent wurde abgebrochen.",
+      ],
+    };
   }
 
   /**
@@ -220,14 +238,15 @@ export class SprachDienst {
     return this.bausteine;
   }
 
-  /** Beim ersten Gespräch: schnelles Modell eintragen, wenn der Agent noch auf „automatisch“ steht. */
-  private async schlageModellVor(): Promise<void> {
+  /** Beim ersten Gespräch: schnelles Modell eintragen, wenn der Agent noch auf „automatisch“ steht. Gibt das Modell zurück. */
+  private async schlageModellVor(): Promise<string | null> {
     const bekannt = this.db.prepare(`SELECT 1 FROM app_einstellungen WHERE schluessel = ?`).get(modellVorgeschlagen);
-    if (bekannt) return;
+    if (bekannt) return null;
     const agent = holeAgent(this.db, sprachAgentId)!;
     const wahl = agent.modellWahl.modell ? null : schnellesModell(await this.laufzeit.modelle().catch(() => []));
     if (wahl) aendereAgent(this.db, agent.id, { ...agent, modellWahl: wahl });
     this.db.prepare(`INSERT INTO app_einstellungen (schluessel, wert) VALUES (?, 'true')`).run(modellVorgeschlagen);
+    return wahl?.modell ?? null;
   }
 
   /**
@@ -268,10 +287,6 @@ export class SprachDienst {
       chat: this.chat,
       postfach: this.postfach,
       aufgabeId: eintrag.aufgabeId,
-      melde: (ereignis) => {
-        for (const abonnent of eintrag.abonnenten) abonnent(ereignis);
-      },
-      runde: () => eintrag.gespraech.aktuelleRunde,
     });
     return {
       agentName: agent.name,

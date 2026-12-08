@@ -12,12 +12,46 @@ import { Wiedergabe } from "./wiedergabe.ts";
 export type AnzeigeZustand = "aus" | "startet" | GespraechsZustand | "spricht";
 
 export interface Beitrag {
-  /** „hinweis“: Übergabe an den Agenten oder Meldung der App */
-  rolle: "du" | "agent" | "hinweis";
+  /** „werkzeug“: Aufruf eines Werkzeugs; „hinweis“: Meldung der App oder was sie mitgeschickt hat */
+  rolle: "du" | "agent" | "hinweis" | "werkzeug";
   runde: number;
   text: string;
-  /** Messwerte oder Hinweis, klein darunter */
+  /** Messwerte oder Hinweis, klein daneben */
   info: string;
+  /** Aufklappbar: was genau ans Modell ging bzw. Argumente und Ergebnis eines Werkzeugs */
+  details?: string;
+  /** Nur bei Werkzeugen: Nummer des Aufrufs und Stand */
+  aufrufId?: string;
+  stand?: "laeuft" | "ok" | "fehler";
+}
+
+/** Werkzeuge des Sprachassistenten in Worten – der technische Name steht dahinter */
+const werkzeugText: Record<string, string> = {
+  an_agent_geben: "An den Agenten gegeben",
+  stand_abfragen: "Stand abgefragt",
+  entscheiden: "Entschieden",
+  agent_anhalten: "Agent angehalten",
+};
+
+function werkzeugBeitrag(e: Extract<SprachEreignis, { art: "werkzeug" }>): Beitrag {
+  const argumente = (e.argumente ?? {}) as Record<string, unknown>;
+  // Das Wichtigste gleich in der Zeile: der Auftrag bzw. was entschieden wurde
+  const kurz =
+    e.name === "an_agent_geben"
+      ? String(argumente.auftrag ?? "")
+      : e.name === "entscheiden"
+        ? `#${String(argumente.nr ?? "?")} ${String(argumente.entscheidung ?? "")}${argumente.text ? `: ${String(argumente.text)}` : ""}`
+        : "";
+  const details = [`Werkzeug: ${e.name}`, `Argumente: ${JSON.stringify(e.argumente ?? {}, null, 2)}`, e.ende ? `Ergebnis:\n${e.ende.ergebnis}` : "Läuft …"].join("\n\n");
+  return {
+    rolle: "werkzeug",
+    runde: e.runde,
+    text: `${werkzeugText[e.name] ?? e.name}${kurz ? `: ${kurz}` : ""}`,
+    info: e.ende ? (e.ende.erfolgreich ? "" : "fehlgeschlagen") : "läuft …",
+    details,
+    aufrufId: e.aufrufId,
+    stand: e.ende ? (e.ende.erfolgreich ? "ok" : "fehler") : "laeuft",
+  };
 }
 
 /** Nach dem Abspielen kurz weghören: Der Nachhall aus dem Lautsprecher wäre sonst eine „Äußerung“. */
@@ -100,11 +134,18 @@ export function useGespraech() {
         case "modell":
           setModell(ereignis.modell);
           break;
-        case "uebergeben":
-          setBeitraege((liste) => [...liste, { rolle: "hinweis", runde: ereignis.runde, text: `An den Agenten gegeben: ${ereignis.auftrag}`, info: "" }]);
+        case "werkzeug": {
+          const neu = werkzeugBeitrag(ereignis);
+          setBeitraege((liste) =>
+            liste.some((b) => b.aufrufId === ereignis.aufrufId) ? liste.map((b) => (b.aufrufId === ereignis.aufrufId ? neu : b)) : [...liste, neu],
+          );
           break;
+        }
         case "app_meldung":
-          setBeitraege((liste) => [...liste, { rolle: "hinweis", runde: ereignis.runde, text: ereignis.text, info: "" }]);
+          setBeitraege((liste) => [...liste, { rolle: "hinweis", runde: ereignis.runde, text: `Meldung der App: ${ereignis.text}`, info: "", details: ereignis.details }]);
+          break;
+        case "mitgeschickt":
+          setBeitraege((liste) => [...liste, { rolle: "hinweis", runde: ereignis.runde, text: ereignis.titel, info: "", details: ereignis.text }]);
           break;
         case "fehler":
           setFehler(ereignis.meldung);
@@ -179,6 +220,10 @@ export function useGespraech() {
       try {
         const neu = await api.starteGespraech(aufgabeId);
         id.current = neu.id;
+        if (neu.modellGesetzt) {
+          const text = `Die App hat für den Sprachassistenten das schnelle Modell ${neu.modellGesetzt} eingetragen (änderbar unter Einstellungen bzw. Agenten).`;
+          setBeitraege((liste) => [...liste, { rolle: "hinweis", runde: 0, text, info: "" }]);
+        }
         if (tempo !== 1) await api.setzeSprechTempo(neu.id, tempo);
         const live = new EventSource(api.gespraechLiveAdresse(neu.id));
         live.onmessage = (nachricht) => verarbeite(JSON.parse(nachricht.data));

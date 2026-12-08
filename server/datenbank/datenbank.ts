@@ -166,6 +166,8 @@ export function oeffneDatenbank(datenOrdner: string): Datenbank {
   ergaenzeSpalte(db, "mcp_server", "kopfzeilen", "TEXT NOT NULL DEFAULT '{}'");
   // Bilder, die mit einer eingereihten Nachricht ans Modell gehen (seit 2026-12-07, JSON-Liste absoluter Pfade)
   ergaenzeSpalte(db, "warteschlange", "bilder", "TEXT NOT NULL DEFAULT '[]'");
+  // Woher die Nachricht kommt: '' = von David im Chat, 'sprache' = vom Sprachassistenten (bestimmt das Modell, E-115)
+  ergaenzeSpalte(db, "warteschlange", "quelle", "TEXT NOT NULL DEFAULT ''");
   // weiter_nach_freigabe gehörte zum Weg ohne Warten (E-45) und wird nicht mehr benutzt; sie bleibt, damit alte Datenbanken passen.
   ergaenzeSpalte(db, "postfach", "weiter_nach_freigabe", "INTEGER NOT NULL DEFAULT 0");
   ergaenzeSpalte(db, "postfach", "antwort", "TEXT");

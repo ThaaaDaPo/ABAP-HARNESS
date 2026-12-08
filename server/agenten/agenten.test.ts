@@ -12,7 +12,7 @@ import { summeDerAufgabe, verbrauchsUebersicht } from "../datenbank/verbrauch.ts
 import { aufbauen, warteBis } from "../testhilfe.ts";
 import { kopiere, legeNeuenAn, loesche, pruefeEingabe } from "./agenten-dienst.ts";
 
-test("Agent im laufenden Chat wechseln: nächste Nachricht mit Auftrag, Servern und Modell des neuen Agenten", async () => {
+test("Agent im laufenden Chat wechseln: nächste Nachricht mit Auftrag und Servern des neuen Agenten, Modell des Chats", async () => {
   const { db, chat, sitzungsStarts, status } = aufbauen();
   const anderer = legeNeuenAn(db, {
     name: "Doku-Agent",
@@ -34,8 +34,8 @@ test("Agent im laufenden Chat wechseln: nächste Nachricht mit Auftrag, Servern 
   assert.equal(zweiter.agentName, "Doku-Agent");
   assert.equal(zweiter.auftrag, "Du schreibst Doku.");
   assert.deepEqual(zweiter.mcpServer, [], "der neue Agent hat keine Server");
-  // Ohne eigene Wahl im Chat gilt das Standardmodell des Agenten
-  assert.deepEqual([zweiter.modell, zweiter.denkaufwand], ["gross", "high"]);
+  // Im Chat gilt die Wahl des Chats, nicht das Modell des Agenten (E-115)
+  assert.deepEqual([zweiter.modell, zweiter.denkaufwand], ["", ""]);
   // Dieselbe Sitzung wird fortgesetzt, der Verlauf bleibt
   assert.equal(holeAufgabe(db, id)?.sitzungId, "sitzung-1");
 
@@ -45,7 +45,7 @@ test("Agent im laufenden Chat wechseln: nächste Nachricht mit Auftrag, Servern 
   assert.throws(() => chat.setzeAgent(id, "gibtsnicht"), /gibt es nicht/);
 });
 
-test("Die Modellwahl des Chats übersteuert das Standardmodell des Agenten", async () => {
+test("Modell (E-115): im Chat die Wahl des Chats, vom Sprachassistenten übergeben das Modell des Agenten – sichtbar im Verlauf", async () => {
   const { db, chat, sitzungsStarts, status } = aufbauen();
   const agent = legeNeuenAn(db, { modellWahl: { modell: "gross", denkaufwand: "high", kontext: "lang" } });
   const { id } = await chat.neueAufgabe(agent.id);
@@ -53,6 +53,34 @@ test("Die Modellwahl des Chats übersteuert das Standardmodell des Agenten", asy
   chat.nimmNachrichtAn(id, "hallo");
   await warteBis(() => status(id) === "bereit");
   assert.deepEqual([sitzungsStarts[0].modell, sitzungsStarts[0].kontext], ["klein", "standard"]);
+
+  // Vom Sprachassistenten: Modell des Agenten; dieselbe Sitzung wird mit dem anderen Modell fortgesetzt
+  chat.nimmNachrichtAn(id, "per Sprache", [], "sprache");
+  await warteBis(() => sitzungsStarts.length === 2 && status(id) === "bereit");
+  assert.deepEqual([sitzungsStarts[1].modell, sitzungsStarts[1].denkaufwand, sitzungsStarts[1].kontext], ["gross", "high", "lang"]);
+  assert.equal(holeAufgabe(db, id)?.sitzungId, "sitzung-1");
+
+  // Wieder getippt: zurück zur Wahl des Chats
+  chat.nimmNachrichtAn(id, "getippt");
+  await warteBis(() => sitzungsStarts.length === 3 && status(id) === "bereit");
+  assert.equal(sitzungsStarts[2].modell, "klein");
+  const markiert = holeEreignisse(db, id).flatMap((e) => (e.art === "agent" ? [!!e.modellVomAgenten] : []));
+  assert.deepEqual(markiert, [false, true, false]);
+});
+
+test("Modell (E-115): neue Chats übernehmen die zuletzt gewählte Einstellung", async () => {
+  const { db, chat } = aufbauen();
+  // Noch nie gewählt: die des Standard-Agenten (bisheriges Verhalten)
+  aendereAgent(db, standardAgentId, { ...holeAgent(db, standardAgentId)!, modellWahl: { modell: "klein", denkaufwand: "", kontext: "standard" } });
+  assert.equal((await chat.neueAufgabe()).modellWahl.modell, "klein");
+
+  const erster = await chat.neueAufgabe();
+  await chat.setzeModellWahl(erster.id, { modell: "gross", denkaufwand: "high", kontext: "lang" });
+  const zweiter = await chat.neueAufgabe();
+  assert.deepEqual(zweiter.modellWahl, { modell: "gross", denkaufwand: "high", kontext: "lang" });
+  // Auch zurück auf automatisch bleibt so
+  await chat.setzeModellWahl(zweiter.id, { modell: "", denkaufwand: "", kontext: "standard" });
+  assert.equal((await chat.neueAufgabe()).modellWahl.modell, "");
 });
 
 test("Zugeordnete Instructions hängen am Auftrag, nicht zugeordnete Skills sind abgeschaltet", async () => {

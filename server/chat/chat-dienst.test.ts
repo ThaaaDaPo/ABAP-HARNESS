@@ -84,6 +84,13 @@ test("Ein Hinweis der App (z. B. Rückgängig) steht einmal vor der nächsten Na
   await warteBis(() => gesendet.length === 2 && status(id) === "bereit");
   assert.equal(gesendet[0], "[Hinweis der App: Änderung A rückgängig.\nÄnderung B rückgängig.]\n\nweiter");
   assert.equal(gesendet[1], "noch mal");
+  // Nichts geht unsichtbar an den Agenten: Was die App mitgeschickt hat, steht im Verlauf
+  const mitgeschickt = holeEreignisse(db, id).filter((e) => e.art === "mitgeschickt");
+  assert.deepEqual(
+    mitgeschickt.map((e) => e.art === "mitgeschickt" && [e.hinweis, e.notiz]),
+    [["Änderung A rückgängig.\nÄnderung B rückgängig.", ""]],
+    "genau einmal, bei der Nachricht, die ihn mitbekam",
+  );
 });
 
 test("Verbrauch live: nach jedem Modellaufruf die Summe des laufenden Laufs (nicht gespeichert), am Ende die Summe im Verlauf", async () => {

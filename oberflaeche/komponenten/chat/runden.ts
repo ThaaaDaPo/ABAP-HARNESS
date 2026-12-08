@@ -34,12 +34,16 @@ export interface Runde {
   schluessel: number;
   /** Davids Nachricht; null bei Verläufen, die ohne Nachricht beginnen */
   nutzer: { text: string; dateien?: AngehaengteDatei[]; quelle?: "sprache" } | null;
+  /** Was die App vor Davids Nachricht an den Agenten gehängt hat – steht sichtbar unter der Nachricht */
+  mitgeschickt: { hinweis: string; notiz: string }[];
   schritte: ProzessSchritt[];
   /** Die Antwort des Agenten – das Ergebnis der Runde */
   ausgabe: string | null;
   /** Änderungssätze des ADT-MCP aus dieser Runde, in der Reihenfolge ihres Entstehens */
   aenderungen: string[];
   agent: string | null;
+  /** Der Agent arbeitete mit seinem eigenen Modell statt mit dem des Chats (beauftragt, E-115) */
+  modellVomAgenten: boolean;
   modell: string | null;
   verbrauch: VerbrauchSumme | null;
   /** Abbruch oder Fehler am Ende – steht sichtbar unter der Ausgabe, nicht im Prozess */
@@ -52,10 +56,12 @@ function neueRunde(schluessel: number, nutzer: Runde["nutzer"], zeitpunkt?: stri
   return {
     schluessel,
     nutzer,
+    mitgeschickt: [],
     schritte: [],
     ausgabe: null,
     aenderungen: [],
     agent: null,
+    modellVomAgenten: false,
     modell: null,
     verbrauch: null,
     abschluss: [],
@@ -107,6 +113,9 @@ export function bildeRunden(ereignisse: AnzeigeEreignis[], laeuft: boolean): Run
     // Keep, Undo und Verwerfen kommen von David, oft viel später – sie verlängern die Dauer der Runde nicht
     const r = aktuelle(e.art.startsWith("adt_") ? undefined : e.zeitpunkt);
     switch (e.art) {
+      case "mitgeschickt":
+        r.mitgeschickt.push({ hinweis: e.hinweis, notiz: e.notiz });
+        break;
       case "agent_nachricht":
         r.schritte.push({ art: "zwischentext", text: e.text });
         break;
@@ -158,6 +167,7 @@ export function bildeRunden(ereignisse: AnzeigeEreignis[], laeuft: boolean): Run
       }
       case "agent":
         r.agent = e.name;
+        r.modellVomAgenten = !!e.modellVomAgenten;
         break;
       case "modell":
         r.modell = e.modell;

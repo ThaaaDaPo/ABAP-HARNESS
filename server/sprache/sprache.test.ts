@@ -6,8 +6,10 @@ import type { Ereignis, ModellInfo, SprachEreignis } from "../../gemeinsam/typen
 import { holeAgent } from "../datenbank/agenten.ts";
 import type { AgentenSitzung } from "../laufzeit/laufzeit.ts";
 import { aufbauen, warteBis } from "../testhilfe.ts";
-import { loesche } from "../agenten/agenten-dienst.ts";
+import { legeNeuenAn, loesche } from "../agenten/agenten-dienst.ts";
+import { holeAufgabe } from "../datenbank/aufgaben.ts";
 import { Gespraech } from "./gespraech.ts";
+import { SprachDienst } from "./sprach-dienst.ts";
 import { fuerSprache, SatzSammler } from "./saetze.ts";
 import { richteSprachAgentenEin, schnellesModell, sprachAgentId } from "./sprach-agent.ts";
 import { alsWav } from "./wav.ts";
@@ -176,7 +178,7 @@ test("Gespräch: Meldungen der App werden angesagt, sobald gerade nichts läuft 
   gespraech.meldeApp("Der Agent ist fertig.", "Agent fertig");
   await warteBis(() => vonArt(ereignisse, "antwort_fertig").length === 2);
   assert.deepEqual(gesendet, ["Wie spät ist es?", "[Meldung der App]\nDer Agent ist fertig."], "die Meldung wartet, bis die Runde vorbei ist");
-  assert.deepEqual(vonArt(ereignisse, "app_meldung").map((e) => e.text), ["Agent fertig"]);
+  assert.deepEqual(vonArt(ereignisse, "app_meldung").map((e) => [e.text, e.details]), [["Agent fertig", "[Meldung der App]\nDer Agent ist fertig."]], "kurze Zeile und der volle Text, der ans Modell ging");
 });
 
 test("Sprachassistent im Chat (E-112): Auftrag an den Agenten weitergeben, Stand abfragen, Rückfrage beantworten", async () => {
@@ -186,13 +188,11 @@ test("Sprachassistent im Chat (E-112): Auftrag an den Agenten weitergeben, Stand
     antwort = await sitzung.plattformTools.find((t) => t.name === "rueckfrage_stellen")!.fuehreAus({ frage: "In welches Paket?" });
   });
   const { id } = await chat.neueAufgabe();
-  const gemeldet: SprachEreignis[] = [];
-  const werkzeuge = erstelleSprachWerkzeuge({ db, chat, postfach, aufgabeId: id, melde: (e) => gemeldet.push(e), runde: () => 3 });
+  const werkzeuge = erstelleSprachWerkzeuge({ db, chat, postfach, aufgabeId: id });
   const rufe = (name: string, argumente: Record<string, unknown> = {}) => Promise.resolve(werkzeuge.find((w) => w.name === name)!.fuehreAus(argumente));
 
   assert.match(await rufe("an_agent_geben", { auftrag: "" }), /leer/);
   assert.match(await rufe("an_agent_geben", { auftrag: "Leg einen Report an" }), /Übergeben/);
-  assert.deepEqual(gemeldet, [{ art: "uebergeben", runde: 3, auftrag: "Leg einen Report an" }]);
   await warteBis(() => status(id) === "wartet");
   assert.deepEqual(gesendet, ["Leg einen Report an"], "der Agent des Chats bekommt den Auftrag als Nachricht");
   const nachricht = holeEreignisse(db, id).find((e) => e.art === "nutzer_nachricht");
@@ -207,4 +207,70 @@ test("Sprachassistent im Chat (E-112): Auftrag an den Agenten weitergeben, Stand
   assert.match(await rufe("entscheiden", { nr, entscheidung: "antworten", text: "$TMP" }), /übergeben/);
   await warteBis(() => status(id) === "bereit");
   assert.equal(antwort, "Antwort des Nutzers:\n$TMP");
+});
+
+test("Sprachassistent kann den Agenten des Chats wechseln, aber nicht zu sich selbst", async () => {
+  const { db, chat, postfach } = aufbauen();
+  richteSprachAgentenEin(db);
+  const doku = legeNeuenAn(db, { name: "Doku-Agent", auftrag: "Du schreibst Dokumentation. Sonst nichts." });
+  const { id } = await chat.neueAufgabe();
+  const werkzeuge = erstelleSprachWerkzeuge({ db, chat, postfach, aufgabeId: id });
+  const rufe = (name: string, argumente: Record<string, unknown> = {}) => Promise.resolve(werkzeuge.find((w) => w.name === name)!.fuehreAus(argumente));
+
+  const liste = await rufe("agenten_auflisten");
+  assert.match(liste, /- Test \(zuständig\)/);
+  assert.match(liste, /- Doku-Agent: Du schreibst Dokumentation\./);
+  assert.doesNotMatch(liste, /Sprachassistent/);
+
+  assert.match(await rufe("agent_wechseln", { agent: "doku-agent" }), /Gewechselt: Doku-Agent ist jetzt zuständig\./);
+  assert.equal(holeAufgabe(db, id)?.agentId, doku.id);
+  assert.match(await rufe("agent_wechseln", { agent: "Doku" }), /schon zuständig/);
+  assert.match(await rufe("agent_wechseln", { agent: "Sprachassistent" }), /Keinen eindeutigen Agenten/);
+});
+
+test("Sprechen: nichts unsichtbar – Werkzeug-Aufrufe und der mitgeschickte Stand des Chats gehen an die Oberfläche", async () => {
+  const ereignisse: SprachEreignis[] = [];
+  const gesendet: string[] = [];
+  let empfaenger: (ereignis: Ereignis) => void = () => {};
+  const gespraech = new Gespraech("g2", {
+    erkenner: { erkenne: async () => "Wie ist der Stand?" },
+    sprecher: { sprich: async () => ({ samples: new Float32Array(10), sampleRate: 22050 }) },
+    sprachende: { nimm: (samples) => [samples], hoertSprache: () => false, zuruecksetzen: () => {} },
+    sitzung: async (neu) => {
+      empfaenger = neu;
+      return {
+        id: "s2",
+        async sende(text) {
+          gesendet.push(text);
+          empfaenger({ art: "tool_start", aufrufId: "a1", toolName: "stand_abfragen", argumente: {} });
+          empfaenger({ art: "tool_ende", aufrufId: "a1", erfolgreich: true, ergebnis: "Der Agent arbeitet gerade." });
+          empfaenger({ art: "agent_schreibt", textTeil: "Er arbeitet noch." });
+        },
+        async abbrechen() {},
+        async trennen() {},
+      };
+    },
+    melde: (ereignis) => ereignisse.push(ereignis),
+    verbrauch: () => {},
+    kontext: () => "Chat „Test“. Der Agent arbeitet gerade.",
+  });
+  gespraech.nimmAudio(new Float32Array([1]));
+  await warteBis(() => vonArt(ereignisse, "antwort_fertig").length === 1);
+
+  assert.deepEqual(vonArt(ereignisse, "mitgeschickt").map((e) => e.text), ["Chat „Test“. Der Agent arbeitet gerade."]);
+  assert.match(gesendet[0], /^\[Stand des Chats\]\nChat „Test“[\s\S]*\[Der Nutzer sagt\]\nWie ist der Stand\?$/);
+  const aufrufe = vonArt(ereignisse, "werkzeug");
+  assert.deepEqual(
+    aufrufe.map((a) => [a.name, a.ende?.ergebnis ?? null]),
+    [["stand_abfragen", null], ["stand_abfragen", "Der Agent arbeitet gerade."]],
+    "erst der Aufruf, dann dasselbe mit Ergebnis",
+  );
+});
+
+test("Agenten-Seite: Werkzeuge, Regeln und Meldungen des Sprachassistenten stehen offen da", () => {
+  const info = SprachDienst.agentInfo();
+  assert.deepEqual(info.werkzeuge.map((w) => w.name), ["an_agent_geben", "stand_abfragen", "entscheiden", "agenten_auflisten", "agent_wechseln", "agent_anhalten"]);
+  assert.ok(info.werkzeuge.every((w) => w.beschreibung.length > 20));
+  assert.match(info.regeln, /an_agent_geben/);
+  assert.equal(info.meldungen.length, 3);
 });

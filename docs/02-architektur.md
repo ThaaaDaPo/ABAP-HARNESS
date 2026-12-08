@@ -75,8 +75,9 @@ hängt von den Möglichkeiten des SDK ab (E1).
 ### Credit-Budget (E-08)
 10.000 Credits sind endlich. Je Lauf wird der Verbrauch erfasst und angezeigt (unter jeder
 Antwort, je Chat, Seite „Verbrauch“). Ein Limit je Lauf und ein Monatsbudget sind zurückgestellt
-(E-60). Das Modell ist je Agent wählbar (günstiges Modell für einfache Aufgaben), ein Chat kann es
-übersteuern (E-51).
+(E-60). Im Chat gilt das dort gewählte Modell (neue Chats übernehmen die letzte Wahl); das Modell
+des Agenten gilt, wenn er beauftragt wird – vom Sprachassistenten, einem Orchestrator oder einem
+Workflow (E-115). So bekommen beauftragte Agenten ein passendes, ggf. günstiges Modell.
 
 ### Wege, Arbeit zu starten (E-16)
 

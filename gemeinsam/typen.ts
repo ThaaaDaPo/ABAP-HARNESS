@@ -22,13 +22,16 @@ export interface Aufgabe {
   erstelltAm: string;
   /** Der Agent, der den Chat bearbeitet. Im laufenden Chat wechselbar (E-56). */
   agentId: string;
-  /** Übersteuert das Standardmodell des Agenten (E-51). Leeres Modell = Standard des Agenten. */
+  /**
+   * Modell des Chats (E-51), unter dem Eingabefeld gewählt. Neue Chats übernehmen die zuletzt gewählte (E-115).
+   * Gilt für Davids Nachrichten; Aufträge (vom Sprachassistenten, Orchestrator, Workflow) nutzen das Modell des Agenten.
+   */
   modellWahl: ModellWahl;
 }
 
 /** Welches Modell benutzt wird. Gilt ab der nächsten Nachricht. */
 export interface ModellWahl {
-  /** Leer = im Chat: Standardmodell des Agenten; beim Agenten: automatische Auswahl von Copilot */
+  /** Leer = automatische Auswahl von Copilot */
   modell: string;
   /** Thinking Effort, z. B. "high". Leer = Standard des Modells */
   denkaufwand: string;
@@ -95,8 +98,11 @@ export type Ereignis =
   | { art: "absicht"; text: string }
   /** Welches Modell geantwortet hat (Copilot meldet das nach jedem Modellaufruf). */
   | { art: "modell"; modell: string }
-  /** Welcher Agent den Lauf bearbeitet (zu Beginn jedes Laufs; angezeigt wird nur ein Wechsel). */
-  | { art: "agent"; agentId: string; name: string }
+  /**
+   * Welcher Agent den Lauf bearbeitet (zu Beginn jedes Laufs). `modellVomAgenten`: Er arbeitet mit dem
+   * Modell des Agenten statt mit dem des Chats, weil er beauftragt wurde (Sprachassistent, Workflow …, E-115).
+   */
+  | { art: "agent"; agentId: string; name: string; modellVomAgenten?: boolean }
   /**
    * Verbrauch eines einzelnen Modellaufrufs, wie die Laufzeit ihn meldet. Wird nicht als Ereignis
    * gespeichert, sondern in der Tabelle verbrauch; am Ende des Laufs folgt die Summe (lauf_verbrauch).
@@ -123,6 +129,8 @@ export type Ereignis =
   | { art: "abbruch"; text: string }
   /** Hinweis der App im Verlauf, z. B. „neue Sitzung mit Übergabenotiz“ */
   | { art: "hinweis"; text: string }
+  /** Was die App vor Davids Nachricht an den Agenten gehängt hat (Hinweise nach Keep/Undo, Übergabenotiz) – damit nichts unsichtbar bleibt */
+  | { art: "mitgeschickt"; hinweis: string; notiz: string }
   /** Statuswechsel der Aufgabe. Wird nur live gezeigt, nicht gespeichert. */
   | { art: "status"; status: AufgabenStatus }
   /** Der Agent hat aus dem Chat einen Workflow gestartet – im Chat steht dann eine Karte mit dem Stand. */
@@ -289,7 +297,10 @@ export interface AgentDaten {
   name: string;
   /** Systemprompt: wer der Agent ist und wie er arbeiten soll */
   auftrag: string;
-  /** Standardmodell; ein Chat kann es übersteuern. Leeres Modell = automatische Auswahl */
+  /**
+   * Modell, wenn der Agent beauftragt wird: von einem anderen Agenten (Orchestrator, Sprachassistent) oder
+   * einem Workflow (E-115). Im Chat mit David gilt die Wahl des Chats. Leeres Modell = automatische Auswahl
+   */
   modellWahl: ModellWahl;
   /** Schlüssel der MCP-Server, die der Agent benutzen darf. Die Regeln je Tool stehen in tool_regeln. */
   mcpServer: string[];
@@ -556,6 +567,25 @@ export interface SprachStatus {
   agent: Agent;
 }
 
+/** Ein festes Werkzeug des Sprachassistenten (E-112) – so steht es auf der Agenten-Seite */
+export interface SprachWerkzeugInfo {
+  name: string;
+  beschreibung: string;
+  /** JSON-Schema der Argumente */
+  parameter: Record<string, unknown>;
+}
+
+/** Was beim Sprachassistenten fest dazugehört und auf der Agenten-Seite zu sehen ist */
+export interface SprachAgentInfo {
+  werkzeuge: SprachWerkzeugInfo[];
+  /** Diese Regeln hängt die App immer an seinen Auftrag an („{agent}“ = Name des Agenten im Chat) */
+  regeln: string;
+  /** Was er mit der ersten Äußerung zusätzlich bekommt */
+  ersteAeusserung: string;
+  /** Wann die App ihm von sich aus etwas meldet */
+  meldungen: string[];
+}
+
 /** Wie weit eine Runde im Gespräch ist. „spricht“ kennt nur der Browser (er spielt ab). */
 export type GespraechsZustand = "hoert" | "erkennt" | "denkt";
 
@@ -576,8 +606,11 @@ export type SprachEreignis =
   /** Die Runde wurde abgebrochen (neue Äußerung oder Knopf) – ihre Audios verwerfen */
   | { art: "unterbrochen"; runde: number }
   | { art: "modell"; modell: string }
-  /** Der Sprachassistent hat dem Agenten des Chats eine Aufgabe gegeben – sie steht als Nachricht im Chat */
-  | { art: "uebergeben"; runde: number; auftrag: string }
-  /** Die App meldet dem Sprachassistenten etwas aus dem Chat (Agent fertig, Freigabe nötig) – er sagt es an */
-  | { art: "app_meldung"; runde: number; text: string }
+  /** Ein Werkzeug des Sprachassistenten wurde aufgerufen; `ende` kommt mit dem Ergebnis nach */
+  | { art: "werkzeug"; runde: number; aufrufId: string; name: string; argumente: unknown; ende?: { erfolgreich: boolean; ergebnis: string } }
+  /** Die App hat dem Sprachassistenten etwas mitgeschickt, das David nicht gesagt hat (z. B. den Stand des Chats) */
+  | { art: "mitgeschickt"; runde: number; titel: string; text: string }
+  /** Die App meldet dem Sprachassistenten etwas aus dem Chat (Agent fertig, Freigabe nötig) – er sagt es an.
+   *  `text`: kurze Zeile, `details`: was wörtlich an das Modell ging */
+  | { art: "app_meldung"; runde: number; text: string; details: string }
   | { art: "fehler"; meldung: string };

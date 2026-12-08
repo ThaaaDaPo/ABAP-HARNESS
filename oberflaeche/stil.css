@@ -237,6 +237,11 @@ button.nav-hinweis:hover { background: var(--schwebe); color: var(--text); }
 .runde { display: flex; flex-direction: column; gap: 10px; animation: einblenden 0.2s ease-out; }
 .nachricht-nutzer { align-self: flex-end; max-width: 85%; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .nutzer-blase { background: var(--flaeche-2); padding: 10px 16px; border-radius: 18px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; font-size: 14.5px; }
+.mitgeschickt { max-width: 100%; font-size: 12px; color: var(--text-sehr-leise); }
+.mitgeschickt summary { cursor: pointer; display: inline-flex; align-items: center; gap: 5px; list-style: none; }
+.mitgeschickt summary::-webkit-details-marker { display: none; }
+.mitgeschickt summary:hover { color: var(--text-leise); }
+.mitgeschickt pre { margin: 6px 0 0; padding: 8px 10px; background: var(--flaeche); border: 1px solid var(--rand); border-radius: 8px; white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow-y: auto; font-family: var(--schrift-code); font-size: 12px; color: var(--text-leise); text-align: left; }
 .quelle-sprache { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--text-sehr-leise); }
 /* Die Antwort ist das Ergebnis: größer, heller, ohne Kasten */
 .antwort { font-size: 15px; line-height: 1.68; color: var(--text); }
@@ -587,8 +592,16 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .sprach-einstellungen { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 8px 4px; border-top: 1px solid var(--rand); font-size: 12.5px; color: var(--text-leise); }
 .sprach-einstellungen label { display: flex; align-items: center; gap: 6px; }
 .sprach-einstellungen select { background: var(--flaeche-2); border: 1px solid var(--rand); border-radius: 6px; padding: 3px 6px; font-size: 12.5px; }
-.sprach-verlauf { display: flex; flex-direction: column; gap: 4px; max-height: 140px; overflow-y: auto; padding: 2px 4px; font-size: 13px; }
-.sprach-beitrag { display: flex; gap: 6px; align-items: baseline; line-height: 1.45; }
+.sprach-verlauf { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow-y: auto; padding: 2px 4px; font-size: 13px; }
+.sprach-beitrag, .sprach-beitrag > summary { display: flex; gap: 6px; align-items: baseline; line-height: 1.45; }
+details.sprach-beitrag { display: block; }
+.sprach-beitrag > summary { cursor: pointer; list-style: none; }
+.sprach-beitrag > summary::-webkit-details-marker { display: none; }
+.sprach-beitrag > summary:hover { filter: brightness(1.25); }
+.sprach-beitrag .zeichen, .sprach-beitrag .kreisel { align-self: center; }
+.sprach-beitrag pre { margin: 4px 0 6px 18px; padding: 8px 10px; background: var(--code-flaeche); border-radius: 6px; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow-y: auto; font-family: var(--schrift-code); font-size: 11.5px; color: var(--text-leise); }
+.sprach-beitrag.werkzeug { color: var(--text-leise); font-size: 12.5px; }
+.sprach-beitrag.werkzeug.fehler { color: var(--fehler); }
 .sprach-beitrag.du { color: var(--text-leise); }
 .sprach-beitrag.du::before { content: "Du:"; color: var(--text-sehr-leise); flex-shrink: 0; }
 .sprach-beitrag.agent { color: var(--text); }
@@ -1017,3 +1030,12 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .tool-freigabe.abgelehnt, .tool-freigabe.aenderung { background: var(--fehler-hell); color: var(--fehler); }
 .tool-marke-details { padding: 6px 10px; border: 1px solid var(--rand); border-radius: 8px; background: var(--flaeche); }
 .tool-marke-details pre { margin: 4px 0 0; padding: 8px; background: var(--code-flaeche); border-radius: 6px; white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow-y: auto; font-size: 12px; }
+
+/* Sprachassistent auf der Agenten-Seite: fest Eingebautes zum Ansehen */
+.fest-eingebaut { gap: 8px; }
+.fest-eingebaut .feld-titel { margin-top: 8px; }
+.fest-text { font-family: var(--schrift-code); margin: 0; padding: 10px 12px; background: var(--flaeche); border: 1px solid var(--rand); border-radius: 8px; white-space: pre-wrap; font-size: 12.5px; line-height: 1.5; color: var(--text-leise); }
+.fest-liste { margin: 0; padding-left: 20px; color: var(--text-leise); font-size: 13px; }
+.parameter { margin-top: 4px; font-size: 12px; color: var(--text-sehr-leise); }
+.parameter summary { cursor: pointer; }
+.parameter pre { font-family: var(--schrift-code); margin: 4px 0 0; padding: 6px 8px; background: var(--code-flaeche); border-radius: 6px; font-size: 11.5px; white-space: pre-wrap; }

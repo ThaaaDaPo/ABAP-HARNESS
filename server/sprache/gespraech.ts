@@ -6,7 +6,8 @@
 //
 // Im Chat (E-112) meldet die App außerdem, was der Agent des Chats getan hat oder braucht („Meldung der
 // App“). Solche Meldungen warten, bis gerade keine Runde läuft und David nicht spricht – dann sagt der
-// Sprachassistent sie in einer eigenen Runde an.
+// Sprachassistent sie in einer eigenen Runde an. Alles, was dabei an das Modell geht, und jeder
+// Werkzeug-Aufruf wird auch an die Oberfläche gemeldet – nichts passiert unsichtbar.
 import type { Ereignis, GespraechsZustand, SprachEreignis } from "../../gemeinsam/typen.ts";
 import type { AgentenSitzung } from "../laufzeit/laufzeit.ts";
 import type { Erkenner, Sprachende, Sprecher } from "./bausteine.ts";
@@ -136,8 +137,8 @@ export class Gespraech {
     this.aeusserungEnde = Date.now();
     let text: string;
     if ("meldung" in eingabe) {
-      this.umgebung.melde({ art: "app_meldung", runde, text: eingabe.anzeige });
       text = `[Meldung der App]\n${eingabe.meldung}`;
+      this.umgebung.melde({ art: "app_meldung", runde, text: eingabe.anzeige, details: text });
     } else if ("audio" in eingabe) {
       this.setzeZustand("erkennt");
       text = await this.umgebung.erkenner.erkenne(eingabe.audio);
@@ -154,7 +155,9 @@ export class Gespraech {
     // Mit der ersten Äußerung erfährt der Sprachassistent, wo der Chat gerade steht
     if (!this.kontextGegeben && this.umgebung.kontext && !("meldung" in eingabe)) {
       this.kontextGegeben = true;
-      text = `[Stand des Chats]\n${this.umgebung.kontext()}\n\n[Der Nutzer sagt]\n${text}`;
+      const stand = this.umgebung.kontext();
+      this.umgebung.melde({ art: "mitgeschickt", runde, titel: "Stand des Chats mitgeschickt", text: stand });
+      text = `[Stand des Chats]\n${stand}\n\n[Der Nutzer sagt]\n${text}`;
     }
 
     this.setzeZustand("denkt");
@@ -165,7 +168,20 @@ export class Gespraech {
     this.ersterTon = null;
     let antwort = "";
 
+    const werkzeuge = new Map<string, Extract<SprachEreignis, { art: "werkzeug" }>>();
     const sitzung = await this.umgebung.sitzung((ereignis) => {
+      // Werkzeug-Aufrufe immer zeigen – auch aus einer unterbrochenen Runde, denn ausgeführt sind sie trotzdem
+      if (ereignis.art === "tool_start") {
+        const aufruf = { art: "werkzeug" as const, runde, aufrufId: ereignis.aufrufId, name: ereignis.toolName, argumente: ereignis.argumente };
+        werkzeuge.set(ereignis.aufrufId, aufruf);
+        this.umgebung.melde(aufruf);
+        return;
+      }
+      if (ereignis.art === "tool_ende") {
+        const aufruf = werkzeuge.get(ereignis.aufrufId);
+        if (aufruf) this.umgebung.melde({ ...aufruf, ende: { erfolgreich: ereignis.erfolgreich, ergebnis: ereignis.ergebnis } });
+        return;
+      }
       if (!aktuell()) return;
       if (ereignis.art === "agent_schreibt") {
         antwort += ereignis.textTeil;

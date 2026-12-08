@@ -2,13 +2,18 @@
 // alles andere als JSON. Live-Ereignisse je Gespräch über Server-Sent Events.
 import express, { Router } from "express";
 import { Fehler } from "../fehler.ts";
-import type { SprachDienst } from "../sprache/sprach-dienst.ts";
+import { SprachDienst } from "../sprache/sprach-dienst.ts";
 
 export function routenSprache(sprache: SprachDienst): Router {
   const router = Router();
 
   router.get("/", (_anfrage, antwort) => {
     antwort.json(sprache.status());
+  });
+
+  // Was der Sprachassistent fest dazubekommt (Werkzeuge, Regeln, Meldungen) – für die Agenten-Seite
+  router.get("/agent", (_anfrage, antwort) => {
+    antwort.json(SprachDienst.agentInfo());
   });
 
   // Fehlende Modelle laden (erneut versuchen)
@@ -21,7 +26,7 @@ export function routenSprache(sprache: SprachDienst): Router {
   router.post("/gespraeche", async (anfrage, antwort) => {
     const aufgabeId = String(anfrage.body?.aufgabeId ?? "");
     if (!aufgabeId) throw new Fehler(400, "Bitte den Chat angeben.");
-    antwort.status(201).json({ id: await sprache.neuesGespraech(aufgabeId) });
+    antwort.status(201).json(await sprache.neuesGespraech(aufgabeId));
   });
 
   // Schließt der Browser die Verbindung (Seite verlassen, Fenster zu), endet das Gespräch.

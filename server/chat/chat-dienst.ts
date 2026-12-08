@@ -39,6 +39,7 @@ import { WartendeEntscheidungen, type NutzerEntscheidung } from "../postfach/ent
 import { erstellePlattformTools, type PlattformTool } from "../postfach/plattform-tools.ts";
 import { Fehler } from "../fehler.ts";
 import { meldeUebersicht, verteile } from "./live-verteiler.ts";
+import { letzteChatWahl, merkeChatWahl, wahlFuerLauf, type LaufQuelle } from "./modell-regel.ts";
 import { uebergabenotiz } from "./uebergabenotiz.ts";
 
 const neuerTitel = "Neuer Chat";
@@ -90,8 +91,10 @@ export class ChatDienst {
   private sitzungen = new Map<string, AgentenSitzung>();
   /** Chats, in denen gerade ein Lauf steckt – auch wenn er gerade auf David wartet. */
   private laufend = new Set<string>();
-  /** Aufgaben, deren Agent, Modell oder Konfiguration sich geändert hat: Die Sitzung wird vor dem nächsten Lauf neu aufgebaut. */
+  /** Aufgaben, deren Agent oder Konfiguration sich geändert hat: Die Sitzung wird vor dem nächsten Lauf neu aufgebaut. */
   private veraltet = new Set<string>();
+  /** Mit welcher Modellwahl die offene Sitzung gebaut ist (JSON). Braucht ein Lauf eine andere, wird sie neu aufgebaut. */
+  private sitzungsWahl = new Map<string, string>();
   /** Tool-Aufrufe im Chat, die auf Davids Entscheidung warten */
   private entscheidungen = new WartendeEntscheidungen();
   /** Aufgaben, die nach dem Ende des Laufs als abgebrochen gelten (Vorschlag verworfen) */
@@ -122,13 +125,34 @@ export class ChatDienst {
     this.arbeiteWeiter();
   }
 
-  /** Legt einen Chat an. Chats ohne Inhalt werden dabei weggeräumt, damit sich keine leeren sammeln. */
+  /**
+   * Legt einen Chat an. Chats ohne Inhalt werden dabei weggeräumt, damit sich keine leeren sammeln.
+   * Der neue Chat übernimmt die zuletzt im Chat gewählte Modellwahl (E-115).
+   */
   async neueAufgabe(agentId: string = standardAgentId): Promise<aufgaben.AufgabeIntern> {
     if (!holeAgent(this.db, agentId)) throw new Fehler(400, `Den Agenten ${agentId} gibt es nicht.`);
     for (const id of aufgaben.holeLeereAufgaben(this.db)) await this.loescheAufgabe(id);
     const aufgabe = aufgaben.legeAufgabeAn(this.db, neuerTitel, agentId);
+    const vorgabe = await this.vorgabeFuerNeuenChat();
+    if (vorgabe) aufgaben.setzeModellWahl(this.db, aufgabe.id, vorgabe);
     meldeUebersicht({ bereich: "aufgaben" });
-    return aufgabe;
+    return aufgaben.holeAufgabe(this.db, aufgabe.id)!;
+  }
+
+  /**
+   * Die zuletzt im Chat gewählte Modellwahl. Hat David noch nie gewählt, die des Standard-Agenten – so
+   * bleibt es nach dem Umstieg beim bisherigen Modell. Steht das Modell nicht mehr zur Wahl: automatisch.
+   */
+  private async vorgabeFuerNeuenChat(): Promise<ModellWahl | null> {
+    const wahl = letzteChatWahl(this.db) ?? holeAgent(this.db, standardAgentId)?.modellWahl ?? null;
+    if (!wahl?.modell) return null;
+    try {
+      await this.pruefeModellWahl(wahl);
+    } catch (fehler) {
+      // Nur wenn die Laufzeit das Modell nicht (mehr) kennt; ist sie gerade nicht erreichbar, bleibt die Wahl.
+      if (fehler instanceof Fehler) return null;
+    }
+    return wahl;
   }
 
   /** Löscht den Chat mit Verlauf, Postfach-Einträgen, Warteschlange, gespeicherter Sitzung und Arbeitsordner. */
@@ -162,12 +186,16 @@ export class ChatDienst {
     return this.laufzeit.modelle();
   }
 
-  /** Neue Modellwahl für den Chat. Gilt ab der nächsten Nachricht, auch wenn der Agent gerade arbeitet. */
+  /**
+   * Neue Modellwahl für den Chat. Gilt ab der nächsten Nachricht, auch wenn der Agent gerade arbeitet,
+   * und wird zur Vorgabe für neue Chats (E-115). Die Sitzung baut holeSitzung bei Bedarf neu auf.
+   */
   async setzeModellWahl(aufgabeId: string, wahl: ModellWahl): Promise<aufgaben.AufgabeIntern> {
-    if (!aufgaben.holeAufgabe(this.db, aufgabeId)) throw new Fehler(404, "Aufgabe nicht gefunden");
+    const aufgabe = aufgaben.holeAufgabe(this.db, aufgabeId);
+    if (!aufgabe) throw new Fehler(404, "Aufgabe nicht gefunden");
     await this.pruefeModellWahl(wahl);
     aufgaben.setzeModellWahl(this.db, aufgabeId, wahl);
-    if (this.sitzungen.has(aufgabeId)) this.veraltet.add(aufgabeId);
+    if (aufgabe.herkunft === "chat") merkeChatWahl(this.db, wahl);
     meldeUebersicht({ bereich: "aufgaben" });
     return aufgaben.holeAufgabe(this.db, aufgabeId)!;
   }
@@ -238,8 +266,9 @@ export class ChatDienst {
    * Nimmt die Nachricht an und reiht sie für den Agenten ein. Kehrt sofort zurück;
    * was der Agent tut, kommt über die Live-Anzeige. `abgelegt`: angehängte Dateien (legeDateienAb) –
    * der Agent bekommt ihre Beschreibung und ihren Text hinter der Nachricht, Bilder als Bild.
+   * `quelle` "sprache": vom Sprachassistenten übergeben – dann arbeitet der Agent mit seinem eigenen Modell (E-115).
    */
-  nimmNachrichtAn(aufgabeId: string, text: string, abgelegt: Abgelegt[] = [], quelle?: "sprache"): void {
+  nimmNachrichtAn(aufgabeId: string, text: string, abgelegt: Abgelegt[] = [], quelle: LaufQuelle = ""): void {
     const aufgabe = this.pruefeAnnahme(aufgabeId);
     const wartend = this.entscheidungen.vonAufgabe(aufgabeId);
 
@@ -264,7 +293,7 @@ export class ChatDienst {
       return;
     }
 
-    warteschlange.reiheEin(this.db, aufgabeId, this.mitRueckfrageBezug(aufgabeId, fuerAgent), false, bilder);
+    warteschlange.reiheEin(this.db, aufgabeId, this.mitRueckfrageBezug(aufgabeId, fuerAgent), false, bilder, quelle);
     this.setzeStatus(aufgabeId, "eingereiht");
     this.arbeiteWeiter();
   }
@@ -405,16 +434,16 @@ export class ChatDienst {
       const naechste = warteschlange.nimmNaechste(this.db, this.laufend);
       if (!naechste) return;
       const aufgabe = aufgaben.holeAufgabe(this.db, naechste.aufgabeId);
-      if (aufgabe) this.starteLauf(aufgabe, naechste.text, naechste.bilder);
+      if (aufgabe) this.starteLauf(aufgabe, naechste.text, naechste.bilder, naechste.quelle);
     }
   }
 
   /** Startet den Lauf; das Versprechen ist erfüllt, wenn er fertig ist (Fehler stehen dann im Verlauf). */
-  private starteLauf(aufgabe: aufgaben.AufgabeIntern, text: string, bilder: string[] = []): Promise<void> {
+  private starteLauf(aufgabe: aufgaben.AufgabeIntern, text: string, bilder: string[] = [], quelle: LaufQuelle = ""): Promise<void> {
     this.laufend.add(aufgabe.id);
     this.laeufe.set(aufgabe.id, { lauf: randomUUID(), agentId: aufgabe.agentId });
     this.setzeStatus(aufgabe.id, "arbeitet");
-    return this.lasseAgentArbeiten(aufgabe, text, bilder)
+    return this.lasseAgentArbeiten(aufgabe, text, bilder, quelle)
       .catch((fehler) => this.melde(aufgabe.id, { art: "fehler", meldung: String(fehler?.message ?? fehler) }))
       .finally(() => {
         this.laufend.delete(aufgabe.id);
@@ -454,15 +483,19 @@ export class ChatDienst {
     await sitzung?.trennen().catch(() => {});
   }
 
-  private async lasseAgentArbeiten(aufgabe: aufgaben.AufgabeIntern, text: string, bilder: string[]): Promise<void> {
-    const sitzung = await this.holeSitzung(aufgabe);
+  private async lasseAgentArbeiten(aufgabe: aufgaben.AufgabeIntern, text: string, bilder: string[], quelle: LaufQuelle): Promise<void> {
     const agent = this.agentDer(aufgabe);
-    this.melde(aufgabe.id, { art: "agent", agentId: agent.id, name: agent.name });
+    const { wahl, vomAgenten } = wahlFuerLauf(aufgabe, agent, quelle);
+    const sitzung = await this.holeSitzung(aufgabe, wahl);
+    // Sichtbar unter der Antwort, wenn nicht die Wahl des Chats gilt (E-114)
+    this.melde(aufgabe.id, { art: "agent", agentId: agent.id, name: agent.name, ...(vomAgenten ? { modellVomAgenten: true } : {}) });
     // Was David inzwischen ohne den Agenten getan hat (z. B. Rückgängig), steht vor der Nachricht –
     // davor ggf. die Übergabenotiz, wenn die Sitzung neu ist.
     const hinweis = aufgaben.nimmHinweiseFuerAgent(this.db, aufgabe.id);
-    const notiz = this.uebergaben.get(aufgabe.id);
+    const notiz = this.uebergaben.get(aufgabe.id) ?? "";
     this.uebergaben.delete(aufgabe.id);
+    // Nichts geht unsichtbar an den Agenten: was die App mitschickt, steht im Chat unter Davids Nachricht
+    if (hinweis || notiz) this.melde(aufgabe.id, { art: "mitgeschickt", hinweis, notiz });
     await sitzung.sende([notiz, hinweis && `[Hinweis der App: ${hinweis}]`, text].filter(Boolean).join("\n\n"), bilder);
   }
 
@@ -476,10 +509,13 @@ export class ChatDienst {
   }
 
   /** Nimmt die offene Sitzung, setzt eine gespeicherte fort oder startet eine neue. */
-  private async holeSitzung(aufgabe: aufgaben.AufgabeIntern): Promise<AgentenSitzung> {
+  private async holeSitzung(aufgabe: aufgaben.AufgabeIntern, wahl: ModellWahl): Promise<AgentenSitzung> {
     // Agent, Modell oder Konfiguration geändert: Sitzung aus dem Speicher nehmen und mit den neuen
     // Einstellungen fortsetzen. Der Verlauf bleibt erhalten, weil die Sitzung gespeichert ist.
-    if (this.veraltet.delete(aufgabe.id)) {
+    // Das Modell kann je Lauf wechseln: im Chat die Wahl des Chats, vom Sprachassistenten das des Agenten.
+    const wahlSchluessel = JSON.stringify(wahl);
+    const andereWahl = this.sitzungen.has(aufgabe.id) && this.sitzungsWahl.get(aufgabe.id) !== wahlSchluessel;
+    if (this.veraltet.delete(aufgabe.id) || andereWahl) {
       await this.sitzungen.get(aufgabe.id)?.trennen().catch(() => {});
       this.sitzungen.delete(aufgabe.id);
     }
@@ -487,7 +523,7 @@ export class ChatDienst {
     if (offen) return offen;
 
     const empfaenger = (ereignis: Ereignis) => this.melde(aufgabe.id, ereignis);
-    const einstellungen = this.sitzungsEinstellungen(aufgabe);
+    const einstellungen = this.sitzungsEinstellungen(aufgabe, wahl);
     let sitzung: AgentenSitzung | null = null;
     if (aufgabe.sitzungId) {
       try {
@@ -507,6 +543,7 @@ export class ChatDienst {
 
     aufgaben.setzeSitzungId(this.db, aufgabe.id, sitzung.id);
     this.sitzungen.set(aufgabe.id, sitzung);
+    this.sitzungsWahl.set(aufgabe.id, wahlSchluessel);
     return sitzung;
   }
 
@@ -533,7 +570,8 @@ export class ChatDienst {
     return agent;
   }
 
-  private sitzungsEinstellungen(aufgabe: aufgaben.AufgabeIntern): SitzungsEinstellungen {
+  /** `wahl`: Modellwahl dieses Laufs (wahlFuerLauf) */
+  private sitzungsEinstellungen(aufgabe: aufgaben.AufgabeIntern, wahl: ModellWahl): SitzungsEinstellungen {
     const aufgabeId = aufgabe.id;
     const agent = this.agentDer(aufgabe);
     // Freigaben und Rückfragen warten immer im Aufruf auf David (E-54). Im Workflow und bei Aufträgen
@@ -547,8 +585,6 @@ export class ChatDienst {
       warteAufNutzer: (nr: number) => this.warteAufEntscheidung(aufgabeId, nr),
       ...(selbst ? { reagiertSelbst: true } : {}),
     };
-    // Hat der Chat ein eigenes Modell gewählt, gilt das (E-51); sonst das Standardmodell des Agenten.
-    const wahl = aufgabe.modellWahl.modell ? aufgabe.modellWahl : agent.modellWahl;
     const ordner = this.einstellungen.instructionsOrdner;
     const skills = skillsFuerSitzung(ordner, agent.skills);
     // Text zum Workflow bzw. zum Auftrag; Tools wie ergebnis_melden, agent_beauftragen, workflow_starten
@@ -561,8 +597,8 @@ export class ChatDienst {
         ? vorgaben.systemText
         : [agent.auftrag, instructionsText(ordner, agent.instructions), vorgaben?.systemText].filter(Boolean).join("\n\n"),
       modell: wahl.modell,
-      denkaufwand: wahl.modell ? wahl.denkaufwand : "",
-      kontext: wahl.modell ? wahl.kontext : "standard",
+      denkaufwand: wahl.denkaufwand,
+      kontext: wahl.kontext,
       // Jede Aufgabe für sich – gleichzeitig arbeitende Chats und Agenten teilen keine Dateien
       workspaceOrdner: this.arbeitsordner(aufgabeId),
       mcpServer: holeAlleServer(this.db).filter((s) => agent.mcpServer.includes(s.schluessel)),

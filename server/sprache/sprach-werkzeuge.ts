@@ -1,17 +1,20 @@
 // Werkzeuge des Sprachassistenten im Chat (E-112). Er ist nur die Stimme: Arbeit gibt er an den Agenten
 // des Chats weiter (der kann ein Orchestrator sein und selbst andere beauftragen), den Stand fragt er ab,
 // und über Freigaben und Rückfragen entscheidet er nur auf Davids ausdrückliches Wort.
+// Den Agenten des Chats kann er wechseln (wie die Auswahl im Chat), damit es weitergeht, wenn der falsche dran ist.
 // Alles geht über dieselben Wege wie die Knöpfe im Chat – es gibt keine Abkürzung am Postfach vorbei.
+// Sichtbar ist alles: Jeder Aufruf steht im Sprach-Panel, die Werkzeuge selbst auf der Agenten-Seite.
 import { stelleDar } from "../../gemeinsam/argumente-darstellung.ts";
-import type { SprachEreignis } from "../../gemeinsam/typen.ts";
+import type { SprachWerkzeugInfo } from "../../gemeinsam/typen.ts";
 import type { ChatDienst } from "../chat/chat-dienst.ts";
-import { holeAgent } from "../datenbank/agenten.ts";
+import { holeAgent, holeAlleAgenten } from "../datenbank/agenten.ts";
 import * as aufgaben from "../datenbank/aufgaben.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import { holeEreignisse } from "../datenbank/ereignisse.ts";
 import { holeEintraegeDerAufgabe, offeneStatus } from "../datenbank/postfach.ts";
 import type { PlattformTool } from "../postfach/plattform-tools.ts";
 import type { PostfachDienst } from "../postfach/postfach-dienst.ts";
+import { sprachAgentId } from "./sprach-agent.ts";
 
 export interface SprachWerkzeugKontext {
   db: Datenbank;
@@ -19,9 +22,6 @@ export interface SprachWerkzeugKontext {
   postfach: PostfachDienst;
   /** Der Chat, zu dem das Gespräch gehört */
   aufgabeId: string;
-  melde: (ereignis: SprachEreignis) => void;
-  /** Nummer der laufenden Runde des Gesprächs */
-  runde: () => number;
 }
 
 const statusText: Record<string, string> = {
@@ -71,6 +71,26 @@ export function standText(db: Datenbank, aufgabeId: string): string {
   return zeilen.join("\n");
 }
 
+/** Die Agenten, die einen Chat bearbeiten können – alle außer dem Sprachassistenten selbst */
+function chatAgenten(db: Datenbank) {
+  return holeAlleAgenten(db).filter((a) => a.id !== sprachAgentId);
+}
+
+/** Erster Satz des Auftrags als kurze Beschreibung */
+function kurzbeschreibung(auftrag: string): string {
+  return kuerze(auftrag.split(/(?<=[.!?])\s|\n/)[0] ?? "", 160);
+}
+
+/** Agent nach Name (Groß-/Kleinschreibung egal) oder Kennung; bei Mehrdeutigkeit null */
+function findeAgent(db: Datenbank, angabe: string) {
+  const gesucht = angabe.trim().toLowerCase();
+  const alle = chatAgenten(db);
+  const genau = alle.filter((a) => a.id === angabe.trim() || a.name.toLowerCase() === gesucht);
+  if (genau.length === 1) return genau[0];
+  const teilweise = alle.filter((a) => a.name.toLowerCase().includes(gesucht));
+  return teilweise.length === 1 ? teilweise[0] : null;
+}
+
 export function erstelleSprachWerkzeuge(k: SprachWerkzeugKontext): PlattformTool[] {
   return [
     {
@@ -92,7 +112,6 @@ export function erstelleSprachWerkzeuge(k: SprachWerkzeugKontext): PlattformTool
         } catch (fehler) {
           return `Nicht übergeben: ${(fehler as Error).message}`;
         }
-        k.melde({ art: "uebergeben", runde: k.runde(), auftrag });
         return "Übergeben. Der Agent arbeitet daran; du bekommst eine Meldung, wenn er fertig ist oder etwas braucht.";
       },
     },
@@ -144,6 +163,42 @@ export function erstelleSprachWerkzeuge(k: SprachWerkzeugKontext): PlattformTool
       },
     },
     {
+      name: "agenten_auflisten",
+      beschreibung: "Liefert die Agenten, die diesen Chat bearbeiten können, mit kurzer Beschreibung, und welcher gerade zuständig ist.",
+      parameter: { type: "object", properties: {} },
+      fuehreAus() {
+        const aktuell = aufgaben.holeAufgabe(k.db, k.aufgabeId)?.agentId;
+        return chatAgenten(k.db)
+          .map((a) => `- ${a.name}${a.id === aktuell ? " (zuständig)" : ""}: ${kurzbeschreibung(a.auftrag) || "ohne Beschreibung"}`)
+          .join("\n");
+      },
+    },
+    {
+      name: "agent_wechseln",
+      beschreibung:
+        "Wechselt den Agenten dieses Chats – wie die Agenten-Auswahl im Chat. Der Verlauf bleibt, der neue Agent übernimmt ab der nächsten Aufgabe. " +
+        "Nutze es, wenn der Nutzer es sagt oder der zuständige Agent für die Arbeit offensichtlich nicht passt (dann vorher kurz nachfragen). " +
+        "Namen liefert agenten_auflisten.",
+      parameter: {
+        type: "object",
+        properties: { agent: { type: "string", description: "Name des Agenten (wie in agenten_auflisten)" } },
+        required: ["agent"],
+      },
+      fuehreAus(argumente) {
+        const angabe = String(argumente?.agent ?? "");
+        const agent = findeAgent(k.db, angabe);
+        if (!agent) return `Fehler: Keinen eindeutigen Agenten „${angabe}“ gefunden. Zur Wahl: ${chatAgenten(k.db).map((a) => a.name).join(", ")}.`;
+        if (aufgaben.holeAufgabe(k.db, k.aufgabeId)?.agentId === agent.id) return `${agent.name} ist schon zuständig.`;
+        try {
+          k.chat.setzeAgent(k.aufgabeId, agent.id);
+        } catch (fehler) {
+          return `Nicht gewechselt: ${(fehler as Error).message}`;
+        }
+        const beschaeftigt = k.chat.istBeschaeftigt(k.aufgabeId);
+        return `Gewechselt: ${agent.name} ist jetzt zuständig${beschaeftigt ? " – ab der nächsten Aufgabe; die laufende macht der bisherige Agent fertig" : ""}. Neue Arbeit gibst du wie bisher mit an_agent_geben weiter.`;
+      },
+    },
+    {
       name: "agent_anhalten",
       beschreibung: "Hält den Agenten des Chats an (bricht seine laufende Arbeit ab). Nur auf ausdrücklichen Wunsch des Nutzers.",
       parameter: { type: "object", properties: {} },
@@ -153,4 +208,9 @@ export function erstelleSprachWerkzeuge(k: SprachWerkzeugKontext): PlattformTool
       },
     },
   ];
+}
+
+/** Name, Beschreibung und Argumente der Werkzeuge – für die Agenten-Seite. Ausgeführt wird dabei nichts. */
+export function sprachWerkzeugInfos(): SprachWerkzeugInfo[] {
+  return erstelleSprachWerkzeuge({} as SprachWerkzeugKontext).map(({ name, beschreibung, parameter }) => ({ name, beschreibung, parameter }));
 }

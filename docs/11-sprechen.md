@@ -9,6 +9,8 @@ Grundlage: Entscheidungen E-73 bis E-78.
 > des Chats weiter. Wie das zusammenspielt und die neue Abnahme: [14-oberflaeche-neu](14-oberflaeche-neu.md),
 > Abschnitt „Sprechen im Chat“. Erkennung, Stimme, Modelle, Unterbrechen und Messwerte unten gelten
 > unverändert; wo unten „Seite Sprechen“ steht, ist jetzt das Sprach-Panel im Chat gemeint.
+> Seit E-114 zeigt das Panel jeden Werkzeug-Aufruf und jede Meldung der App, die Agenten-Seite das fest
+> Eingebaute des Sprachassistenten.
 
 ## Wozu
 

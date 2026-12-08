@@ -2,7 +2,7 @@
 
 Status: **gebaut am 2026-12-08, auf dem Privatrechner in der Simulation mit Chrome durchgeklickt.
 Die Abnahme am Firmenrechner steht noch aus – die Checkliste steht unten.**
-Grundlage: Auftrag David vom 2026-12-08, Entscheidungen E-107 bis E-113, Vorschläge V-45 bis V-52.
+Grundlage: Auftrag David vom 2026-12-08, Entscheidungen E-107 bis E-114, Vorschläge V-45 bis V-52.
 
 ## Was sich ändert
 
@@ -89,9 +89,9 @@ Frei ins Eingabefeld schreiben geht weiterhin; das gilt dann als Antwort.
 Ein abgerundetes Feld, das mitwächst. Darunter in einer Zeile: Büroklammer, **Modell**,
 **Thinking Effort** (Schieberegler über die Stufen, die das Modell kennt – ohne Stufen kein Regler),
 **Context Window** (Umschalter Standard/lang, nur bei Modellen mit langem Kontext, sonst nur die
-Größe als Hinweis), rechts Mikrofon und Senden bzw. Anhalten. Steht der Chat auf dem Standard des
-Agenten und David bewegt den Regler, legt das das Modell des Agenten für diesen Chat fest (sonst
-gälte die Änderung nicht). Wie bisher gilt alles ab der nächsten Nachricht (E-51).
+Größe als Hinweis), rechts Mikrofon und Senden bzw. Anhalten. Wie bisher gilt alles ab der nächsten
+Nachricht (E-51). Seit E-115 übernimmt jeder neue Chat die zuletzt gewählte Einstellung; das Modell
+des Agenten gilt hier nicht mehr (siehe „Nachgebessert“).
 
 ## Sprechen im Chat (E-112)
 
@@ -127,18 +127,21 @@ David hört ◀──── Sprachassistent sagt es kurz an
 | `an_agent_geben` | Auftrag als Nachricht in den Chat (kehrt sofort zurück) |
 | `stand_abfragen` | Status des Agenten, offene Freigaben/Rückfragen mit Nummer, letzte Antwort |
 | `entscheiden` | Freigabe/Rückfrage Nr. … freigeben, verwerfen oder beantworten |
+| `agenten_auflisten` | Agenten, die den Chat bearbeiten können, mit erstem Satz ihres Auftrags; der zuständige ist markiert (E-116) |
+| `agent_wechseln` | Agent des Chats wechseln – wie die Auswahl im Chat, gilt ab der nächsten Aufgabe (E-116) |
 | `agent_anhalten` | den Agenten des Chats anhalten |
 
 Die Sitzung bekommt **nur** diese Tools (`availableTools`), keinen MCP-Server. Ihr Auftrag ist der
 Persönlichkeitstext des Sprachassistenten plus feste Regeln fürs Weitergeben
 ([server/sprache/sprach-agent.ts](../server/sprache/sprach-agent.ts), `chatRegeln`). Die erste
-Äußerung bekommt den Stand des Chats vorangestellt, damit er weiß, worum es geht.
+Äußerung bekommt den Stand des Chats vorangestellt, damit er weiß, worum es geht. All das ist sichtbar
+(E-114, Abschnitt „Nichts versteckt“).
 
 ### Bedienung
 
 Mikrofon unter dem Eingabefeld → über dem Feld erscheint ein schmales **Sprach-Panel**: Kugel
-(pulsiert beim Zuhören mit dem Pegel), Zustand und Modell, die letzten Sätze des Gesprächs und Hinweise
-wie „An den Agenten gegeben: …“. Knöpfe: Stumm, Unterbrechen, Einstellungen (Modell des
+(pulsiert beim Zuhören mit dem Pegel), Zustand und Modell und das **ganze Gespräch**: Sätze, jeder
+Werkzeug-Aufruf und jede Meldung der App, aufklappbar mit vollem Text. Knöpfe: Stumm, Unterbrechen, Einstellungen (Modell des
 Sprachassistenten, Tempo, Unterbrechen durch Sprechen), Beenden. Fehlen die Modelle für Erkennung und
 Stimme, zeigt das Panel den Download wie früher die Seite „Sprechen“.
 Ein Gespräch gehört zu **genau einem Chat**: Chat wechseln oder Panel schließen beendet es.
@@ -147,6 +150,62 @@ Code: [server/sprache/sprach-werkzeuge.ts](../server/sprache/sprach-werkzeuge.ts
 [server/sprache/sprach-dienst.ts](../server/sprache/sprach-dienst.ts) (Meldungen),
 [server/sprache/gespraech.ts](../server/sprache/gespraech.ts) (`meldeApp`),
 [oberflaeche/komponenten/chat/SprachPanel.tsx](../oberflaeche/komponenten/chat/SprachPanel.tsx).
+
+## Nichts versteckt (E-114)
+
+Davids Vorgabe: **keine versteckten Funktionen – alles soll sichtbar sein.** Was die App von sich aus
+tut oder dem Modell mitschickt, steht deshalb in der Oberfläche:
+
+| Was die App tut | Wo man es sieht |
+|---|---|
+| Sprachassistent ruft ein Werkzeug auf | Zeile im Sprach-Panel („Gibt an den Agenten: …“, „Fragt den Stand ab“, …), Kreisel solange er läuft, aufklappbar mit Argumenten und Ergebnis |
+| Meldung der App an den Sprachassistenten (fertig, wartet, abgebrochen) | Zeile „Meldung der App: …“ im Panel, aufklappbar mit dem vollen Text, den das Modell bekommt |
+| Stand des Chats vor der ersten Äußerung | Zeile „Stand des Chats mitgeschickt“ im Panel, aufklappbar |
+| Modell des Sprachassistenten automatisch gewählt (schnellstes) | Hinweis im Panel beim Start |
+| Feste Werkzeuge, Regeln, Text der ersten Äußerung und Meldungen des Sprachassistenten | Agenten-Seite → Sprachassistent → **„Fest eingebaut“** (Werkzeuge mit Beschreibung und Argumenten, wie das Modell sie bekommt). MCP-Server, Skills, Workflows, „Darf beauftragen“ und Tool-Regeln sind dort ausgeblendet – er bekommt sie nicht |
+| Hinweis der App vor Davids Nachricht (z. B. nach Undo) oder Übergabenotiz nach verlorener Sitzung | Unter Davids Nachricht im Chat: „Die App hat dem Agenten dazu mitgeschickt: …“, aufklappbar mit dem genauen Text |
+
+Technisch: neue Ereignisse `mitgeschickt` (Chat), `werkzeug`, `mitgeschickt`, `app_meldung` mit
+`details` (Sprache); `GET /api/sprache/agent` liefert das fest Eingebaute
+([SprachDienst.agentInfo](../server/sprache/sprach-dienst.ts)), angezeigt von
+[SprachAgentFest.tsx](../oberflaeche/komponenten/SprachAgentFest.tsx). Die Werkzeug-Liste kommt aus
+derselben Funktion, die die Sitzung baut – sie kann nicht von der Wirklichkeit abweichen.
+
+## Nachgebessert (2026-12-08, E-115, E-116)
+
+### Welches Modell wann gilt (E-115)
+
+| Wer schickt die Arbeit? | Modell |
+|---|---|
+| David tippt im Chat | Wahl unter dem Eingabefeld |
+| Sprachassistent (`an_agent_geben`) | Modell des Agenten |
+| Orchestrator (`agent_beauftragen`, im Chat oder Workflow) | Modell des beauftragten Agenten |
+| Workflow (Agent-/Orchestrator-Baustein) | Modell des Agenten |
+
+- Die Wahl im Chat (Modell, Thinking Effort, Context Window) merkt sich die App
+  (`app_einstellungen`, Schlüssel `chat_modellwahl`); jeder neue Chat startet damit. Hat David noch
+  nie gewählt, gilt die Einstellung des Standard-Agenten. Steht das Modell nicht mehr zur Wahl,
+  startet der neue Chat mit „Automatisch“.
+- „Automatisch“ in der Leiste heißt jetzt: Copilot wählt (früher: Modell des Agenten).
+- Auf der Agenten-Seite heißt das Feld „Modell bei Aufträgen“. Beim Sprachassistenten ist es weiter
+  sein eigenes Modell im Gespräch.
+- Wechselt das Modell zwischen zwei Nachrichten eines Chats (getippt ↔ per Sprache), setzt die App
+  dieselbe Sitzung mit dem anderen Modell fort; der Verlauf bleibt.
+- Sichtbar (E-114): Arbeitet ein Agent mit seinem eigenen Modell, steht unter der Antwort „Modell des
+  Agenten“ (Tooltip erklärt warum), daneben wie immer das Modell, das Copilot gemeldet hat.
+- Code: [server/chat/modell-regel.ts](../server/chat/modell-regel.ts); die Quelle einer Nachricht
+  steht in der Warteschlange (Spalte `quelle`).
+
+### Sprachassistent wechselt den Agenten (E-116)
+
+Hat er den falschen Agenten (oder sagt David „nimm den Doku-Agenten“), listet er mit
+`agenten_auflisten` die Agenten auf und wechselt mit `agent_wechseln` – derselbe Weg wie die
+Agenten-Auswahl im Chat. Danach gibt er die Arbeit wie gewohnt mit `an_agent_geben` weiter. Seine
+Regeln nennen ab der nächsten Äußerung den neuen Agenten. Nicht ungefragt, nie zu sich selbst.
+
+### Erster ADT-Aufruf scheiterte
+
+Siehe [09-phase-3](09-phase-3.md), „Befunde vom Firmenrechner“ (2026-12-08).
 
 ## Aufbau der Oberfläche (neu und geändert)
 
@@ -167,7 +226,9 @@ CSS-Variablen (`@xyflow/react` 13 kennt kein `colorMode`).
 
 ## Getestet hier
 
-- `npm run typpruefung`, `npm test` (131 Tests, neu: Keep/Entwurf im ADT-MCP, Fragedialog,
+- `npm run typpruefung`, `npm test` (136 Tests; seit E-115/E-116 auch: Modell je Quelle der Nachricht,
+  Vorgabe für neue Chats, Agent wechseln per Sprache, Wiederholen im ADT-MCP; seit E-114 auch: Werkzeug- und Mitgeschickt-Ereignisse,
+  fest Eingebautes des Sprachassistenten, Hinweis unter der Nachricht; neu: Keep/Entwurf im ADT-MCP, Fragedialog,
   Denken/Absicht aus Copilot-Ereignissen, Meldungen im Gespräch, Werkzeuge des Sprachassistenten).
 - Eine Kopie der App mit eigenen Daten in der Simulation, in Chrome durchgeklickt: Entwickeln mit vier
   Freigaben → Antwort, Prozess aufgeklappt, Vergleich, Undo; Entwurf → Keep (gespeichert, aktiviert,
@@ -199,5 +260,19 @@ CSS-Variablen (`@xyflow/react` 13 kennt kein `colorMode`).
    Agent? Sagt der Sprachassistent an, wenn eine Freigabe wartet und wenn der Agent fertig ist?
 9. „Gib Nummer … frei“ sagen → wird freigegeben? Ohne ausdrückliches Wort darf er das nicht.
 10. Chat wechseln, während das Panel offen ist → Gespräch beendet, Mikrofon aus?
-11. Übrige Seiten (Workflows samt Builder und Lauf-Ansicht, Postfach, Agenten, MCP-Server, Verbrauch,
+11. **Nichts versteckt (E-114)**: Im Sprach-Panel erscheint jeder Werkzeug-Aufruf als Zeile –
+    aufklappen zeigt Argumente und Ergebnis? Meldungen der App aufklappbar? Agenten-Seite →
+    Sprachassistent: „Fest eingebaut“ mit sechs Werkzeugen und den Regeln, keine MCP-Häkchen? Nach
+    einem Undo die nächste Nachricht schicken: steht darunter „Die App hat dem Agenten dazu
+    mitgeschickt“?
+12. Übrige Seiten (Workflows samt Builder und Lauf-Ansicht, Postfach, Agenten, MCP-Server, Verbrauch,
     Einrichtung) – alles lesbar? Fotos von allem, was komisch aussieht.
+13. **Modell (E-115)**: Im Chat ein Modell mit Thinking Effort wählen, dann „Neuer Chat“ → steht
+    dieselbe Einstellung schon da? App neu starten, neuer Chat → immer noch?
+14. Einem Agenten auf der Agenten-Seite ein anderes „Modell bei Aufträgen“ geben. Im Chat per
+    **Sprache** eine Aufgabe weitergeben → unter der Antwort „Modell des Agenten“ und dessen Modell?
+    Danach tippen → wieder das Modell des Chats? Foto.
+15. **Agent wechseln per Sprache (E-116)**: „Welche Agenten gibt es?“ → zählt er sie auf? „Nimm den
+    …-Agenten“ → oben im Chat wechselt der Agent, und die nächste Aufgabe macht der neue?
+16. **Erster ADT-Aufruf**: App neu starten, neuer Chat, gleich eine ADT-Aufgabe → klappt der erste
+    Aufruf ohne „nicht erreichbar“? (Wenn doch: Foto der Meldung, sie nennt jetzt den Grund.)

@@ -1,11 +1,12 @@
 // Sprechen im Chat (E-112): erscheint über dem Eingabefeld, wenn das Mikrofon angeklickt wird.
 // Der Sprachassistent antwortet schnell und gibt echte Arbeit an den Agenten dieses Chats weiter;
-// was der Agent tut, steht wie immer im Chat. Hier stehen nur das Gespräch selbst und kleine Hinweise.
+// was der Agent tut, steht wie immer im Chat. Hier steht das ganze Gespräch: was David sagt, was der
+// Sprachassistent antwortet, jeder seiner Werkzeug-Aufrufe und alles, was die App ihm mitschickt.
 // Das Panel gehört zu genau einem Chat: Chat gewechselt oder Panel zu → Gespräch beendet.
 import { useEffect, useRef, useState } from "react";
 import type { ModellInfo, ModellWahl as Wahl, SprachStatus } from "../../../gemeinsam/typen.ts";
 import * as api from "../../api.ts";
-import { useGespraech, type AnzeigeZustand } from "../../sprache/useGespraech.ts";
+import { useGespraech, type AnzeigeZustand, type Beitrag } from "../../sprache/useGespraech.ts";
 import { ModellWahl } from "../ModellWahl.tsx";
 import { Zeichen } from "../Zeichen.tsx";
 import { SprachModelle } from "./SprachModelle.tsx";
@@ -32,6 +33,26 @@ const tempoSchluessel = "sprechtempo";
 interface Eigenschaften {
   aufgabeId: string;
   schliesse: () => void;
+}
+
+/** Eine Zeile im Gespräch. Werkzeug-Aufrufe und Meldungen lassen sich aufklappen: genau das, was ans Modell ging. */
+function SprachBeitrag({ beitrag: b }: { beitrag: Beitrag }) {
+  const zeichen = b.rolle === "werkzeug" ? (b.stand === "laeuft" ? null : b.stand === "fehler" ? "kreuz" : "werkzeug") : b.rolle === "hinweis" ? "info" : null;
+  const kopf = (
+    <>
+      {b.rolle === "werkzeug" && b.stand === "laeuft" && <span className="kreisel klein" />}
+      {zeichen && <Zeichen name={zeichen} groesse={12} />}
+      <span>{b.text || "…"}</span>
+      {b.info && <span className="sprach-info">{b.info}</span>}
+    </>
+  );
+  if (!b.details) return <div className={`sprach-beitrag ${b.rolle}`}>{kopf}</div>;
+  return (
+    <details className={`sprach-beitrag ${b.rolle}${b.stand === "fehler" ? " fehler" : ""}`}>
+      <summary>{kopf}</summary>
+      <pre>{b.details}</pre>
+    </details>
+  );
 }
 
 export function SprachPanel({ aufgabeId, schliesse }: Eigenschaften) {
@@ -90,8 +111,6 @@ export function SprachPanel({ aufgabeId, schliesse }: Eigenschaften) {
 
   const laeuft = gespraech.zustand !== "aus";
   const zeigeFehler = fehler ?? gespraech.fehler ?? status?.fehler ?? null;
-  // Nur die letzten Beiträge – das Gespräch ist Mittel zum Zweck, die Arbeit steht im Chat
-  const letzte = gespraech.beitraege.slice(-6);
 
   return (
     <div className={`sprach-panel ${gespraech.zustand}`}>
@@ -173,13 +192,11 @@ export function SprachPanel({ aufgabeId, schliesse }: Eigenschaften) {
 
       {laeuft && (
         <div className="sprach-verlauf">
-          {letzte.length === 0 && <div className="leise-text">Sag, was zu tun ist – zum Beispiel „Leg mir einen Report an, der …“ oder „Wie ist der Stand?“</div>}
-          {letzte.map((b, i) => (
-            <div key={`${b.rolle}-${b.runde}-${i}`} className={`sprach-beitrag ${b.rolle}`}>
-              {b.rolle === "hinweis" && <Zeichen name="pfeil" groesse={12} />}
-              <span>{b.text || "…"}</span>
-              {b.info && <span className="sprach-info">{b.info}</span>}
-            </div>
+          {gespraech.beitraege.length === 0 && (
+            <div className="leise-text">Sag, was zu tun ist – zum Beispiel „Leg mir einen Report an, der …“ oder „Wie ist der Stand?“</div>
+          )}
+          {gespraech.beitraege.map((b, i) => (
+            <SprachBeitrag key={b.aufrufId ?? `${b.rolle}-${b.runde}-${i}`} beitrag={b} />
           ))}
           <div ref={verlaufEnde} />
         </div>

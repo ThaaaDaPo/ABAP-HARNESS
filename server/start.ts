@@ -70,6 +70,11 @@ const server = app.listen(einstellungen.port, "127.0.0.1", () => {
   chat.starte();
   zeitsteuerung.starte();
 });
+// Verbindungen länger offen halten als Nodes Standard (5 s): Die ADT-MCP-Prozesse rufen die App in
+// Abständen von einigen Sekunden auf und gerieten sonst an eine gerade geschlossene Verbindung
+// (erster ADT-Aufruf scheiterte, siehe mcp/adt/app-zugang.ts). headersTimeout muss darüber liegen.
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;
 
 async function herunterfahren() {
   console.log("\nFahre herunter …");

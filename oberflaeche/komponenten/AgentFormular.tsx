@@ -1,10 +1,13 @@
 // Formular eines Agenten: Name, Auftrag, Standardmodell, MCP-Server, Instructions, Skills, Workflows und
 // welche Agenten er beauftragen darf (dann ist er ein Orchestrator – im Chat und im Workflow).
 // Gespeichert wird mit „Speichern“; die Regeln je Tool darunter (AgentRegeln) wirken sofort.
+// Beim Sprachassistenten stehen statt MCP-Server, Skills, Workflows und „Darf beauftragen“ (die er nicht
+// bekommt) seine fest eingebauten Werkzeuge und Regeln – sichtbar, nicht änderbar.
 import { useState } from "react";
 import { startVon } from "../../gemeinsam/workflow/pruefen.ts";
-import type { Agent, AgentDaten, InstructionsUebersicht, McpServer, ModellInfo, WorkflowInfo } from "../../gemeinsam/typen.ts";
+import type { Agent, AgentDaten, InstructionsUebersicht, McpServer, ModellInfo, SprachAgentInfo, WorkflowInfo } from "../../gemeinsam/typen.ts";
 import { ModellWahl } from "./ModellWahl.tsx";
+import { SprachAgentFest } from "./SprachAgentFest.tsx";
 
 interface Eigenschaften {
   agent: Agent;
@@ -17,6 +20,8 @@ interface Eigenschaften {
   workflows: WorkflowInfo[];
   speichere: (daten: AgentDaten) => void;
   beschaeftigt: boolean;
+  /** Nur beim Sprachassistenten: was er fest dazubekommt */
+  sprachInfo?: SprachAgentInfo | null;
 }
 
 /** Hakt einen Eintrag an oder ab. */
@@ -24,7 +29,8 @@ function umschalten(liste: string[], wert: string, an: boolean): string[] {
   return an ? [...liste, wert] : liste.filter((w) => w !== wert);
 }
 
-export function AgentFormular({ agent, agenten, modelle, server, instructions, workflows, speichere, beschaeftigt }: Eigenschaften) {
+export function AgentFormular({ agent, agenten, modelle, server, instructions, workflows, speichere, beschaeftigt, sprachInfo }: Eigenschaften) {
+  const istSprache = agent.id === "sprache";
   const { id: _id, erstelltAm: _erstellt, ...gespeichert } = agent;
   const [daten, setDaten] = useState<AgentDaten>(gespeichert);
   const geaendert = JSON.stringify(daten) !== JSON.stringify(gespeichert);
@@ -55,18 +61,28 @@ export function AgentFormular({ agent, agenten, modelle, server, instructions, w
 
       <label>
         Auftrag
-        <span className="hinweis">Wer der Agent ist und wie er arbeiten soll (Systemprompt). Die zugeordneten Instructions kommen dahinter.</span>
+        <span className="hinweis">
+          Wer der Agent ist und wie er arbeiten soll (Systemprompt). Die zugeordneten Instructions kommen dahinter
+          {istSprache ? ", danach die festen Regeln (unten unter „Fest eingebaut“)." : "."}
+        </span>
         <textarea className="lesbar" value={daten.auftrag} onChange={(e) => setze({ auftrag: e.target.value })} rows={8} />
       </label>
 
       <div className="feld">
-        <span className="feld-titel">Standardmodell</span>
-        <span className="hinweis">Gilt in jedem Chat dieses Agenten, solange der Chat kein eigenes Modell wählt.</span>
+        <span className="feld-titel">Modell bei Aufträgen</span>
+        <span className="hinweis">
+          {istSprache
+            ? "Modell des Sprachassistenten im Gespräch."
+            : "Gilt, wenn der Agent beauftragt wird: von einem anderen Agenten (Orchestrator, Sprachassistent) oder in einem Workflow. Im Chat gilt die Wahl unter dem Eingabefeld."}
+        </span>
         <div className="modell-wahl im-formular">
           <ModellWahl modelle={modelle} wahl={daten.modellWahl} aendere={(modellWahl) => setze({ modellWahl })} standardText="Automatisch" />
         </div>
       </div>
 
+      {istSprache && <SprachAgentFest info={sprachInfo ?? null} />}
+
+      {!istSprache && (
       <fieldset className="feld">
         <legend className="feld-titel">MCP-Server</legend>
         <span className="hinweis">Nur angehakte Server bekommt der Agent. Die Regeln je Tool stehen weiter unten.</span>
@@ -82,6 +98,7 @@ export function AgentFormular({ agent, agenten, modelle, server, instructions, w
           </label>
         ))}
       </fieldset>
+      )}
 
       <fieldset className="feld">
         <legend className="feld-titel">Instructions</legend>
@@ -109,6 +126,8 @@ export function AgentFormular({ agent, agenten, modelle, server, instructions, w
         ))}
       </fieldset>
 
+      {!istSprache && (
+        <>
       <fieldset className="feld">
         <legend className="feld-titel">Skills</legend>
         <span className="hinweis">Copilot lädt einen Skill bei Bedarf. Nicht angehakte Skills sind für diesen Agenten abgeschaltet.</span>
@@ -197,6 +216,8 @@ export function AgentFormular({ agent, agenten, modelle, server, instructions, w
           </span>
         )}
       </fieldset>
+        </>
+      )}
 
       <div className="knopfreihe">
         <button type="submit" className="knopf haupt" disabled={beschaeftigt || !geaendert}>

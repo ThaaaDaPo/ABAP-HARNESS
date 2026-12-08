@@ -50,18 +50,40 @@ export class AppZugang {
     } catch {
       throw new Error("Die App ist nicht erreichbar (Zugangsdatei fehlt). Läuft ABAP-HARNESS?");
     }
-    let antwort: Response;
-    try {
-      antwort = await fetch(`${zugang.adresse}${pfad}`, {
+    const antwort = await mitWiederholung(zugang.adresse, () =>
+      fetch(`${zugang.adresse}${pfad}`, {
         method: methode,
         headers: { "Content-Type": "application/json", [schluesselKopf]: zugang.schluessel },
         ...(inhalt === undefined ? {} : { body: JSON.stringify(inhalt) }),
-      });
-    } catch {
-      throw new Error(`Die App ist unter ${zugang.adresse} nicht erreichbar. Läuft ABAP-HARNESS?`);
-    }
+      }),
+    );
     const daten = await antwort.json().catch(() => ({}));
     if (!antwort.ok) throw new Error(daten.meldung ?? `Fehler ${antwort.status} von der App`);
     return daten as T;
+  }
+}
+
+/** Wartezeiten vor dem 2. und 3. Versuch */
+const wartezeitenMs = [300, 1500];
+
+/**
+ * Beim ersten Tool-Aufruf scheiterte die Anfrage an die App (am Firmenrechner beobachtet), beim zweiten
+ * nicht. Ursache: Zwischen der ersten Anfrage (Konfiguration) und der zweiten (Cookie) lädt der Prozess
+ * die SAP-Bibliothek – das blockiert ihn ein paar Sekunden. Inzwischen schließt die App die offen
+ * gehaltene Verbindung, und die zweite Anfrage geht auf die tote Verbindung. Ein neuer Versuch baut eine
+ * frische auf. Wiederholt wird nur, wenn die App gar nicht geantwortet hat; das ist für beide Anfragen
+ * unschädlich (das Cookie holt die App ohnehin nur einmal, eine laufende Anmeldung wird abgewartet).
+ */
+async function mitWiederholung(adresse: string, anfrage: () => Promise<Response>): Promise<Response> {
+  for (let versuch = 0; ; versuch++) {
+    try {
+      return await anfrage();
+    } catch (fehler) {
+      if (versuch >= wartezeitenMs.length) {
+        const ursache = (fehler as Error & { cause?: Error })?.cause?.message ?? (fehler as Error)?.message ?? String(fehler);
+        throw new Error(`Die App ist unter ${adresse} nicht erreichbar (${ursache}). Läuft ABAP-HARNESS?`);
+      }
+      await new Promise((r) => setTimeout(r, wartezeitenMs[versuch]));
+    }
   }
 }

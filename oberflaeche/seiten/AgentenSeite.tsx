@@ -1,6 +1,6 @@
 // Agenten-Seite: links die Agenten, rechts der gewählte mit Formular und Regeln je Tool.
 import { useEffect, useState } from "react";
-import type { Agent, AgentDaten, InstructionsUebersicht, McpServer, ModellInfo, WorkflowInfo } from "../../gemeinsam/typen.ts";
+import type { Agent, AgentDaten, InstructionsUebersicht, McpServer, ModellInfo, SprachAgentInfo, WorkflowInfo } from "../../gemeinsam/typen.ts";
 import * as api from "../api.ts";
 import { AgentFormular } from "../komponenten/AgentFormular.tsx";
 import { AgentRegeln } from "../komponenten/AgentRegeln.tsx";
@@ -12,6 +12,7 @@ export function AgentenSeite() {
   const [server, setServer] = useState<McpServer[]>([]);
   const [instructions, setInstructions] = useState<InstructionsUebersicht | null>(null);
   const [workflows, setWorkflows] = useState<WorkflowInfo[]>([]);
+  const [sprachInfo, setSprachInfo] = useState<SprachAgentInfo | null>(null);
   const [beschaeftigt, setBeschaeftigt] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
 
@@ -27,6 +28,7 @@ export function AgentenSeite() {
     api.holeMcpServer().then(setServer).catch((e) => setFehler(e.message));
     api.holeInstructions().then(setInstructions).catch((e) => setFehler(e.message));
     api.holeWorkflows().then((antwort) => setWorkflows(antwort.workflows)).catch((e) => setFehler(e.message));
+    api.holeSprachAgentInfo().then(setSprachInfo).catch((e) => setFehler(`Sprachassistent: ${e.message}`));
   }, []);
 
   /** Führt eine Änderung aus und lädt danach die Liste neu. */
@@ -71,7 +73,7 @@ export function AgentenSeite() {
           >
             <span className="chat-titel">{a.name}</span>
             {a.id === "standard" && <span className="status-marke">Standard</span>}
-            {a.id === "sprache" && <span className="status-marke">Sprechen</span>}
+            {a.id === "sprache" && <span className="status-marke">Mikrofon im Chat</span>}
           </button>
         ))}
       </aside>
@@ -106,8 +108,10 @@ export function AgentenSeite() {
               workflows={workflows}
               speichere={(daten: AgentDaten) => aendere(() => api.speichereAgent(aktuell.id, daten))}
               beschaeftigt={beschaeftigt}
+              sprachInfo={sprachInfo}
             />
-            <AgentRegeln agentId={aktuell.id} mcpServer={aktuell.mcpServer} />
+            {/* Der Sprachassistent hat keine MCP-Tools – Regeln je Tool gibt es bei ihm nicht */}
+            {aktuell.id !== "sprache" && <AgentRegeln agentId={aktuell.id} mcpServer={aktuell.mcpServer} />}
           </>
         )}
       </section>

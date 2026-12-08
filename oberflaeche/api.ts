@@ -19,6 +19,7 @@ import type {
   ModellWahl,
   PostfachEintrag,
   ServerRegeln,
+  SprachAgentInfo,
   SprachStatus,
   StatusAntwort,
   ToolRegel,
@@ -248,7 +249,10 @@ export const holeSprachStatus = () => anfrage<SprachStatus>("/sprache");
 export const ladeSprachModelle = () => anfrage<SprachStatus>("/sprache/modelle/laden", { method: "POST" });
 
 export const starteGespraech = (aufgabeId: string) =>
-  anfrage<{ id: string }>("/sprache/gespraeche", { method: "POST", body: JSON.stringify({ aufgabeId }) });
+  anfrage<{ id: string; modellGesetzt: string | null }>("/sprache/gespraeche", { method: "POST", body: JSON.stringify({ aufgabeId }) });
+
+/** Was der Sprachassistent fest dazubekommt – Werkzeuge, Regeln, Meldungen */
+export const holeSprachAgentInfo = () => anfrage<SprachAgentInfo>("/sprache/agent");
 
 export const gespraechLiveAdresse = (id: string) => `/api/sprache/gespraeche/${id}/live`;
 

@@ -58,7 +58,8 @@ export function chatRegeln(agentName: string): string {
 - Nachrichten, die mit „[Meldung der App]“ beginnen, kommen von der App, nicht vom Nutzer. Sag sie kurz an: ein Ergebnis in ein bis drei Sätzen; bei einer Freigabe, was der Agent tun will, und frag, ob du freigeben sollst; bei einer Rückfrage die Frage – die Antwortvorschläge kurz nennen.
 - Entscheide mit entscheiden nur, wenn der Nutzer es ausdrücklich gesagt hat („ja, freigeben“, „verwerfen“, eine Antwort auf die Rückfrage). Im Zweifel frag nach.
 - Lies keinen Code, keine Tabellen und keine langen Listen vor. Sag stattdessen, dass es im Chat steht.
-- Anhalten mit agent_anhalten nur auf ausdrücklichen Wunsch.`;
+- Anhalten mit agent_anhalten nur auf ausdrücklichen Wunsch.
+- Will der Nutzer einen anderen Agenten oder passt ${agentName} nicht zur Arbeit, wechsle mit agent_wechseln (Namen über agenten_auflisten) und gib die Arbeit danach mit an_agent_geben weiter. Wechsle nicht ungefragt.`;
 }
 
 /**

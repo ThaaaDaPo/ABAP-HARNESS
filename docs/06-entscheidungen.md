@@ -37,7 +37,7 @@
 | E-31 | 2026-11-13 | Änderungsmeldungen im Postfach bekommen „Rückgängig" | Antwort H4 |
 | E-32 | 2026-11-13 | Firmenrechner: Windows, Node vermutlich ≥ 22 (genaue Version prüft das Prüfpaket). Gebaut wird auf macOS → Code muss auf beiden laufen | Antwort I1 |
 | E-33 | 2026-11-13 | Das Cookie holt sich der Proxy automatisch, ohne Zutun. Wie genau, ist noch unbekannt | Antwort I2 |
-| E-34 | 2026-11-13 | Verfügbare Modelle: GPT und Gemini (kein Claude). Modell je Agent wählbar, Liste wird zur Laufzeit vom SDK gelesen, nicht fest eingebaut | Antwort I3 |
+| E-34 | 2026-11-13 | Verfügbare Modelle: GPT und Gemini (kein Claude). Modell je Agent wählbar, Liste wird zur Laufzeit vom SDK gelesen, nicht fest eingebaut. **Geändert durch E-115**: Das Modell des Agenten gilt nur bei Aufträgen | Antwort I3 |
 | E-35 | 2026-11-13 | Quelltext und Ticketinhalte dürfen ans Modell (ist heute schon so) | Antwort I4 |
 | E-36 | 2026-11-13 | Diagnosebericht zusätzlich als QR-Code | Antwort I5 |
 | E-37 | 2026-11-13 | Planung freigegeben; Vorschläge V-01 bis V-17 gelten als bestätigt. Start mit Phase 0 (Prüfpaket) | Antwort J1 |
@@ -54,7 +54,7 @@
 | E-48 | 2026-11-24 | Schritt 3 wird mit Simulation und Stellvertretern getestet, danach Transfer zur Abnahme | Antwort Schritt 3, Punkt 5 |
 | E-49 | 2026-11-24 | Chats lassen sich löschen | Wunsch David vor dem Test von Schritt 3 |
 | E-50 | 2026-11-24 | „Neuer Chat“ räumt Chats ohne Inhalt automatisch weg | Wunsch David vor dem Test von Schritt 3 |
-| E-51 | 2026-11-24 | Modell je Chat wählbar, mit Thinking Effort und Context Window (ergänzt E-34: dort Modell je Agent) | Wunsch David vor dem Test von Schritt 3 |
+| E-51 | 2026-11-24 | Modell je Chat wählbar, mit Thinking Effort und Context Window (ergänzt E-34: dort Modell je Agent). **Geändert durch E-115**: Im Chat gilt nur noch die Wahl des Chats | Wunsch David vor dem Test von Schritt 3 |
 | E-52 | 2026-11-24 | Freigaben und Rückfragen aus einem Chat werden **im Chat** erledigt. Das Postfach ist für Workflows, die ohne David laufen (z. B. am nächsten Morgen nachsehen, weiterlaufen lassen, stoppen, Änderung freigeben) und kommt mit Phase 4 | Rückmeldung nach dem Test von Schritt 3 |
 | E-53 | 2026-11-24 | Beim Context Window steht die Größe in Tokens dabei, nicht nur „Standard“/„Lang“ | Rückmeldung nach dem Test von Schritt 3 |
 | E-54 | 2026-11-24 | **Im Chat wartet der Agent auf die Freigabe**: Ruft er ein Tool mit Regel *Freigabe* auf, erscheint sofort die Vorschlagskarte – kein fehlgeschlagener Aufruf, kein `auf_freigabe_warten`, kein Zwischentext. Bis David entscheidet, passiert in dem Chat nichts. *Freigeben*: das Tool läuft, der Agent macht mit dem Ergebnis weiter. *Verwerfen*: Lauf endet, Aufgabe abgebrochen. Eine Nachricht im Eingabefeld ist der Änderungswunsch. Rückfragen genauso: die Antwort im Eingabefeld geht direkt an den wartenden Agenten. Ersetzt für Chats E-44/E-45 (für Workflows gelten sie weiter) | Rückmeldung David nach dem Test |
@@ -117,6 +117,9 @@
 | E-111 | 2026-12-08 | **Modell unter dem Eingabefeld**: Auswahl des Modells, **Thinking Effort als Schieberegler**, Context Window einstellbar, aber **nicht** als Schieberegler. Nur anbieten, was das gewählte Modell kann | Auftrag David |
 | E-112 | 2026-12-08 | **Sprechen im Chat statt auf eigener Seite**; die Seite „Sprechen“ ist aus der Navigation entfernt. Der Sprachassistent antwortet schnell und ist **nur der Kommunikationsweg**: Arbeit gibt er an den Agenten des Chats (ggf. Orchestrator) weiter, Ergebnisse und offene Freigaben sagt er an. Ersetzt „nur reden, ohne Tools“ aus E-73 | Davids Idee, Umsetzung Claude („setze es so um“) |
 | E-113 | 2026-12-08 | **Dunkles, ruhiges Design** nach dem Vorbild von Claude/ChatGPT im Dark Mode statt Weiß/Blau; Seitenleiste mit „Neuer Chat“, Seiten und allen Chats | Auftrag David |
+| E-114 | 2026-12-08 | **Keine versteckten Funktionen – alles sichtbar.** Was die App von sich aus tut oder einem Modell mitschickt, steht in der Oberfläche: Werkzeug-Aufrufe und Meldungen des Sprachassistenten im Sprach-Panel, sein fest Eingebautes (Werkzeuge, Regeln) auf der Agenten-Seite statt wirkungsloser Einstellungen, Hinweise der App und Übergabenotizen unter Davids Nachricht. Gilt für alles, was neu gebaut wird. Stand: [14-oberflaeche-neu](14-oberflaeche-neu.md), „Nichts versteckt“ | Auftrag David („baue keine versteckten Funktionen, alles soll sichtbar sein“) |
+| E-115 | 2026-12-08 | **Welches Modell wann gilt**: Im Chat gilt die Wahl unter dem Eingabefeld (Modell, Thinking Effort, Context Window); **neue Chats übernehmen die zuletzt gewählte**, bis David sie ändert („Automatisch“ = Copilot wählt). Das Modell auf der Agenten-Seite („Modell bei Aufträgen“) gilt **nur, wenn der Agent beauftragt wird**: vom Sprachassistenten, von einem Orchestrator (im Chat oder Workflow) oder von einem Workflow. Unter der Antwort steht dann „Modell des Agenten“. Ändert E-34 und E-51. Stand: [14-oberflaeche-neu](14-oberflaeche-neu.md), „Nachgebessert“ | Auftrag David |
+| E-116 | 2026-12-08 | **Der Sprachassistent kann den Agenten des Chats wechseln** (`agenten_auflisten`, `agent_wechseln`) – wie die Agenten-Auswahl im Chat, nur auf Wunsch des Nutzers bzw. nach kurzer Rückfrage, nie zu sich selbst | Auftrag David („er kann nicht weitermachen, wenn er den falschen auswählt“) |
 
 ## Erkenntnisse aus Phase 0 (Privatrechner, 2026-11-13)
 
