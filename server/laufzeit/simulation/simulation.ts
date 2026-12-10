@@ -78,7 +78,7 @@ class SimulationsSitzung implements AgentenSitzung {
     this.einstellungen = einstellungen;
     this.empfaenger = empfaenger;
     this.aufrufer = aufrufer;
-    this.titelOffen = neu && !einstellungen.nurGespraech;
+    this.titelOffen = neu;
   }
 
   async sende(text: string, bilder: string[] = []): Promise<void> {
@@ -99,10 +99,10 @@ class SimulationsSitzung implements AgentenSitzung {
 
   /** Spielt session.title_changed nach: ein kurzer Titel aus den tragenden Wörtern der ersten Nachricht. */
   private meldeTitel(nachricht: string): void {
-    if (!this.titelOffen) return;
+    const titel = this.titelOffen ? simulierterTitel(nachricht) : "";
+    if (!titel) return;
     this.titelOffen = false;
-    const titel = simulierterTitel(nachricht);
-    if (titel) this.empfaenger({ art: "titel", titel });
+    this.empfaenger({ art: "titel", titel });
   }
 
   /** Spielt das Drehbuch zu einem Text ab. Gibt zurück, wie viele Zeichen der Agent geschrieben hat. */
@@ -390,10 +390,13 @@ const fuellwoerter = new Set("der die das den dem des ein eine einen einem einer
 
 /**
  * Titel wie ihn Copilot vergeben würde – hier nur grob: die ersten vier tragenden Wörter, groß geschrieben.
- * Die Kopfzeile eines Auftrags („Auftrag #1 von …:“) und Hinweise der App zählen nicht.
+ * Die Kopfzeile eines Auftrags („Auftrag #1 von …:“), Hinweise und Meldungen der App zählen nicht; beim
+ * Sprachassistenten zählt nur, was der Nutzer sagt (nicht der mitgeschickte Stand des Chats).
  */
 export function simulierterTitel(nachricht: string): string {
-  const zeilen = nachricht.split("\n").filter((z) => z.trim() && !/^Auftrag #\d+ von /.test(z) && !z.startsWith("[Hinweis der App"));
+  if (nachricht.startsWith("[Meldung der App]")) return "";
+  const gesagt = nachricht.includes("[Der Nutzer sagt]\n") ? nachricht.split("[Der Nutzer sagt]\n").pop()! : nachricht;
+  const zeilen = gesagt.split("\n").filter((z) => z.trim() && !/^Auftrag #\d+ von /.test(z) && !z.startsWith("["));
   const woerter = (zeilen[0] ?? "").replace(/[^\p{L}\p{N}_/\s-]/gu, " ").split(/\s+/).filter((w) => w && !fuellwoerter.has(w.toLowerCase()));
   return woerter
     .slice(0, 4)

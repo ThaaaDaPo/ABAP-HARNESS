@@ -278,10 +278,7 @@ export class ChatDienst {
     const aufgabe = this.pruefeAnnahme(aufgabeId);
     const wartend = this.entscheidungen.vonAufgabe(aufgabeId);
 
-    if (aufgabe.titel === neuerTitel) {
-      const titel = text || abgelegt.map((a) => a.datei.name).join(", ");
-      aufgaben.setzeTitel(this.db, aufgabeId, titel.replace(/\s+/g, " ").trim().slice(0, 60));
-    }
+    this.benenneVorlaeufig(aufgabe, text || abgelegt.map((a) => a.datei.name).join(", "));
     this.melde(aufgabeId, {
       art: "nutzer_nachricht",
       text,
@@ -395,6 +392,27 @@ export class ChatDienst {
     const lauf = this.laeufe.get(aufgabeId);
     const summe = lauf ? summeDesLaufs(this.db, lauf.lauf) : null;
     return { ...stand, verbrauch: summe && summe.aufrufe > 0 ? summe : null };
+  }
+
+  /** Ein noch unbenannter Chat heißt vorläufig wie der Anfang des Ersten, was David schreibt oder sagt. */
+  private benenneVorlaeufig(aufgabe: aufgaben.AufgabeIntern, text: string): void {
+    const titel = text.replace(/\s+/g, " ").trim().slice(0, 60);
+    if (aufgabe.titel !== neuerTitel || !titel) return;
+    aufgaben.setzeTitel(this.db, aufgabe.id, titel);
+    meldeUebersicht({ bereich: "aufgaben" });
+  }
+
+  /**
+   * Titel aus dem Gespräch mit dem Sprachassistenten: Wer im Chat nur spricht, ohne dass der Agent etwas
+   * bekommt, soll trotzdem einen Titel sehen. `vonCopilot`: der Titel, den Copilot dem Gespräch gegeben
+   * hat – er gilt nur, solange der Agent des Chats noch nie gearbeitet hat (sonst hat dessen Titel Vorrang).
+   * Sonst ist es das erste Gesagte und gilt nur für einen noch unbenannten Chat.
+   */
+  benenneAusGespraech(aufgabeId: string, text: string, vonCopilot: boolean): void {
+    const aufgabe = aufgaben.holeAufgabe(this.db, aufgabeId);
+    if (!aufgabe || aufgabe.herkunft !== "chat") return;
+    if (!vonCopilot) return this.benenneVorlaeufig(aufgabe, text);
+    if (!aufgabe.sitzungId) this.uebernimmTitel(aufgabeId, text);
   }
 
   /**

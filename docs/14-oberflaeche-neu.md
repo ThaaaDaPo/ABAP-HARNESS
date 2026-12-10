@@ -334,6 +334,19 @@ wie bisher der Anfang der ersten Nachricht.
   Verbrauch erzeugt und ob das SDK ihn als `assistant.usage` meldet, zeigt die Abnahme.
 - Simulation: Eine neue Sitzung bekommt nach der ersten Nachricht einen Titel aus den ersten vier
   tragenden Wörtern (V-56).
+- **Nur gesprochen** (nachgebessert am Abend, V-57): Spricht David im Chat nur mit dem
+  Sprachassistenten, ohne dass etwas an den Agenten geht, blieb der Chat „Neuer Chat“. Jetzt benennt
+  das erste Gesagte den Chat vorläufig, und den Titel, den Copilot dem Gespräch gibt, bekommt der Chat,
+  solange dessen Agent noch nie gearbeitet hat. Solche Chats räumt „Neuer Chat“ nicht mehr weg – das tut
+  es nur noch mit unberührten (ohne Nachricht und ohne Titel).
+
+### Befund am Abend: Sprach-Panel ließ sich nicht schließen
+
+Beim Umbau für den Entwurf je Chat bekamen Eingabefeld und Sprach-Panel denselben React-`key`
+(die Chat-Id). Als Geschwister verliert React damit die Zuordnung: Das Panel wurde nie abgebaut,
+blieb beim Schließen stehen, wanderte in andere Chats und vervielfachte sich. Beide haben jetzt eigene
+Schlüssel; in Chrome mit simuliertem Mikrofon nachgeprüft (schließen mit ✕ und mit dem Mikrofon,
+Chat wechseln → Panel weg).
 
 ## Aufbau der Oberfläche (neu und geändert)
 

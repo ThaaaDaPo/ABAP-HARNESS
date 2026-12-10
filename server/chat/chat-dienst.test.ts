@@ -233,3 +233,26 @@ test("Simulation: Titel aus den tragenden Wörtern, nur einmal je neuer Sitzung 
   await warteBis(() => holeAufgabe(db, id)?.status === "bereit" && holeEreignisse(db, id).filter((e) => e.art === "agent_nachricht").length >= 2);
   assert.equal(holeAufgabe(db, id)?.titel, "Hallo Wie Geht");
 });
+
+test("Titel aus dem Gespräch: das erste Gesagte benennt den Chat, der Titel von Copilot nur, solange der Agent nicht gearbeitet hat", async () => {
+  const { db, chat, status } = aufbauen();
+  const { id } = await chat.neueAufgabe();
+  chat.benenneAusGespraech(id, "  Wie ist der Stand beim Modul?  ", false);
+  assert.equal(holeAufgabe(db, id)?.titel, "Wie ist der Stand beim Modul?");
+  // Das zweite Gesagte ändert nichts mehr
+  chat.benenneAusGespraech(id, "Und sonst?", false);
+  assert.equal(holeAufgabe(db, id)?.titel, "Wie ist der Stand beim Modul?");
+  chat.benenneAusGespraech(id, "Stand Modul", true);
+  assert.equal(holeAufgabe(db, id)?.titel, "Stand Modul");
+  // Nur gesprochen, nichts im Verlauf – mit Titel räumt „Neuer Chat“ ihn nicht mehr weg
+  await chat.neueAufgabe();
+  assert.ok(holeAufgabe(db, id));
+
+  // Hat der Agent des Chats gearbeitet, gilt dessen Titel – ein neues Gespräch benennt nicht um
+  chat.nimmNachrichtAn(id, "Mach weiter");
+  await warteBis(() => status(id) === "bereit");
+  chat.benenneAusGespraech(id, "Etwas ganz anderes", true);
+  assert.equal(holeAufgabe(db, id)?.titel, "Stand Modul");
+  assert.equal(simulierterTitel("[Stand des Chats]\nLeer\n\n[Der Nutzer sagt]\nWie ist der Stand beim Modul?"), "Wie Stand Beim Modul");
+  assert.equal(simulierterTitel("[Meldung der App]\nDer Agent ist fertig."), "");
+});

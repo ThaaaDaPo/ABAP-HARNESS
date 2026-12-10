@@ -290,9 +290,11 @@ export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf
           </div>
         ) : (
           <>
-            {sprechen && <SprachPanel key={chatId} aufgabeId={chatId} schliesse={() => setSprechen(false)} />}
+            {sprechen && <SprachPanel key={`sprechen-${chatId}`} aufgabeId={chatId} schliesse={() => setSprechen(false)} />}
+            {/* Eigener key je Chat (Entwurf je Chat) – nicht derselbe wie beim Sprach-Panel daneben, sonst
+                verliert React die Zuordnung und das Panel bleibt stehen */}
             <Eingabefeld
-              key={chatId}
+              key={`eingabe-${chatId}`}
               chatId={chatId}
               status={status}
               hinweis={hinweisEingabe}

@@ -150,6 +150,8 @@ export class SprachDienst {
       sprachende: bausteine.erstelleSprachende(),
       sitzung: (empfaenger) => this.sitzungFuer(id, eintrag, empfaenger),
       melde: (ereignis) => {
+        // Das erste Gesagte benennt einen noch unbenannten Chat (wie die erste getippte Nachricht)
+        if (ereignis.art === "erkannt" && ereignis.text.trim()) this.chat.benenneAusGespraech(aufgabeId, ereignis.text, false);
         for (const abonnent of eintrag.abonnenten) abonnent(ereignis);
       },
       verbrauch: (ereignis, runde) => {
@@ -281,7 +283,11 @@ export class SprachDienst {
     const stand = JSON.stringify([einstellungen.auftrag, einstellungen.modell, einstellungen.denkaufwand, einstellungen.kontext, werkzeuge]);
     if (eintrag.sitzung && eintrag.stand === stand) return eintrag.sitzung;
 
-    const weiterleiten = (ereignis: Ereignis) => eintrag.empfaenger(ereignis);
+    const weiterleiten = (ereignis: Ereignis) => {
+      // Den Titel, den Copilot dem Gespräch gibt, bekommt der Chat – solange dessen Agent noch nicht gearbeitet hat
+      if (ereignis.art === "titel") return this.chat.benenneAusGespraech(eintrag.aufgabeId, ereignis.titel, true);
+      eintrag.empfaenger(ereignis);
+    };
     const alte = eintrag.sitzung;
     eintrag.sitzung = null;
     if (alte) await alte.trennen().catch(() => {});

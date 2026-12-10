@@ -123,12 +123,15 @@ export function holeChatsMitUnterChats(db: Datenbank): Aufgabe[] {
   });
 }
 
-/** Chats ohne eine einzige Nachricht, die gerade auf nichts warten – die räumt „Neuer Chat“ weg. */
+/**
+ * Unberührte Chats – ohne Nachricht, noch ohne Titel, und sie warten auf nichts. Die räumt „Neuer Chat“ weg.
+ * Ein Chat, in dem David nur mit dem Sprachassistenten gesprochen hat, hat einen Titel und bleibt.
+ */
 export function holeLeereAufgaben(db: Datenbank): string[] {
   const zeilen = db
     .prepare(
       `SELECT a.id FROM aufgaben a
-       WHERE a.status = 'bereit' AND a.herkunft = 'chat'
+       WHERE a.status = 'bereit' AND a.herkunft = 'chat' AND a.titel = 'Neuer Chat'
          AND NOT EXISTS (SELECT 1 FROM ereignisse e WHERE e.aufgabe_id = a.id)
          AND NOT EXISTS (SELECT 1 FROM warteschlange w WHERE w.aufgabe_id = a.id)`,
     )
