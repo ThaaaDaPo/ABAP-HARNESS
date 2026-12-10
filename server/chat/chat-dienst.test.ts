@@ -1,4 +1,5 @@
-// Prüft Chats löschen (mit Arbeitsordner), das Aufräumen leerer Chats und die Modellwahl je Chat. npm test
+// Prüft Chats löschen (mit Arbeitsordner), das Aufräumen leerer Chats, die Modellwahl je Chat, den
+// Live-Stand für den Wechsel zurück in einen laufenden Chat und den Titel von Copilot. npm test
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -7,6 +8,8 @@ import { holeAlleAufgaben, holeAufgabe, merkeHinweisFuerAgent } from "../datenba
 import { holeEreignisse } from "../datenbank/ereignisse.ts";
 import { aufgabenOrdner, loescheArbeitsordner, verwaisteOrdner } from "../arbeitsordner/arbeitsordner.ts";
 import { abonniere, uebersichtKanal } from "./live-verteiler.ts";
+import { SimulationsLaufzeit, simulierterTitel } from "../laufzeit/simulation/simulation.ts";
+import { ChatDienst } from "./chat-dienst.ts";
 import { aufbauen, warteBis } from "../testhilfe.ts";
 
 test("Neuer Chat räumt leere Chats weg, Chats mit Inhalt bleiben", async () => {
@@ -188,4 +191,45 @@ test("Übergabenotiz: Lässt sich die Sitzung nicht fortsetzen, geht es in einer
   zweiter.chat.nimmNachrichtAn(id, "Danke");
   await warteBis(() => zweiter.gesendet.length === 2 && zweiter.status(id) === "bereit");
   assert.equal(zweiter.gesendet[1], "Danke");
+});
+
+test("Live-Stand für den Wechsel zurück in den Chat; der Titel von Copilot ersetzt den vorläufigen", async () => {
+  let loslassen = () => {};
+  const { db, chat, status } = aufbauen(async (_text, _sitzung, melde) => {
+    melde({ art: "absicht", text: "Klasse lesen" });
+    melde({ art: "agent_denkt", textTeil: "Ich prüfe " });
+    melde({ art: "agent_schreibt", textTeil: "Die Klasse " });
+    melde({ art: "titel", titel: "  Klasse ZCL_X\nprüfen " });
+    await new Promise<void>((weiter) => (loslassen = weiter));
+    melde({ art: "agent_nachricht", text: "Die Klasse ist in Ordnung." });
+  });
+  const { id } = await chat.neueAufgabe();
+  chat.nimmNachrichtAn(id, "Bitte prüf mal die Klasse ZCL_X, ob alles passt");
+  // Vorläufig: der Anfang der Nachricht
+  assert.equal(holeAufgabe(db, id)?.titel, "Bitte prüf mal die Klasse ZCL_X, ob alles passt");
+
+  await warteBis(() => chat.liveStand(id)?.text === "Die Klasse ");
+  assert.deepEqual(chat.liveStand(id), { text: "Die Klasse ", denken: "Ich prüfe ", absicht: "Klasse lesen", verbrauch: null });
+  assert.equal(holeAufgabe(db, id)?.titel, "Klasse ZCL_X prüfen");
+
+  loslassen();
+  await warteBis(() => status(id) === "bereit");
+  assert.equal(chat.liveStand(id), null);
+  // Der Titel steht nicht im Verlauf
+  assert.ok(!holeEreignisse(db, id).some((e) => e.art === "titel"));
+});
+
+test("Simulation: Titel aus den tragenden Wörtern, nur einmal je neuer Sitzung (wie Copilot)", async () => {
+  assert.equal(simulierterTitel("Bitte prüf mal die Klasse ZCL_X, ob alles passt"), "Prüf Klasse ZCL_X Ob");
+  assert.equal(simulierterTitel("Auftrag #2 von Leitung:\n\nLege die Seite an."), "Lege Seite");
+  assert.equal(simulierterTitel(""), "");
+
+  const { db, einstellungen, aufrufer } = aufbauen();
+  const chat = new ChatDienst(db, new SimulationsLaufzeit(aufrufer), einstellungen);
+  const { id } = await chat.neueAufgabe();
+  chat.nimmNachrichtAn(id, "Hallo, wie geht es?");
+  await warteBis(() => holeAufgabe(db, id)?.status === "bereit" && holeAufgabe(db, id)?.titel === "Hallo Wie Geht");
+  chat.nimmNachrichtAn(id, "Etwas ganz anderes");
+  await warteBis(() => holeAufgabe(db, id)?.status === "bereit" && holeEreignisse(db, id).filter((e) => e.art === "agent_nachricht").length >= 2);
+  assert.equal(holeAufgabe(db, id)?.titel, "Hallo Wie Geht");
 });

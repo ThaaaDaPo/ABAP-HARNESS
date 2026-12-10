@@ -70,7 +70,9 @@ export function Anwendung() {
     setFehler(null);
     try {
       // Der neue Chat bekommt den Agenten des gerade offenen Chats – meist will man mit ihm weitermachen.
-      const aufgabe = await api.legeAufgabeAn(aufgaben.find((a) => a.id === chatId)?.agentId);
+      // Aus einem Unter-Chat heraus nicht: Der beauftragte Agent ist selten der, mit dem David reden will.
+      const offen = aufgaben.find((a) => a.id === chatId);
+      const aufgabe = await api.legeAufgabeAn(offen && !offen.auftraggeberId ? offen.agentId : undefined);
       ladeChats();
       zeigeChat(aufgabe.id);
     } catch (e) {
@@ -82,17 +84,29 @@ export function Anwendung() {
     if (aufgabe.titel !== leererTitel && !confirm(`Chat „${aufgabe.titel}“ löschen? Verlauf, offene Postfach-Einträge und der Arbeitsordner mit angehängten Dateien gehen verloren.`)) return;
     try {
       await api.loescheAufgabe(aufgabe.id);
-      if (aufgabe.id === chatId) setChatId(null);
+      // Mit dem Chat gehen seine Unter-Chats – war einer davon offen, ist er weg
+      if (chatId && gehoertZu(chatId, aufgabe.id)) setChatId(null);
       ladeChats();
     } catch (e) {
       setFehler((e as Error).message);
     }
   }
 
+  /** Ist `id` der Chat `wurzel` selbst oder einer seiner Unter-Chats? */
+  function gehoertZu(id: string, wurzel: string): boolean {
+    for (let a = aufgaben.find((x) => x.id === id); a; a = aufgaben.find((x) => x.id === a!.auftraggeberId)) {
+      if (a.id === wurzel) return true;
+      if (!a.auftraggeberId) return false;
+    }
+    return false;
+  }
+
   /** Agent oder Modell im Chat geändert: Liste gleich nachziehen */
   function chatGeaendert(geaendert: Aufgabe) {
     setAufgaben((liste) => liste.map((a) => (a.id === geaendert.id ? geaendert : a)));
   }
+
+  const offenerChat = aufgaben.find((a) => a.id === chatId) ?? null;
 
   return (
     <div className="anwendung">
@@ -115,7 +129,15 @@ export function Anwendung() {
           </div>
         )}
         {seite === "chat" && (
-          <ChatSeite aufgabe={aufgaben.find((a) => a.id === chatId) ?? null} chatId={chatId} neuerChat={() => void neuerChat()} chatGeaendert={chatGeaendert} zeigeLauf={zeigeLauf} />
+          <ChatSeite
+            aufgabe={offenerChat}
+            chatId={chatId}
+            neuerChat={() => void neuerChat()}
+            chatGeaendert={chatGeaendert}
+            zeigeLauf={zeigeLauf}
+            zeigeChat={zeigeChat}
+            auftraggeber={aufgaben.find((a) => a.id === offenerChat?.auftraggeberId) ?? null}
+          />
         )}
         {seite === "workflows" && <WorkflowsSeite laufNr={laufNr} waehleLauf={setLaufNr} zeigeChat={zeigeChat} />}
         {seite === "agenten" && <AgentenSeite />}

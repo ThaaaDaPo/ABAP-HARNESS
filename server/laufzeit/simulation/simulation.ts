@@ -70,12 +70,15 @@ class SimulationsSitzung implements AgentenSitzung {
   /** Hat das Drehbuch in diesem Lauf schon ergebnis_melden bzw. agent_beauftragen aufgerufen? */
   private ergebnisGemeldet = false;
   private auftragErteilt = false;
+  /** Wie Copilot: Eine neue Sitzung bekommt nach der ersten Nachricht einen Titel */
+  private titelOffen: boolean;
 
-  constructor(id: string, einstellungen: SitzungsEinstellungen, empfaenger: EreignisEmpfaenger, aufrufer: McpAufrufer) {
+  constructor(id: string, einstellungen: SitzungsEinstellungen, empfaenger: EreignisEmpfaenger, aufrufer: McpAufrufer, neu: boolean) {
     this.id = id;
     this.einstellungen = einstellungen;
     this.empfaenger = empfaenger;
     this.aufrufer = aufrufer;
+    this.titelOffen = neu && !einstellungen.nurGespraech;
   }
 
   async sende(text: string, bilder: string[] = []): Promise<void> {
@@ -91,6 +94,15 @@ class SimulationsSitzung implements AgentenSitzung {
     geschrieben += await this.beauftrageAgenten(text);
     await this.meldeBeispielergebnis(text);
     this.empfaenger({ art: "verbrauch", ...erfundenerVerbrauch(modell, this.einstellungen.auftrag.length + text.length, geschrieben) });
+    this.meldeTitel(nachricht);
+  }
+
+  /** Spielt session.title_changed nach: ein kurzer Titel aus den tragenden Wörtern der ersten Nachricht. */
+  private meldeTitel(nachricht: string): void {
+    if (!this.titelOffen) return;
+    this.titelOffen = false;
+    const titel = simulierterTitel(nachricht);
+    if (titel) this.empfaenger({ art: "titel", titel });
   }
 
   /** Spielt das Drehbuch zu einem Text ab. Gibt zurück, wie viele Zeichen der Agent geschrieben hat. */
@@ -144,7 +156,8 @@ class SimulationsSitzung implements AgentenSitzung {
   /**
    * Voice Agent: kein Drehbuch, sondern eine kurze gesprochene Antwort. Im Chat (mit seinen Werkzeugen)
    * spielt die Simulation die Rolle nach: Meldungen der App ansagen, „Stand“ abfragen, „ja, freigeben“
-   * umsetzen, Grüße selbst beantworten – alles andere als Auftrag an den Agenten des Chats geben.
+   * umsetzen, Grüße selbst beantworten, „beauftrage …“ bzw. einen Agenten aus „Darf beauftragen“ beim
+   * Namen genannt mit agent_beauftragen (E-118) – alles andere als Auftrag an den Agenten des Chats geben.
    */
   private async antworteImGespraech(text: string): Promise<number> {
     await this.warte(300);
@@ -153,6 +166,9 @@ class SimulationsSitzung implements AgentenSitzung {
     let antwort: string;
     if (!werkzeug("an_agent_geben")) {
       antwort = `Simulation. Ich habe verstanden: ${nutzer.replace(/[.!?]+$/, "")}. Ich bin kein echtes Sprachmodell, aber Erkennung und Stimme laufen wirklich auf diesem Rechner.`;
+    } else if (text.startsWith("[Meldung der App]") && /Auftrag #\d+ an .+ ist zu Ende/.test(text)) {
+      const [, nr, name] = text.match(/Auftrag #(\d+) an (.+?) ist zu Ende/)!;
+      antwort = `Auftrag ${nr} an ${name} ist fertig. Das Ergebnis steht im Chat.`;
     } else if (text.startsWith("[Meldung der App]")) {
       const meldung = text.split("\n").slice(1).join(" ").replace(/\s+/g, " ");
       antwort = /wartet auf eine Entscheidung/.test(meldung)
@@ -169,12 +185,31 @@ class SimulationsSitzung implements AgentenSitzung {
       antwort = nr
         ? String(await this.rufeWerkzeug("entscheiden", { nr, entscheidung: /freigeb/i.test(nutzer) ? "freigeben" : "verwerfen" }))
         : "Gerade wartet nichts auf eine Entscheidung.";
+    } else if (this.genannterAgent(nutzer)) {
+      const agent = this.genannterAgent(nutzer)!;
+      const ergebnis = String(await this.rufeWerkzeug("agent_beauftragen", { agent: agent.id, auftrag: nutzer }));
+      antwort = ergebnis.startsWith("Auftrag") ? `Alles klar, ${agent.name} kümmert sich darum. Ich sag dir Bescheid, wenn das Ergebnis da ist.` : ergebnis;
     } else {
       const ergebnis = String(await this.rufeWerkzeug("an_agent_geben", { auftrag: nutzer }));
       antwort = ergebnis.startsWith("Übergeben") ? "Alles klar, ich gebe das an den Agenten weiter. Ich sag dir Bescheid, wenn er fertig ist." : ergebnis;
     }
     await this.schreibe(antwort);
     return antwort.length;
+  }
+
+  /**
+   * Sprachassistent mit agent_beauftragen: der Agent aus seiner Liste, den der Nutzer beim Namen nennt –
+   * oder der erste, wenn er nur „beauftrage …“ sagt. Null: an den Agenten des Chats weitergeben.
+   */
+  private genannterAgent(nutzer: string): { id: string; name: string } | null {
+    const werkzeug = this.einstellungen.plattformTools.find((t) => t.name === "agent_beauftragen");
+    if (!werkzeug) return null;
+    const agenten = ((werkzeug.parameter as any)?.properties?.agent?.enum ?? []).map((id: string) => ({
+      id,
+      name: werkzeug.beschreibung.split("\n").find((z) => z.startsWith(`- ${id} – `))?.slice(id.length + 5).split(":")[0] ?? id,
+    }));
+    const klein = nutzer.toLowerCase();
+    return agenten.find((a: { name: string }) => klein.includes(a.name.toLowerCase())) ?? (/beauftrag/i.test(nutzer) ? (agenten[0] ?? null) : null);
   }
 
   /** Ruft ein eigenes Werkzeug der Sitzung auf – sichtbar als Tool-Aufruf wie bei Copilot. */
@@ -233,6 +268,8 @@ class SimulationsSitzung implements AgentenSitzung {
    */
   private async beauftrageAgenten(text: string): Promise<number> {
     const werkzeug = this.einstellungen.plattformTools.find((t) => t.name === "agent_beauftragen");
+    // Der Sprachassistent beauftragt nur, wenn der Nutzer es sagt (antworteImGespraech)
+    if (this.einstellungen.nurGespraech) return 0;
     if (!werkzeug || this.auftragErteilt || this.abgebrochen || text.startsWith("[Hinweis der App:")) return 0;
     const agenten: string[] = (werkzeug.parameter as any)?.properties?.agent?.enum ?? [];
     const ergebnisse: string[] = [];
@@ -348,6 +385,22 @@ function beispielWert(name: string, schema: any, zahl: number): unknown {
   }
 }
 
+/** Füllwörter, die in einem Titel nichts verloren haben */
+const fuellwoerter = new Set("der die das den dem des ein eine einen einem einer und oder bitte mal kannst du mir mich ich wir uns zu im in am an auf für mit von ist sind es".split(" "));
+
+/**
+ * Titel wie ihn Copilot vergeben würde – hier nur grob: die ersten vier tragenden Wörter, groß geschrieben.
+ * Die Kopfzeile eines Auftrags („Auftrag #1 von …:“) und Hinweise der App zählen nicht.
+ */
+export function simulierterTitel(nachricht: string): string {
+  const zeilen = nachricht.split("\n").filter((z) => z.trim() && !/^Auftrag #\d+ von /.test(z) && !z.startsWith("[Hinweis der App"));
+  const woerter = (zeilen[0] ?? "").replace(/[^\p{L}\p{N}_/\s-]/gu, " ").split(/\s+/).filter((w) => w && !fuellwoerter.has(w.toLowerCase()));
+  return woerter
+    .slice(0, 4)
+    .map((w) => w[0].toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
 export class SimulationsLaufzeit implements AgentenLaufzeit {
   readonly name = "simulation";
   private aufrufer: McpAufrufer;
@@ -357,11 +410,11 @@ export class SimulationsLaufzeit implements AgentenLaufzeit {
   }
 
   async starte(einstellungen: SitzungsEinstellungen, empfaenger: EreignisEmpfaenger): Promise<AgentenSitzung> {
-    return new SimulationsSitzung(randomUUID(), einstellungen, empfaenger, this.aufrufer);
+    return new SimulationsSitzung(randomUUID(), einstellungen, empfaenger, this.aufrufer, true);
   }
 
   async setzeFort(sitzungId: string, einstellungen: SitzungsEinstellungen, empfaenger: EreignisEmpfaenger): Promise<AgentenSitzung> {
-    return new SimulationsSitzung(sitzungId, einstellungen, empfaenger, this.aufrufer);
+    return new SimulationsSitzung(sitzungId, einstellungen, empfaenger, this.aufrufer, false);
   }
 
   async loescheSitzung(): Promise<void> {}

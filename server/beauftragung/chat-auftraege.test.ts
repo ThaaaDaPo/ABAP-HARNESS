@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AgentDaten } from "../../gemeinsam/typen.ts";
 import { legeAgentAn } from "../datenbank/agenten.ts";
-import { holeAuftraegeDesChats, holeChats } from "../datenbank/aufgaben.ts";
+import { holeAuftraegeDesChats, holeChats, holeChatsMitUnterChats } from "../datenbank/aufgaben.ts";
 import { holeEreignisse } from "../datenbank/ereignisse.ts";
 import { summeDerAufgabe } from "../datenbank/verbrauch.ts";
 import { holeEintraegeDerAufgabe, holeWorkflowEintraege } from "../datenbank/postfach.ts";
@@ -188,6 +188,14 @@ test("Orchestrator im Chat verschachtelt (E-117): beauftragt einen Orchestrator,
   assert.deepEqual(oben.map((k) => k.titel), ["Auftrag an Unterleitung"]);
   const darunter = oben[0].kinder.filter((k) => k.art === "auftrag");
   assert.deepEqual(darunter.map((k) => [k.titel, k.status]), [["Auftrag an Entwickler", "fertig"]]);
+
+  // Seitenleiste: Unter-Chats hängen an ihrem Auftraggeber – der Entwickler unter der Unterleitung
+  const liste = holeChatsMitUnterChats(db);
+  const entw = auftraege.find((a) => a.agentId === "entwickler")!;
+  assert.deepEqual(
+    liste.map((a) => [a.id, a.auftraggeberId]).sort(),
+    [[leitungsChat.id, undefined], [unter.id, leitungsChat.id], [entw.id, unter.id]].sort(),
+  );
 
   // Abbrechen des Chats hält die ganze Kette an – auch den Entwickler zwei Ebenen tiefer
   abbruchprobe = true;

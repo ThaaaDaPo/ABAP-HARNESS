@@ -1,8 +1,10 @@
 # 14 – Neue Oberfläche: dunkel, Chat mit Prozess, Sprechen im Chat
 
-Status: **gebaut am 2026-12-08, auf dem Privatrechner in der Simulation mit Chrome durchgeklickt.
+Status: **gebaut am 2026-12-08, auf dem Privatrechner in der Simulation mit Chrome durchgeklickt;
+ergänzt am 2026-12-10 um Unter-Chats, Weiterlaufen, roten Punkt, Agent unten und Titel von Copilot.
 Die Abnahme am Firmenrechner steht noch aus – die Checkliste steht unten.**
-Grundlage: Auftrag David vom 2026-12-08, Entscheidungen E-107 bis E-114, Vorschläge V-45 bis V-52.
+Grundlage: Auftrag David vom 2026-12-08, Entscheidungen E-107 bis E-114, Vorschläge V-45 bis V-52;
+Auftrag vom 2026-12-10: E-119 bis E-123, Vorschläge V-53 bis V-56.
 
 ## Was sich ändert
 
@@ -247,6 +249,11 @@ Davids Wunsch: den Sprachassistenten behandeln wie jeden Agenten, nur dass er sp
   …: …“ (per Sprache markiert), darunter der Ablauf-Baum. Freigaben erscheinen im Chat, der
   Sprachassistent sagt sie an. Ist der Auftrag zu Ende, bekommt er eine „[Meldung der App]“ mit dem
   Ergebnis und fasst es zusammen.
+- Den Ablauf-Baum baut die App, nicht das Modell: aus den Aufträgen, die im Chat stehen. Er erscheint
+  unter der Runde des Auftrags (Prozess-Zeile „1 Auftrag“ aufklappen), nicht im Sprach-Panel – dort steht
+  nur der Werkzeug-Aufruf.
+- Simulation: Nennt David einen Agenten aus „Darf beauftragen“ beim Namen (oder sagt „beauftrage …“),
+  ruft der simulierte Sprachassistent `agent_beauftragen` auf; sonst gibt er weiter wie bisher.
 - Solange der Agent des Chats arbeitet, lehnt das Werkzeug ab (sonst geriete dessen Antwort in die
   Runde des Auftrags). `agent_anhalten` hält auch seine Aufträge an.
 - „Der Agent ist fertig“ meldet die App nur noch, wenn der Agent des Chats wirklich gearbeitet hat –
@@ -268,6 +275,66 @@ Geräusch, holt die App die Antwort nach („Noch unbeantwortet – jetzt beantw
 schon begonnen, geht nichts doppelt (sonst würde z. B. ein Auftrag zweimal erteilt). Auch eine
 unterbrochene Runde zeigt jetzt, was erkannt wurde.
 
+## Unter-Chats, Weiterlaufen, Titel (2026-12-10, E-119 bis E-123)
+
+### Unter-Chats in der Seitenleiste (E-119)
+
+Beauftragt der Orchestrator eines Chats andere Agenten, hängt jeder beauftragte Agent eingerückt als
+**Unter-Chat** darunter – verschachtelt wie die Aufträge (Leitung → Unterleitung → Entwickler). Ein
+Unter-Chat hängt an dem, der ihn zuerst beauftragt hat; das steht im `auftrag_start` des Auftraggebers
+(`holeChatsMitUnterChats` in [aufgaben.ts](../server/datenbank/aufgaben.ts); die Oberfläche bekommt es
+als `auftraggeberId`).
+
+- **Einklappbar** über den Pfeil rechts; zugeklappt steht dort die Anzahl. Von selbst offen ist ein
+  Chat, solange darunter etwas läuft oder wartet oder David in diesem Chat bzw. einem seiner Unter-Chats
+  ist. Klappt David selbst, gilt das und bleibt im Browser gemerkt (V-54).
+- Ein Klick öffnet den **Verlauf als Chat**: Kopf mit „Auftrag von …“ (führt zum Auftraggeber), darunter
+  alles wie im Chat – Runden, Tool-Aufrufe, Freigabe-Karten, Ablauf-Baum seiner eigenen Aufträge. Statt
+  des Eingabefelds eine Leiste mit **Abbrechen** (nur dieser Auftrag) und **Zum Auftraggeber** (V-53).
+- Im Ablauf-Baum eines Chats hat jeder Auftrag neben „Verlauf“ jetzt den Knopf **Chat**.
+- Unter-Chats haben keinen Papierkorb: Sie gehen mit ihrem Chat. War ein Unter-Chat offen, als sein
+  Chat gelöscht wurde, zeigt die Seite wieder „Was steht an?“.
+
+### Chats laufen beim Wechseln weiter (E-120)
+
+Gearbeitet haben Chats schon parallel (E-61) – nur die Oberfläche verlor beim Wechseln alles, was bis
+dahin nur live kam: den halb geschriebenen Text, das Denken, die aktuelle Aktion, den Verbrauch bisher.
+Zurück im Chat sah es aus, als stünde er. Jetzt merkt sich der Server diesen Stand je laufendem Chat
+([live-stand.ts](../server/chat/live-stand.ts)) und schickt ihn mit dem Verlauf (`live` in
+`GET /api/aufgaben/:id`); der Chat macht nahtlos weiter. Angefangene Nachrichten samt Anhängen bleiben
+je Chat im Eingabefeld stehen (bis die Seite neu geladen wird).
+
+Bewusst geblieben: Ein **Sprachgespräch** gehört zu genau einem Chat und endet beim Wechseln (V-47).
+Aufträge, die der Sprachassistent erteilt hat, laufen aber weiter.
+
+### Roter Punkt (E-121)
+
+Wartet in einem Chat ein Agent auf David (Freigabe oder Rückfrage, V-55), steht hinter dem Titel ein
+**roter Punkt** statt der Marke „wartet auf dich“. Freigaben eines Unter-Chats setzen auch den Chat
+darüber auf „wartet“ (wie bisher, E-68) – der Punkt erscheint also auch bei zugeklapptem Baum.
+
+### Agent unten (E-122)
+
+Die Agenten-Auswahl sitzt jetzt in der Leiste unter dem Eingabefeld, vor Modell, Thinking Effort und
+Context Window ([AgentWahl.tsx](../oberflaeche/komponenten/chat/AgentWahl.tsx)). Der Chat-Kopf zeigt
+nur noch Titel und Verbrauch.
+
+### Titel von Copilot (E-123)
+
+Die Copilot-Laufzeit erzeugt den Titel eines Gesprächs selbst – mit einem eigenen kurzen Hilfs-Prompt
+(„Output the title inside `<session-title>` tags“, im Laufzeit-Paket des SDK 1.0.32 nachgelesen) – und
+meldet ihn als Ereignis **`session.title_changed`**. Die App übersetzt es in `titel`
+([ereignisse-uebersetzen.ts](../server/laufzeit/copilot/ereignisse-uebersetzen.ts)) und macht es zum
+Titel des Chats; im Verlauf wird es nicht gespeichert. Bleibt das Ereignis aus, fragt die App nach dem
+Lauf einmal `session.rpc.name.get()` (im SDK als „experimental“ markiert). Bis ein Titel da ist, gilt
+wie bisher der Anfang der ersten Nachricht.
+
+- Unter-Chats heißen „Entwickler · Titel“; Aufgaben von Workflows behalten ihren Namen.
+- Die App schickt dafür nichts mit (E-114) – der Hilfs-Prompt ist Sache der Copilot-Laufzeit. Ob er
+  Verbrauch erzeugt und ob das SDK ihn als `assistant.usage` meldet, zeigt die Abnahme.
+- Simulation: Eine neue Sitzung bekommt nach der ersten Nachricht einen Titel aus den ersten vier
+  tragenden Wörtern (V-56).
+
 ## Aufbau der Oberfläche (neu und geändert)
 
 | Datei | Aufgabe |
@@ -275,21 +342,24 @@ unterbrochene Runde zeigt jetzt, was erkannt wurde.
 | [stil.css](../oberflaeche/stil.css) | dunkles Design, alle Farben als Variablen oben |
 | [Anwendung.tsx](../oberflaeche/Anwendung.tsx) | hält jetzt auch die Liste der Chats, „Neuer Chat“ und Löschen |
 | [komponenten/Navigation.tsx](../oberflaeche/komponenten/Navigation.tsx) | Seitenleiste mit Seiten und Chats |
+| [komponenten/ChatListe.tsx](../oberflaeche/komponenten/ChatListe.tsx) | Chats mit Unter-Chats, einklappbar, roter Punkt (E-119, E-121) |
 | [komponenten/Zeichen.tsx](../oberflaeche/komponenten/Zeichen.tsx) | Symbole als SVG, ohne Paket |
-| [seiten/ChatSeite.tsx](../oberflaeche/seiten/ChatSeite.tsx) | Kopf (Titel, Verbrauch, Agent), Verlauf, Eingabe, Sprach-Panel |
+| [seiten/ChatSeite.tsx](../oberflaeche/seiten/ChatSeite.tsx) | Kopf (Titel, Verbrauch), Verlauf, Eingabe mit Agent und Modell, Sprach-Panel; Unter-Chats nur lesen |
 | [komponenten/Verlauf.tsx](../oberflaeche/komponenten/Verlauf.tsx) | Runden anzeigen |
-| [komponenten/chat/](../oberflaeche/komponenten/chat/) | `runden.ts`, `ProzessAnzeige`, `FrageDialog`, `AenderungsListe`, `ModellLeiste`, `SprachPanel`, `SprachModelle` |
+| [komponenten/chat/](../oberflaeche/komponenten/chat/) | `runden.ts`, `ProzessAnzeige`, `FrageDialog`, `AenderungsListe`, `AgentWahl`, `ModellLeiste`, `SprachPanel`, `SprachModelle` |
 | [komponenten/Eingabefeld.tsx](../oberflaeche/komponenten/Eingabefeld.tsx) | Eingabe mit Leiste |
 
-Entfernt: `seiten/SprechenSeite.tsx`, `komponenten/ChatListe.tsx`, `komponenten/AenderungsKarte.tsx`,
+Entfernt: `seiten/SprechenSeite.tsx`, `komponenten/AenderungsKarte.tsx`,
 `komponenten/ToolAufruf.tsx`. Die Workflow-Fläche (React Flow) bekommt die dunklen Farben über
 CSS-Variablen (`@xyflow/react` 13 kennt kein `colorMode`).
 
 ## Getestet hier
 
-- `npm run typpruefung`, `npm test` (143 Tests; seit E-117/E-118 auch: Verschachteln im Chat und im
-  Workflow samt Kreis, Baum, Abbrechen und Fortsetzen nach Neustart, Aufträge des Sprachassistenten,
-  Sprechpause und nachgeholte Antwort; seit E-115/E-116 auch: Modell je Quelle der Nachricht,
+- `npm run typpruefung`, `npm test` (147 Tests; seit E-119 bis E-123 auch: Unter-Chats mit
+  Auftraggeber über drei Ebenen, Live-Stand eines laufenden Chats, Titel aus `session.title_changed`
+  und in der Simulation; seit E-117/E-118 auch: Verschachteln im Chat und im
+  Workflow samt Kreis, Baum, Abbrechen und Fortsetzen nach Neustart, Aufträge des Sprachassistenten
+  (auch in der Simulation bis zum dreistufigen Baum), Sprechpause und nachgeholte Antwort; seit E-115/E-116 auch: Modell je Quelle der Nachricht,
   Vorgabe für neue Chats, Agent wechseln per Sprache, Wiederholen im ADT-MCP; seit E-114 auch: Werkzeug- und Mitgeschickt-Ereignisse,
   fest Eingebautes des Sprachassistenten, Hinweis unter der Nachricht; neu: Keep/Entwurf im ADT-MCP, Fragedialog,
   Denken/Absicht aus Copilot-Ereignissen, Meldungen im Gespräch, Werkzeuge des Sprachassistenten).
@@ -297,8 +367,12 @@ CSS-Variablen (`@xyflow/react` 13 kennt kein `colorMode`).
   Freigaben → Antwort, Prozess aufgeklappt, Vergleich, Undo; Entwurf → Keep (gespeichert, aktiviert,
   „behalten“); Rückfrage mit zwei Fragen und Mehrfachauswahl; Modell mit Denkstufen und langem
   Kontext; Sprach-Panel mit simuliertem Mikrofon; alle übrigen Seiten im dunklen Design.
-- **Nicht** getestet: echtes Copilot (E-40), ein echtes Gespräch mit Weitergeben (die Simulation
-  spielt es nur nach), echtes SAP.
+- Am 2026-12-10 wieder eine Kopie in Chrome: Leitung → Unterleitung → Entwickler als Unter-Chats
+  (Baum, Zuklappen mit Anzahl, Unter-Chat öffnen), roter Punkt bei offener Freigabe, Wechsel aus einem
+  laufenden Chat und zurück (läuft weiter, Zeit zählt weiter), Agent-Auswahl unten, Titel der Simulation.
+- **Nicht** getestet: echtes Copilot (E-40) – also auch nicht, ob `session.title_changed` im
+  SDK-Betrieb wirklich kommt –, ein echtes Gespräch mit Weitergeben (die Simulation spielt es nur
+  nach), echtes SAP.
 
 ## Abnahme am Firmenrechner
 
@@ -350,3 +424,17 @@ CSS-Variablen (`@xyflow/react` 13 kennt kein `colorMode`).
 19. **Sprechpause**: Einen Satz sagen, kurz Pause (eine Sekunde), weitersprechen, bevor er antwortet →
     antwortet er auf beides? Im Sprach-Panel „Davor Gesagtes mitgeschickt“? Auch mit Räuspern in der
     Pause.
+20. **Unter-Chats (E-119)**: Wie bei 17 die Leitung beauftragen lassen → erscheinen links unter dem
+    Chat „Unterleitung · …“ und darunter „Entwickler · …“? Zuklappen (Pfeil, Anzahl) und wieder auf.
+    Einen Unter-Chat anklicken → sein Verlauf, unten „Abbrechen“ und „Zum Auftraggeber“? Foto.
+21. **Weiterlaufen (E-120)**: In Chat A eine längere Aufgabe geben, sofort in Chat B wechseln und dort
+    auch etwas geben. Zurück zu A, während er noch schreibt → steht der bisher geschriebene Text und
+    die aktuelle Aktion da, und geht es weiter? Angefangene Nachricht in B getippt, nicht gesendet →
+    nach dem Wechsel noch da?
+22. **Roter Punkt (E-121)**: Wartet eine Freigabe (auch eines Unter-Chats, Baum zugeklappt) → roter
+    Punkt hinter dem Chat?
+23. **Agent unten (E-122)**: Agent in der Leiste unter dem Eingabefeld wechseln → arbeitet die nächste
+    Nachricht mit dem neuen Agenten?
+24. **Titel (E-123)**: Neuer Chat, erste Nachricht → zuerst der Anfang der Nachricht als Titel; kommt
+    nach der Antwort (oder etwas später) ein kurzer Titel von Copilot? Foto der Seitenleiste. Kommt nie
+    einer: bitte melden – dann liefert das SDK im Betrieb ohne Oberfläche keinen.

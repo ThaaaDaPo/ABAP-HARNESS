@@ -17,6 +17,8 @@ interface Gemeinsam {
   /** Zusätzliches unter einer Zeile (Lauf-Ansicht: offene Freigaben, Eingabe, Ergebnis) */
   zusatz?: (knoten: AblaufKnoten) => ReactNode;
   zeigeLauf?: (nr: number) => void;
+  /** Auftrag im Chat: den beauftragten Agenten als Unter-Chat öffnen */
+  zeigeChat?: (aufgabeId: string) => void;
   /** true/false: alles auf- bzw. zugeklappt; sonst Laufendes offen, Erledigtes zu */
   aufgeklappt?: boolean;
   brecheAb: (knoten: AblaufKnoten) => void;
@@ -89,7 +91,7 @@ function Kinder({ liste, ...rest }: Gemeinsam & { liste: AblaufKnoten[] }) {
 }
 
 function Zeile({ knoten, ...rest }: Gemeinsam & { knoten: AblaufKnoten }) {
-  const { zusatz, zeigeLauf, aufgeklappt, brecheAb, beschaeftigt } = rest;
+  const { zusatz, zeigeLauf, zeigeChat, aufgeklappt, brecheAb, beschaeftigt } = rest;
   const [offen, setOffen] = useState<boolean | null>(null);
   const [verlaufOffen, setVerlaufOffen] = useState(false);
   const { kinder, status } = knoten;
@@ -120,6 +122,11 @@ function Zeile({ knoten, ...rest }: Gemeinsam & { knoten: AblaufKnoten }) {
           {knoten.aufgabeId && knoten.art !== "unterlauf" && (
             <button className="knopf-klein" onClick={() => setVerlaufOffen(!verlaufOffen)}>
               {verlaufOffen ? "Verlauf zu" : "Verlauf"}
+            </button>
+          )}
+          {knoten.art === "auftrag" && knoten.aufgabeId && zeigeChat && (
+            <button className="knopf-klein" onClick={() => zeigeChat(knoten.aufgabeId!)} title="Den beauftragten Agenten als Unter-Chat öffnen">
+              Chat
             </button>
           )}
           {knoten.laufNr !== undefined && zeigeLauf && (

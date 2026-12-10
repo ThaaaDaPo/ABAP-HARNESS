@@ -16,6 +16,8 @@ Seit 2026-12-08: **neue, dunkle Oberfläche** – Seitenleiste mit allen Chats, 
 Prozess-Zeile mit der aktuellen Aktion, Antwort groß darunter), Code-Änderungen mit **Keep/Undo** unter
 der Antwort, **Fragedialog** für Rückfragen, Modell/Thinking Effort/Context Window unter dem
 Eingabefeld und das **Mikrofon im Chat** – siehe [docs/14-oberflaeche-neu.md](docs/14-oberflaeche-neu.md).
+Seit 2026-12-10: **Unter-Chats** der beauftragten Agenten in der Seitenleiste, Chats laufen beim Wechseln
+sichtbar weiter, **roter Punkt**, wo ein Agent auf dich wartet, Agent-Auswahl unten, **Titel von Copilot**.
 Planung und Entscheidungen stehen in [docs/](docs/).
 
 ## Starten
@@ -76,12 +78,13 @@ eine Regel:
 | Verbieten | wird dem Agenten nicht angeboten und abgelehnt |
 
 Server, die einem Agenten nicht zugeordnet sind, kann er nicht benutzen. Welcher Agent einen Chat
-bearbeitet, steht über dem Chat und lässt sich jederzeit wechseln.
+bearbeitet, steht unten in der Leiste unter dem Eingabefeld und lässt sich jederzeit wechseln.
 
 Unter **Darf beauftragen** hakt man Agenten an, die dieser Agent beauftragen darf – dann ist er ein
 **Orchestrator**: Im Chat gibt er anderen Agenten Aufträge (je Auftrag eine Karte mit Stand,
 Ergebnis und Verlauf; Freigaben der Beauftragten erscheinen im selben Chat), und im Workflow passt er
-in den Orchestrator-Baustein. Die Höchstzahl der Aufträge gilt im Chat je Nachricht. Orchestratoren
+in den Orchestrator-Baustein. Jeder beauftragte Agent erscheint links als **Unter-Chat** unter seinem
+Auftraggeber (einklappbar); ein Klick zeigt seinen Verlauf. Die Höchstzahl der Aufträge gilt im Chat je Nachricht. Orchestratoren
 lassen sich ebenfalls beauftragen und beauftragen dann weiter; nur Kreise sperrt die App. Auch der
 Sprachassistent hat „Darf beauftragen“: Er gibt angehakten Agenten aus dem Gespräch heraus Aufträge.
 

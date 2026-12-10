@@ -9,7 +9,7 @@ interface EreignisZeile {
 }
 
 /** Diese Arten sind nur für die Live-Anzeige gedacht und werden nicht gespeichert. */
-const nurLive: Ereignis["art"][] = ["agent_schreibt", "agent_denkt", "absicht", "status", "verbrauch_bisher"];
+const nurLive: Ereignis["art"][] = ["agent_schreibt", "agent_denkt", "absicht", "status", "verbrauch_bisher", "titel"];
 
 export function sollGespeichertWerden(ereignis: Ereignis): boolean {
   return !nurLive.includes(ereignis.art);

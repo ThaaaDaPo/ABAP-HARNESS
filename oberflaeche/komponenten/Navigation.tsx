@@ -1,10 +1,11 @@
 // Linke Seitenleiste wie bei ChatGPT/Claude (E-113): oben „Neuer Chat“ und die Seiten der App mit
 // Symbol, darunter alle Chats. Zähler für offene Postfach-Einträge und für Läufe, die auf David warten;
-// unten der Schalter für Benachrichtigungen und die Modus-Anzeige.
+// unten der Schalter für Benachrichtigungen und die Modus-Anzeige. Die Chats samt Unter-Chats: ChatListe.
 // „Sprechen“ ist keine eigene Seite mehr – das Mikrofon sitzt im Chat (E-112).
 import { useState } from "react";
-import type { Aufgabe, AufgabenStatus, StatusAntwort } from "../../gemeinsam/typen.ts";
+import type { Aufgabe, StatusAntwort } from "../../gemeinsam/typen.ts";
 import { erlaubnis, frageErlaubnis } from "../live/benachrichtigung.ts";
+import { ChatListe } from "./ChatListe.tsx";
 import { Zeichen, type ZeichenName } from "./Zeichen.tsx";
 
 export type SeitenName = "chat" | "workflows" | "postfach" | "agenten" | "instructions" | "mcp" | "verbrauch" | "einrichtung";
@@ -19,13 +20,6 @@ const eintraege: { name: Exclude<SeitenName, "chat">; titel: string; zeichen: Ze
   { name: "verbrauch", titel: "Verbrauch", zeichen: "verbrauch" },
   { name: "einrichtung", titel: "Einrichtung", zeichen: "einstellungen" },
 ];
-
-/** Kurzer Hinweis am Chat für alles außer „bereit“ (Normalfall) und „arbeitet“ (Kreisel) */
-const marken: Partial<Record<AufgabenStatus, string>> = {
-  eingereiht: "eingereiht",
-  wartet: "wartet auf dich",
-  abgebrochen: "abgebrochen",
-};
 
 interface Eigenschaften {
   aktiv: SeitenName;
@@ -66,23 +60,7 @@ export function Navigation(e: Eigenschaften) {
       ))}
 
       <div className="nav-abschnitt">Chats</div>
-      <div className="chat-liste">
-        {e.aufgaben.length === 0 && <p className="leise-text nav-leer">Noch keine Chats.</p>}
-        {e.aufgaben.map((aufgabe) => (
-          <div key={aufgabe.id} className={e.aktiv === "chat" && aufgabe.id === e.chatId ? "chat-eintrag aktiv" : "chat-eintrag"}>
-            <button className="chat-auswahl" onClick={() => e.waehleChat(aufgabe.id)} title={aufgabe.titel}>
-              <span className="chat-titel">{aufgabe.titel}</span>
-              {aufgabe.status === "arbeitet" && <span className="kreisel klein" title="Agent arbeitet" />}
-              {marken[aufgabe.status] && <span className={`status-marke ${aufgabe.status}`}>{marken[aufgabe.status]}</span>}
-            </button>
-            {aufgabe.status !== "arbeitet" && (
-              <button className="chat-loeschen" onClick={() => e.loescheChat(aufgabe)} title="Chat löschen" aria-label="Chat löschen">
-                <Zeichen name="papierkorb" groesse={14} />
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
+      <ChatListe aufgaben={e.aufgaben} chatId={e.chatId} chatSeiteOffen={e.aktiv === "chat"} waehleChat={e.waehleChat} loescheChat={e.loescheChat} />
 
       <div className="nav-fuss">
         {benachrichtigung === "aus" && (

@@ -67,6 +67,11 @@ export function uebersetze(ereignis: SessionEvent): Ereignis[] {
       return [{ art: "modell", modell: daten.model }, verbrauch];
     }
 
+    // Den Titel des Gesprächs erzeugt die Copilot-Laufzeit selbst (eigener kurzer Modellaufruf, wie im
+    // Copilot von Eclipse und VS Code). Die App übernimmt ihn als Titel des Chats.
+    case "session.title_changed":
+      return ereignis.data.title.trim() ? [{ art: "titel", titel: ereignis.data.title }] : [];
+
     case "session.error":
       return [{ art: "fehler", meldung: ereignis.data.message }];
 

@@ -133,12 +133,17 @@ function sitzungsKonfiguration(einstellungen: SitzungsEinstellungen): SessionCon
 class CopilotSitzung implements AgentenSitzung {
   readonly id: string;
   private sitzung: CopilotSession;
+  private empfaenger: EreignisEmpfaenger;
   private abmelden: () => void;
+  /** Hat die Laufzeit schon einen Titel gemeldet (session.title_changed)? */
+  private titelGesehen = false;
 
   constructor(sitzung: CopilotSession, empfaenger: EreignisEmpfaenger) {
     this.id = sitzung.sessionId;
     this.sitzung = sitzung;
+    this.empfaenger = empfaenger;
     this.abmelden = sitzung.on((sdkEreignis) => {
+      if (sdkEreignis.type === "session.title_changed") this.titelGesehen = true;
       for (const ereignis of uebersetze(sdkEreignis)) empfaenger(ereignis);
     });
   }
@@ -156,6 +161,22 @@ class CopilotSitzung implements AgentenSitzung {
     const attachments = bilder.map((pfad) => ({ type: "file" as const, path: pfad, displayName: path.basename(pfad) }));
     await this.sitzung.send({ prompt: text, ...(attachments.length > 0 ? { attachments } : {}) });
     await fertig;
+    if (!this.titelGesehen) void this.frageTitel();
+  }
+
+  /**
+   * Rückfalls-Weg, falls das Ereignis session.title_changed ausbleibt: den Namen der Sitzung erfragen
+   * (session.rpc.name, im SDK noch „experimental“). Klappt das nicht, bleibt der vorläufige Titel.
+   */
+  private async frageTitel(): Promise<void> {
+    try {
+      const { name } = await this.sitzung.rpc.name.get();
+      if (!name?.trim() || this.titelGesehen) return;
+      this.titelGesehen = true;
+      this.empfaenger({ art: "titel", titel: name });
+    } catch {
+      // ältere Laufzeit ohne name.get – der vorläufige Titel bleibt
+    }
   }
 
   async abbrechen(): Promise<void> {

@@ -16,9 +16,9 @@ import { Fehler } from "../fehler.ts";
 export function routenAufgaben(db: Datenbank, chat: ChatDienst, postfach: PostfachDienst): Router {
   const router = Router();
 
-  // Alle Chats, neueste zuerst. Aufgaben von Workflows zeigt die Lauf-Ansicht.
+  // Alle Chats mit ihren Unter-Chats (beauftragte Agenten), neueste zuerst. Aufgaben von Workflows zeigt die Lauf-Ansicht.
   router.get("/", (_anfrage, antwort) => {
-    antwort.json(aufgaben.holeChats(db).map(aufgaben.oeffentlich));
+    antwort.json(aufgaben.holeChatsMitUnterChats(db));
   });
 
   // Neue Aufgabe anlegen (leere Chats werden dabei weggeräumt). Ohne Angabe: Standard-Agent.
@@ -61,6 +61,7 @@ export function routenAufgaben(db: Datenbank, chat: ChatDienst, postfach: Postfa
       ereignisse: holeEreignisse(db, aufgabe.id),
       postfach: postfach.fuerAufgabe(aufgabe.id),
       verbrauch: summeDerAufgabe(db, aufgabe.id),
+      live: chat.liveStand(aufgabe.id),
     };
     antwort.json(ergebnis);
   });

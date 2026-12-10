@@ -53,6 +53,8 @@ interface Eigenschaften {
   beschaeftigt: number | null;
   /** Zur Lauf-Ansicht eines Workflows, den der Agent gestartet hat */
   zeigeLauf?: (nr: number) => void;
+  /** Einen Unter-Chat (beauftragter Agent) als Chat öffnen */
+  zeigeChat?: (aufgabeId: string) => void;
   /** Objekte mit ungespeicherten Änderungen (nur im Chat, nicht im Workflow-Verlauf) */
   entwuerfe?: AdtEntwurf[];
   /** Nach Keep/Undo: Entwürfe neu laden */
@@ -174,7 +176,7 @@ export function Verlauf(e: Eigenschaften) {
                 </div>
               )}
 
-              <ProzessAnzeige runde={anzeige} live={live} eintraege={eintraege} aufgabeId={aufgabeId} chatAktiv={laeuft} zeigeLauf={e.zeigeLauf} />
+              <ProzessAnzeige runde={anzeige} live={live} eintraege={eintraege} aufgabeId={aufgabeId} chatAktiv={laeuft} zeigeLauf={e.zeigeLauf} zeigeChat={e.zeigeChat} />
 
               {offeneFreigaben.map(({ schritt, eintrag }) => (
                 <PostfachKarte

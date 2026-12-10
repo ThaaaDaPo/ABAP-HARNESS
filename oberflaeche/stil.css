@@ -149,6 +149,18 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--akzent); }
 .chat-loeschen { visibility: hidden; display: inline-flex; background: none; border: none; color: var(--text-leise); padding: 5px 7px; border-radius: 6px; }
 .chat-eintrag:hover .chat-loeschen, .chat-loeschen:focus-visible { visibility: visible; }
 .chat-loeschen:hover { color: var(--fehler); background: var(--fehler-hell); }
+/* Unter-Chats (beauftragte Agenten): eingerückt mit einer Führungslinie, etwas leiser */
+.chat-eintrag.unter-chat { margin-left: calc(var(--tiefe, 1) * 14px); position: relative; }
+.chat-eintrag.unter-chat::before { content: ""; position: absolute; left: -7px; top: 2px; bottom: 2px; border-left: 1px solid var(--rand-stark); }
+.chat-eintrag.unter-chat .chat-auswahl { padding-top: 5px; padding-bottom: 5px; font-size: 12.5px; color: var(--text-leise); gap: 6px; }
+.chat-eintrag.unter-chat.aktiv .chat-auswahl, .chat-eintrag.unter-chat:hover .chat-auswahl { color: var(--text); }
+.chat-eintrag.unter-chat .chat-auswahl > .zeichen { flex: none; color: var(--text-sehr-leise); }
+.chat-aufklapper { display: inline-flex; align-items: center; gap: 3px; background: none; border: none; color: var(--text-sehr-leise); padding: 5px 6px; border-radius: 6px; font-size: 11px; }
+.chat-aufklapper:hover { color: var(--text); background: var(--schwebe); }
+.chat-aufklapper > .zeichen { transition: transform 0.15s; }
+.chat-aufklapper.offen > .zeichen { transform: rotate(90deg); }
+/* Ein Agent wartet auf David (Freigabe oder Rückfrage) */
+.roter-punkt { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #e5484d; box-shadow: 0 0 0 3px rgba(229, 72, 77, 0.18); }
 .status-marke { font-size: 10.5px; padding: 1px 6px; border-radius: 6px; background: var(--flaeche-2); color: var(--text-leise); white-space: nowrap; }
 .status-marke.wartet { background: var(--warnung-hell); color: var(--warnung); }
 .status-marke.eingereiht { background: var(--info-hell); color: var(--info); }
@@ -221,11 +233,10 @@ button.nav-hinweis:hover { background: var(--schwebe); color: var(--text); }
 .chat-seite { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .chat-kopf { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 20px; min-height: 52px; }
 .chat-kopf-titel { font-size: 14px; color: var(--text); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
-.agent-wahl { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px 0 10px; border-radius: 8px; color: var(--text-leise); }
-.agent-wahl:hover { background: var(--schwebe); }
-.agent-wahl > .zeichen:last-child { transform: rotate(90deg); color: var(--text-sehr-leise); margin-right: 6px; }
-.agent-wahl select { -webkit-appearance: none; appearance: none; background: transparent; border: none; padding: 6px 4px; color: var(--text); font-size: 13px; cursor: pointer; }
-.agent-wahl select option, .leiste-wahl select option { background: var(--flaeche-2); }
+.leiste-wahl select option { background: var(--flaeche-2); }
+/* Unter einem Unter-Chat statt des Eingabefelds: woher er kommt, Abbrechen, zum Auftraggeber */
+.unter-chat-leiste { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--rand); border-radius: 16px; background: var(--flaeche); color: var(--text-leise); font-size: 13px; }
+.unter-chat-leiste > .zeichen { flex: none; }
 .chat-leer { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 18px; }
 .chat-leer h1 { margin: 0; font-weight: 500; font-size: 28px; }
 
@@ -542,6 +553,9 @@ button.nav-hinweis:hover { background: var(--schwebe); color: var(--text); }
 .leiste-wahl:hover, .leiste-regler:hover, .leiste-umschalter:hover { background: var(--schwebe); color: var(--text); }
 .leiste-wahl select { -webkit-appearance: none; appearance: none; background: transparent; border: none; padding: 0; font-size: 12.5px; color: inherit; cursor: pointer; max-width: 220px; text-overflow: ellipsis; }
 .leiste-wahl > .zeichen { transform: rotate(90deg); color: var(--text-sehr-leise); }
+/* Agent-Auswahl: vorn das Agenten-Zeichen (nicht gedreht), hinten der Pfeil */
+.agent-wahl-unten > .zeichen:first-child { transform: none; color: inherit; }
+.agent-wahl-unten select { max-width: 160px; }
 .leiste-wahl select:focus { outline: none; }
 .leiste-regler input[type="range"] { width: 84px; }
 .regler-wert { min-width: 54px; color: var(--text); font-size: 12px; }

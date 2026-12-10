@@ -27,6 +27,11 @@ export interface Aufgabe {
    * Gilt für Davids Nachrichten; Aufträge (vom Sprachassistenten, Orchestrator, Workflow) nutzen das Modell des Agenten.
    */
   modellWahl: ModellWahl;
+  /**
+   * Nur bei Unter-Chats (ein Orchestrator hat diesen Agenten beauftragt): die Aufgabe des Auftraggebers.
+   * Die Seitenleiste hängt den Unter-Chat darunter.
+   */
+  auftraggeberId?: string;
 }
 
 /** Welches Modell benutzt wird. Gilt ab der nächsten Nachricht. */
@@ -98,6 +103,8 @@ export type Ereignis =
   | { art: "absicht"; text: string }
   /** Welches Modell geantwortet hat (Copilot meldet das nach jedem Modellaufruf). */
   | { art: "modell"; modell: string }
+  /** Copilot hat dem Gespräch einen Titel gegeben (session.title_changed). Wird nicht gespeichert, sondern zum Titel des Chats. */
+  | { art: "titel"; titel: string }
   /**
    * Welcher Agent den Lauf bearbeitet (zu Beginn jedes Laufs). `modellVomAgenten`: Er arbeitet mit dem
    * Modell des Agenten statt mit dem des Chats, weil er beauftragt wurde (Sprachassistent, Workflow …, E-115).
@@ -158,6 +165,19 @@ export interface AufgabeMitVerlauf {
   postfach: PostfachEintrag[];
   /** Was der Chat bisher verbraucht hat */
   verbrauch: VerbrauchSumme;
+  /** Was gerade live mitläuft (null, wenn der Agent nicht arbeitet) – damit beim Zurückwechseln nichts fehlt */
+  live: LiveStand | null;
+}
+
+/**
+ * Der Teil eines laufenden Laufs, der nur live kommt und nicht im Verlauf steht: Text und Denken, solange
+ * sie entstehen, die aktuelle Absicht und der Verbrauch bisher. Der Server merkt ihn sich je Aufgabe.
+ */
+export interface LiveStand {
+  text: string;
+  denken: string;
+  absicht: string;
+  verbrauch: VerbrauchSumme | null;
 }
 
 // ---------------------------------------------------------------------------------------------

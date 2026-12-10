@@ -5,6 +5,9 @@ import { test } from "node:test";
 import type { Ereignis, ModellInfo, SprachEreignis } from "../../gemeinsam/typen.ts";
 import { aendereAgent, holeAgent } from "../datenbank/agenten.ts";
 import { ChatAuftraege } from "../beauftragung/chat-auftraege.ts";
+import { ablaufDesChats } from "../ablauf/chat-ablauf.ts";
+import { ChatDienst } from "../chat/chat-dienst.ts";
+import { SimulationsLaufzeit } from "../laufzeit/simulation/simulation.ts";
 import type { AgentenSitzung } from "../laufzeit/laufzeit.ts";
 import { aufbauen, warteBis } from "../testhilfe.ts";
 import { legeNeuenAn, loesche } from "../agenten/agenten-dienst.ts";
@@ -326,6 +329,43 @@ test("Sprachassistent beauftragt direkt (E-118): Auftrag läuft im Chat als eige
   // Ohne „Darf beauftragen“ gibt es das Werkzeug nicht
   aendereAgent(db, sprachAgentId, { ...holeAgent(db, sprachAgentId)!, beauftragt: [] });
   assert.equal(sprachAuftragsWerkzeug({ db, auftraege, aufgabeId: id, runde: () => 1, ergebnis: () => {} }), null);
+});
+
+test("Simulation: Sprachassistent beauftragt per Sprache die Leitung, die verschachtelt weiter beauftragt – im Chat entsteht der Baum", async () => {
+  const { db, einstellungen, aufrufer } = aufbauen();
+  const chat = new ChatDienst(db, new SimulationsLaufzeit(aufrufer), einstellungen);
+  const auftraege = new ChatAuftraege(db, chat);
+  richteSprachAgentenEin(db);
+  const ohneTools = { mcpServer: [] as string[] };
+  const entwickler = legeNeuenAn(db, { name: "Entwickler", auftrag: "Ich entwickle." });
+  aendereAgent(db, entwickler.id, { ...holeAgent(db, entwickler.id)!, ...ohneTools });
+  const unter = legeNeuenAn(db, { name: "Unterleitung", auftrag: "Ich leite ein Modul." });
+  aendereAgent(db, unter.id, { ...holeAgent(db, unter.id)!, ...ohneTools, beauftragt: [entwickler.id] });
+  const leitung = legeNeuenAn(db, { name: "Leitung", auftrag: "Ich leite das Projekt." });
+  aendereAgent(db, leitung.id, { ...holeAgent(db, leitung.id)!, ...ohneTools, beauftragt: [unter.id] });
+  aendereAgent(db, sprachAgentId, { ...holeAgent(db, sprachAgentId)!, beauftragt: [leitung.id] });
+  const { id } = await chat.neueAufgabe();
+
+  const meldungen: string[] = [];
+  const werkzeuge = [
+    ...erstelleSprachWerkzeuge({ db, chat, postfach: undefined as never, aufgabeId: id }),
+    sprachAuftragsWerkzeug({ db, auftraege, aufgabeId: id, runde: () => 1, ergebnis: (name, nr) => meldungen.push(`${name} #${nr}`) })!,
+  ];
+  const gesprochen: string[] = [];
+  const sitzung = await new SimulationsLaufzeit(aufrufer).starte(
+    { agentName: "Sprachassistent", auftrag: "", modell: "", denkaufwand: "", kontext: "standard", workspaceOrdner: einstellungen.workspaceOrdner, mcpServer: [], gateway: undefined as never, plattformTools: werkzeuge, skillOrdner: [], abgeschalteteSkills: [], nurGespraech: true },
+    (e) => void (e.art === "agent_schreibt" && gesprochen.push(e.textTeil)),
+  );
+  await sitzung.sende("[Der Nutzer sagt]\nGib der Leitung den Auftrag, das Modul zu bauen.");
+  assert.match(gesprochen.join(""), /Leitung kümmert sich darum/);
+  await warteBis(() => meldungen.length === 1, 10000);
+  assert.deepEqual(meldungen, ["Leitung #1"]);
+
+  const baum = Object.values(ablaufDesChats(db, id, (a) => chat.istBeschaeftigt(a)));
+  assert.deepEqual(baum.map((k) => [k.titel, k.status]), [["Auftrag an Leitung", "fertig"]]);
+  const zweite = baum[0].kinder.filter((k) => k.art === "auftrag");
+  assert.deepEqual(zweite.map((k) => k.titel), ["Auftrag an Unterleitung"]);
+  assert.deepEqual(zweite[0].kinder.filter((k) => k.art === "auftrag").map((k) => k.titel), ["Auftrag an Entwickler"]);
 });
 
 test("Sprachassistent kann den Agenten des Chats wechseln, aber nicht zu sich selbst", async () => {

@@ -32,6 +32,7 @@ interface Eigenschaften {
   /** Der Chat arbeitet oder wartet noch (für die Aufträge) */
   chatAktiv: boolean;
   zeigeLauf?: (nr: number) => void;
+  zeigeChat?: (aufgabeId: string) => void;
 }
 
 interface Aktion {
@@ -176,7 +177,7 @@ function PostfachSchritt({ schritt, eintrag }: { schritt: Extract<ProzessSchritt
   );
 }
 
-function Schritt({ schritt, eintraege, aufgabeId, chatAktiv, zeigeLauf }: { schritt: ProzessSchritt } & Omit<Eigenschaften, "runde" | "live">) {
+function Schritt({ schritt, eintraege, aufgabeId, chatAktiv, zeigeLauf, zeigeChat }: { schritt: ProzessSchritt } & Omit<Eigenschaften, "runde" | "live">) {
   switch (schritt.art) {
     case "gedanke":
       return <GedankenSchritt text={schritt.text} />;
@@ -204,7 +205,7 @@ function Schritt({ schritt, eintraege, aufgabeId, chatAktiv, zeigeLauf }: { schr
     case "auftraege":
       return (
         <div className="schritt schritt-block">
-          <AuftragsBaum key={schritt.liste[0].auftragId} chatId={aufgabeId} auftraege={schritt.liste} chatAktiv={chatAktiv} />
+          <AuftragsBaum key={schritt.liste[0].auftragId} chatId={aufgabeId} auftraege={schritt.liste} chatAktiv={chatAktiv} zeigeChat={zeigeChat} />
         </div>
       );
     case "workflow":
@@ -216,7 +217,7 @@ function Schritt({ schritt, eintraege, aufgabeId, chatAktiv, zeigeLauf }: { schr
   }
 }
 
-export function ProzessAnzeige({ runde, live, eintraege, aufgabeId, chatAktiv, zeigeLauf }: Eigenschaften) {
+export function ProzessAnzeige({ runde, live, eintraege, aufgabeId, chatAktiv, zeigeLauf, zeigeChat }: Eigenschaften) {
   // Aufträge und Workflows sind live und eher groß – sie klappen von selbst auf, solange sie laufen
   const [offen, setOffen] = useState(false);
   const laeuft = live !== null;
@@ -258,7 +259,7 @@ export function ProzessAnzeige({ runde, live, eintraege, aufgabeId, chatAktiv, z
       {offen && (
         <div className="prozess-verlauf">
           {runde.schritte.map((schritt, i) => (
-            <Schritt key={i} schritt={schritt} eintraege={eintraege} aufgabeId={aufgabeId} chatAktiv={chatAktiv} zeigeLauf={zeigeLauf} />
+            <Schritt key={i} schritt={schritt} eintraege={eintraege} aufgabeId={aufgabeId} chatAktiv={chatAktiv} zeigeLauf={zeigeLauf} zeigeChat={zeigeChat} />
           ))}
           {live?.denkText && <GedankenSchritt text={live.denkText} live />}
         </div>

@@ -21,3 +21,8 @@ test("Absicht: kurzer Satz für die aktuelle Aktion", () => {
   assert.deepEqual(uebersetze(ereignis("assistant.intent", { intent: "Klasse auschecken" })), [{ art: "absicht", text: "Klasse auschecken" }]);
   assert.deepEqual(uebersetze(ereignis("assistant.intent", { intent: "x" }, "unteragent")), []);
 });
+
+test("Titel: den erzeugt die Copilot-Laufzeit, die App übernimmt ihn; leere fallen weg", () => {
+  assert.deepEqual(uebersetze(ereignis("session.title_changed", { title: "Klasse ZCL_AUFTRAG erweitern" })), [{ art: "titel", titel: "Klasse ZCL_AUFTRAG erweitern" }]);
+  assert.deepEqual(uebersetze(ereignis("session.title_changed", { title: "  " })), []);
+});

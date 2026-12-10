@@ -18,7 +18,7 @@
 // Chat des Orchestrators und werden wie im Workflow behandelt (Ablehnen → er reagiert selbst). Bricht
 // David den Chat ab oder löscht ihn, gilt das auch für die beauftragten Agenten – verschachtelt bis unten.
 import { randomUUID } from "node:crypto";
-import type { AufgabenStatus, Ereignis, ModellInfo, ModellWahl } from "../../gemeinsam/typen.ts";
+import type { AufgabenStatus, Ereignis, LiveStand, ModellInfo, ModellWahl } from "../../gemeinsam/typen.ts";
 import { holeAgent, standardAgentId } from "../datenbank/agenten.ts";
 import { chatDesLaufs, istProbelauf } from "../datenbank/workflow-laeufe.ts";
 import * as aufgaben from "../datenbank/aufgaben.ts";
@@ -38,6 +38,7 @@ import type { AgentenLaufzeit, AgentenSitzung, SitzungsEinstellungen } from "../
 import { WartendeEntscheidungen, type NutzerEntscheidung } from "../postfach/entscheidungen.ts";
 import { erstellePlattformTools, type PlattformTool } from "../postfach/plattform-tools.ts";
 import { Fehler } from "../fehler.ts";
+import { LiveStaende } from "./live-stand.ts";
 import { meldeUebersicht, verteile } from "./live-verteiler.ts";
 import { letzteChatWahl, merkeChatWahl, wahlFuerLauf, type LaufQuelle } from "./modell-regel.ts";
 import { uebergabenotiz } from "./uebergabenotiz.ts";
@@ -106,6 +107,8 @@ export class ChatDienst {
   private ergaenzungen: ChatErgaenzung[] = [];
   /** Übergabenotiz für die nächste Nachricht, wenn die gespeicherte Sitzung nicht fortzusetzen war (V-10) */
   private uebergaben = new Map<string, string>();
+  /** Was in laufenden Chats gerade nur live mitläuft – für den Wechsel zurück in den Chat */
+  private live = new LiveStaende();
 
   constructor(db: Datenbank, laufzeit: AgentenLaufzeit, einstellungen: Einstellungen) {
     this.db = db;
@@ -178,6 +181,7 @@ export class ChatDienst {
     if (aufgabe.sitzungId) await this.laufzeit.loescheSitzung(aufgabe.sitzungId).catch(() => {});
 
     aufgaben.loescheAufgabe(this.db, aufgabeId);
+    this.live.vergiss(aufgabeId);
     loescheArbeitsordner(this.einstellungen.workspaceOrdner, aufgabeId);
     for (const auftrag of aufgaben.holeAuftraegeDesChats(this.db, aufgabeId)) await this.loescheAufgabe(auftrag.id);
     meldeUebersicht({ bereich: "aufgaben" });
@@ -378,6 +382,35 @@ export class ChatDienst {
   /** Kennung des Laufs (eine Nachricht bis der Agent fertig ist), der gerade im Chat steckt – z. B. um Aufträge je Nachricht zu zählen. */
   aktuellerLauf(aufgabeId: string): string | null {
     return this.laeufe.get(aufgabeId)?.lauf ?? null;
+  }
+
+  /**
+   * Was im Chat gerade live mitläuft (Text, Denken, Absicht, Verbrauch bisher). Null, wenn kein Lauf
+   * darin steckt. Die Chat-Seite zeigt es beim Öffnen – so läuft ein Chat sichtbar weiter, während David
+   * in einem anderen ist.
+   */
+  liveStand(aufgabeId: string): LiveStand | null {
+    if (!this.laufend.has(aufgabeId)) return null;
+    const stand = this.live.hole(aufgabeId) ?? { text: "", denken: "", absicht: "" };
+    const lauf = this.laeufe.get(aufgabeId);
+    const summe = lauf ? summeDesLaufs(this.db, lauf.lauf) : null;
+    return { ...stand, verbrauch: summe && summe.aufrufe > 0 ? summe : null };
+  }
+
+  /**
+   * Copilot hat dem Gespräch einen Titel gegeben (wie in Eclipse). Er ersetzt den vorläufigen aus dem
+   * Anfang der ersten Nachricht. Unter-Chats behalten vorn den Namen des Agenten; Aufgaben von Workflows
+   * behalten ihren Namen (Lauf-Ansicht).
+   */
+  private uebernimmTitel(aufgabeId: string, roh: string): void {
+    const aufgabe = aufgaben.holeAufgabe(this.db, aufgabeId);
+    const titel = roh.replace(/\s+/g, " ").trim().slice(0, 80);
+    if (!aufgabe || !titel || aufgabe.workflowLauf !== null) return;
+    const agent = aufgabe.herkunft === "auftrag" ? holeAgent(this.db, aufgabe.agentId) : null;
+    const neu = agent ? `${agent.name} · ${titel}` : titel;
+    if (neu === aufgabe.titel) return;
+    aufgaben.setzeTitel(this.db, aufgabeId, neu);
+    meldeUebersicht({ bereich: "aufgaben" });
   }
 
   private wartetAufDavid(aufgabeId: string): boolean {
@@ -636,6 +669,7 @@ export class ChatDienst {
 
   /** Speichert das Ereignis (wenn nötig) und zeigt es live an. */
   melde(aufgabeId: string, ereignis: Ereignis): void {
+    if (ereignis.art === "titel") return this.uebernimmTitel(aufgabeId, ereignis.titel);
     // Verbrauch eines Modellaufrufs: in die eigene Tabelle. Live gehen die Summe des laufenden Laufs an
     // den Chat und ein Hinweis an Verbrauchsseite und Ablauf-Baum; die Summe im Verlauf kommt am Ende des Laufs.
     if (ereignis.art === "verbrauch") {
@@ -651,6 +685,7 @@ export class ChatDienst {
     }
     // Ein inzwischen gelöschter Chat bekommt nichts mehr gespeichert (z. B. Ende einer Freigabe).
     if (sollGespeichertWerden(ereignis) && aufgaben.holeAufgabe(this.db, aufgabeId)) speichereEreignis(this.db, aufgabeId, ereignis);
+    this.live.nimmAuf(aufgabeId, ereignis);
     verteile(aufgabeId, ereignis);
     if (ablaufRelevant.has(ereignis.art)) this.meldeAblauf(aufgabeId);
     if (ereignis.art === "postfach") {

@@ -25,7 +25,17 @@ function vorlaeufig(daten: AuftragsDaten, chatAktiv: boolean): AblaufKnoten {
 }
 
 /** `chatAktiv`: Der Chat arbeitet oder wartet noch */
-export function AuftragsBaum({ chatId, auftraege, chatAktiv }: { chatId: string; auftraege: AuftragsDaten[]; chatAktiv: boolean }) {
+export function AuftragsBaum({
+  chatId,
+  auftraege,
+  chatAktiv,
+  zeigeChat,
+}: {
+  chatId: string;
+  auftraege: AuftragsDaten[];
+  chatAktiv: boolean;
+  zeigeChat?: (aufgabeId: string) => void;
+}) {
   const [ablauf, setAblauf] = useState<ChatAblauf>({});
   const lade = useCallback(() => {
     api.holeChatAblauf(chatId).then(setAblauf).catch(() => {});
@@ -35,9 +45,10 @@ export function AuftragsBaum({ chatId, auftraege, chatAktiv }: { chatId: string;
   // Neu laden, wenn ein Auftrag dazukommt oder endet (das steht im Chat selbst) …
   const stand = auftraege.map((a) => `${a.auftragId}${a.ende ? "+" : ""}`).join(",");
   useEffect(() => ladeGebuendelt(), [stand, chatAktiv, ladeGebuendelt]);
-  // … und wenn ein beauftragter Agent etwas tut (oder die Verbindung neu steht)
+  // … und wenn ein beauftragter Agent etwas tut (oder die Verbindung neu steht). Der Hinweis nennt den
+  // obersten Chat; im Unter-Chat (beauftragter Orchestrator) ist das nicht chatId – dann bei jedem Chat-Ablauf.
   useUebersicht("ablauf", (ereignis) => {
-    if (!ereignis || (ereignis.bereich === "ablauf" && ereignis.chat === chatId)) ladeGebuendelt();
+    if (!ereignis || (ereignis.bereich === "ablauf" && ereignis.chat !== undefined)) ladeGebuendelt();
   });
 
   const knoten = auftraege.map((a) => ablauf[a.auftragId] ?? vorlaeufig(a, chatAktiv));
@@ -50,7 +61,7 @@ export function AuftragsBaum({ chatId, auftraege, chatAktiv }: { chatId: string;
         </span>
         {laufend > 0 && <span className="hinweis">{laufend} in Arbeit</span>}
       </div>
-      <AblaufBaum knoten={knoten} geaendert={lade} />
+      <AblaufBaum knoten={knoten} geaendert={lade} zeigeChat={zeigeChat} />
     </div>
   );
 }

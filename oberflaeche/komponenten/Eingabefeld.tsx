@@ -4,12 +4,16 @@
 // eingereiht ist, wird aus Senden „Anhalten“.
 // Dateien hängt man über die Büroklammer an, zieht sie auf das Feld oder fügt sie ein (z. B. einen
 // Screenshot). Fast jede Art geht – nur PDFs nicht (E-103).
+// Chats laufen parallel: Was David angefangen hat zu schreiben (samt Anhängen), bleibt je Chat stehen,
+// wenn er in einen anderen wechselt – bis die Seite neu geladen wird.
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import type { AufgabenStatus } from "../../gemeinsam/typen.ts";
 import { groessenText, istPdf, maxDateiBytes, pdfMeldung } from "../dateien-lesen.ts";
 import { Zeichen } from "./Zeichen.tsx";
 
 interface Eigenschaften {
+  /** Für den Entwurf je Chat */
+  chatId: string;
   status: AufgabenStatus;
   /** Platzhalter, wenn der Chat auf eine Freigabe oder Antwort wartet */
   hinweis?: string;
@@ -26,13 +30,17 @@ const platzhalter: Partial<Record<AufgabenStatus, string>> = {
   eingereiht: "Eingereiht – kommt gleich dran",
 };
 
+/** Angefangene Nachrichten je Chat */
+const entwuerfe = new Map<string, { text: string; dateien: File[] }>();
+
 const maxDateien = 10;
 /** So hoch wächst das Feld höchstens, danach scrollt es */
 const maxHoehe = 240;
 
-export function Eingabefeld({ status, hinweis, sende, brecheAb, leiste, sprechen }: Eigenschaften) {
-  const [text, setText] = useState("");
-  const [dateien, setDateien] = useState<File[]>([]);
+export function Eingabefeld({ chatId, status, hinweis, sende, brecheAb, leiste, sprechen }: Eigenschaften) {
+  // Die Chat-Seite baut das Feld je Chat neu auf (key) – dann gilt der Entwurf dieses Chats
+  const [text, setText] = useState(() => entwuerfe.get(chatId)?.text ?? "");
+  const [dateien, setDateien] = useState<File[]>(() => entwuerfe.get(chatId)?.dateien ?? []);
   const [meldung, setMeldung] = useState<string | null>(null);
   const [sendet, setSendet] = useState(false);
   const [ziehen, setZiehen] = useState(false);
@@ -42,6 +50,11 @@ export function Eingabefeld({ status, hinweis, sende, brecheAb, leiste, sprechen
   // Wartet der Agent auf eine Antwort, geht das Eingabefeld auch während des Laufs
   const darfSenden = !beschaeftigt || !!hinweis;
   const leer = !text.trim() && dateien.length === 0;
+
+  useEffect(() => {
+    if (text || dateien.length > 0) entwuerfe.set(chatId, { text, dateien });
+    else entwuerfe.delete(chatId);
+  }, [chatId, text, dateien]);
 
   // Feld wächst mit dem Text
   useEffect(() => {

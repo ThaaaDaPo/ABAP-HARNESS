@@ -100,6 +100,29 @@ export function holeChats(db: Datenbank): AufgabeIntern[] {
   return holeAlleAufgaben(db).filter((a) => a.herkunft === "chat");
 }
 
+/**
+ * Für die Seitenleiste: die Chats und darunter ihre Unter-Chats (beauftragte Agenten), neueste zuerst.
+ * Ein Unter-Chat hängt an dem, der ihn zuerst beauftragt hat – bei verschachtelten Aufträgen also am
+ * beauftragten Orchestrator, sonst am Chat. Das steht im auftrag_start des Auftraggebers.
+ */
+export function holeChatsMitUnterChats(db: Datenbank): Aufgabe[] {
+  const zeilen = db
+    .prepare(`SELECT json_extract(daten, '$.aufgabeId') AS kind, aufgabe_id AS eltern FROM ereignisse WHERE art = 'auftrag_start' ORDER BY nr`)
+    .all() as { kind: string; eltern: string }[];
+  const auftraggeber = new Map<string, string>();
+  for (const z of zeilen) if (!auftraggeber.has(z.kind)) auftraggeber.set(z.kind, z.eltern);
+
+  const alle = holeAlleAufgaben(db).filter((a) => a.herkunft === "chat" || a.herkunft === "auftrag");
+  const ids = new Set(alle.map((a) => a.id));
+  return alle.map((a) => {
+    if (a.herkunft !== "auftrag") return oeffentlich(a);
+    const von = auftraggeber.get(a.id);
+    // Fehlt der Auftraggeber (gelöscht), hängt der Unter-Chat direkt am Chat
+    const auftraggeberId = von && von !== a.id && ids.has(von) ? von : (a.elternAufgabe ?? undefined);
+    return { ...oeffentlich(a), ...(auftraggeberId ? { auftraggeberId } : {}) };
+  });
+}
+
 /** Chats ohne eine einzige Nachricht, die gerade auf nichts warten – die räumt „Neuer Chat“ weg. */
 export function holeLeereAufgaben(db: Datenbank): string[] {
   const zeilen = db

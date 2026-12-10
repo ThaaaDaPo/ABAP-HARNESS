@@ -69,8 +69,12 @@ wird (Sprachassistent, Orchestrator, Workflow – `server/chat/modell-regel.ts`)
 Agenten wechseln; erster ADT-Aufruf scheiterte (tote Verbindung zur App) – Wiederholen im ADT-MCP. **Am Abend (E-117,
 E-118)**: Orchestratoren lassen sich verschachteln (nur Kreise gesperrt, im Chat und im Workflow);
 der Sprachassistent hat „Darf beauftragen“ und erteilt Aufträge, ohne zu warten (Ergebnis als Meldung);
-Sprechpause verlor Gesagtes – jetzt geht Unbeantwortetes mit der nächsten Äußerung mit. Fragen W3, N4. Stand
-und Abnahme in [docs/14-oberflaeche-neu.md](docs/14-oberflaeche-neu.md).
+Sprechpause verlor Gesagtes – jetzt geht Unbeantwortetes mit der nächsten Äußerung mit. Fragen W3, N4.
+**Unter-Chats und Titel (2026-12-10, E-119 bis E-123)**: beauftragte Agenten als einklappbare Unter-Chats
+in der Seitenleiste (`oberflaeche/komponenten/ChatListe.tsx`, nur lesen), Chats laufen beim Wechseln
+sichtbar weiter (Live-Stand vom Server, `server/chat/live-stand.ts`; Entwurf je Chat), roter Punkt bei
+wartenden Agenten, Agent-Auswahl unter dem Eingabefeld, Chat-Titel von Copilot (`session.title_changed`).
+Vorschläge V-53 bis V-56 offen. Stand und Abnahme in [docs/14-oberflaeche-neu.md](docs/14-oberflaeche-neu.md).
 Stand, Erkenntnisse und bekannte Lücken in
 [docs/08-phase-1.md](docs/08-phase-1.md).
 Aufbau des Codes: [README.md](README.md).

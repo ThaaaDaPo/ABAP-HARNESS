@@ -1,11 +1,16 @@
-// Chat-Seite: oben Titel, Agent (im laufenden Chat wechselbar, E-56) und Verbrauch; in der Mitte der
-// Verlauf, Runde für Runde (E-107); unten die Eingabe mit Modell, Thinking Effort und Context Window
+// Chat-Seite: oben Titel und Verbrauch; in der Mitte der Verlauf, Runde für Runde (E-107); unten die
+// Eingabe mit Agent (im laufenden Chat wechselbar, E-56), Modell, Thinking Effort und Context Window
 // (E-111) und dem Mikrofon (E-112). Die Liste der Chats steht in der Seitenleiste.
 // Vorschläge gibt David hier direkt frei, Rückfragen beantwortet er im Fragedialog (E-52, E-110).
-// Jeder Chat läuft für sich – auch während der Agent in einem anderen Chat arbeitet (E-57).
+// Jeder Chat läuft für sich – auch während der Agent in einem anderen Chat arbeitet (E-57). Wechselt David
+// zurück, liefert der Server mit dem Verlauf, was gerade live mitläuft (Text, Denken, aktuelle Aktion).
+//
+// Unter-Chats (ein Orchestrator hat den Agenten beauftragt) zeigt dieselbe Seite: Verlauf, Freigaben und
+// Abbrechen gehen, schreiben nicht – Nachrichten an den beauftragten Agenten laufen über seinen Auftraggeber.
 import { useCallback, useEffect, useState } from "react";
 import type { AdtEntwurf, Agent, Aufgabe, AufgabenStatus, ModellInfo, PostfachEintrag, VerbrauchSumme, ModellWahl as Wahl } from "../../gemeinsam/typen.ts";
 import * as api from "../api.ts";
+import { AgentWahl } from "../komponenten/chat/AgentWahl.tsx";
 import { ModellLeiste } from "../komponenten/chat/ModellLeiste.tsx";
 import type { AnzeigeEreignis } from "../komponenten/chat/runden.ts";
 import { SprachPanel } from "../komponenten/chat/SprachPanel.tsx";
@@ -26,9 +31,13 @@ interface Eigenschaften {
   /** Agent oder Modell geändert – die Seitenleiste hält die Liste */
   chatGeaendert: (aufgabe: Aufgabe) => void;
   zeigeLauf: (nr: number) => void;
+  /** Zu einem anderen Chat, z. B. vom Unter-Chat zum Auftraggeber */
+  zeigeChat: (id: string) => void;
+  /** Bei Unter-Chats: wer den Agenten beauftragt hat */
+  auftraggeber: Aufgabe | null;
 }
 
-export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf }: Eigenschaften) {
+export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf, zeigeChat, auftraggeber }: Eigenschaften) {
   const [ereignisse, setEreignisse] = useState<AnzeigeEreignis[]>([]);
   const [laufenderText, setLaufenderText] = useState("");
   const [denkText, setDenkText] = useState("");
@@ -74,11 +83,18 @@ export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf
     if (!chatId) return;
     api
       .holeAufgabe(chatId)
-      .then(({ aufgabe, ereignisse, postfach, verbrauch }) => {
+      .then(({ aufgabe, ereignisse, postfach, verbrauch, live }) => {
         setEreignisse(ereignisse);
         setEintraege(postfach);
         setStatus(aufgabe.status);
         setVerbrauch(verbrauch);
+        // Läuft der Chat gerade, steht hier, was bisher nur live kam – so geht es nahtlos weiter
+        if (live) {
+          setLaufenderText(live.text);
+          setDenkText(live.denken);
+          setAbsicht(live.absicht);
+          setLaufVerbrauch(live.verbrauch);
+        }
         if (aufgabe.status !== "arbeitet") ladeEntwuerfe();
       })
       .catch((e) => setFehler(e.message));
@@ -198,6 +214,8 @@ export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf
     }
   }
 
+  const unterChat = !!aufgabe?.auftraggeberId;
+
   if (!chatId) {
     return (
       <div className="chat-seite">
@@ -215,24 +233,16 @@ export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf
     <div className="chat-seite">
       <header className="chat-kopf">
         <span className="chat-kopf-titel">{aufgabe?.titel ?? ""}</span>
+        {unterChat && auftraggeber && (
+          <button className="knopf-klein" onClick={() => zeigeChat(auftraggeber.id)} title={`Zum Auftraggeber: ${auftraggeber.titel}`}>
+            Auftrag von „{auftraggeber.titel}“
+          </button>
+        )}
         <span className="leiste-luecke" />
         {verbrauch && verbrauch.aufrufe > 0 && (
           <span className="leise-text" title={`${verbrauch.aufrufe} Modellaufrufe in diesem Chat`}>
             {tokenText(verbrauch.eingabeTokens + verbrauch.ausgabeTokens)} Tokens · {creditText(verbrauch)}
           </span>
-        )}
-        {aufgabe && (
-          <label className="agent-wahl" title="Agent dieses Chats – wechselbar, gilt ab der nächsten Nachricht">
-            <Zeichen name="agent" groesse={14} />
-            <select value={aufgabe.agentId} onChange={(e) => void wechsleAgent(e.target.value)}>
-              {agenten.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-            <Zeichen name="pfeil" groesse={11} />
-          </label>
         )}
       </header>
 
@@ -250,6 +260,7 @@ export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf
         zeigeLauf={zeigeLauf}
         entwuerfe={entwuerfe}
         aenderungenGeaendert={ladeEntwuerfe}
+        zeigeChat={zeigeChat}
       />
 
       <div className="chat-unten">
@@ -258,18 +269,48 @@ export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf
             {fehler}
           </div>
         )}
-        {sprechen && <SprachPanel key={chatId} aufgabeId={chatId} schliesse={() => setSprechen(false)} />}
-        <Eingabefeld
-          status={status}
-          hinweis={hinweisEingabe}
-          sende={sende}
-          brecheAb={() => void api.brecheAb(chatId)}
-          sprechen={{ aktiv: sprechen, umschalten: () => setSprechen(!sprechen) }}
-          leiste={
-            aufgabe && <ModellLeiste modelle={modelle} wahl={aufgabe.modellWahl} aendere={(w) => void aendereModell(w)} agentArbeitet={status === "arbeitet"} />
-          }
-        />
-        <div className="eingabe-fuss leise-text">Enter sendet · Umschalt+Enter neue Zeile · Dateien hineinziehen oder einfügen</div>
+        {unterChat ? (
+          <div className="unter-chat-leiste">
+            <Zeichen name="agent" groesse={15} />
+            <span>
+              Unter-Chat: Diesen Agenten hat {auftraggeber ? `„${auftraggeber.titel}“` : "ein Orchestrator"} beauftragt. Schreiben geht über den
+              Auftraggeber; Freigaben und Abbrechen gehen auch hier.
+            </span>
+            <span className="leiste-luecke" />
+            {(status === "arbeitet" || status === "wartet" || status === "eingereiht") && (
+              <button className="knopf" onClick={() => void api.brecheAb(chatId).catch((e) => setFehler(e.message))} title="Nur diesen Auftrag abbrechen – der Auftraggeber macht ohne ihn weiter">
+                <Zeichen name="stopp" groesse={12} /> Abbrechen
+              </button>
+            )}
+            {auftraggeber && (
+              <button className="knopf" onClick={() => zeigeChat(auftraggeber.id)}>
+                Zum Auftraggeber
+              </button>
+            )}
+          </div>
+        ) : (
+          <>
+            {sprechen && <SprachPanel key={chatId} aufgabeId={chatId} schliesse={() => setSprechen(false)} />}
+            <Eingabefeld
+              key={chatId}
+              chatId={chatId}
+              status={status}
+              hinweis={hinweisEingabe}
+              sende={sende}
+              brecheAb={() => void api.brecheAb(chatId)}
+              sprechen={{ aktiv: sprechen, umschalten: () => setSprechen(!sprechen) }}
+              leiste={
+                aufgabe && (
+                  <>
+                    <AgentWahl agenten={agenten} agentId={aufgabe.agentId} waehle={(id) => void wechsleAgent(id)} agentArbeitet={status === "arbeitet"} />
+                    <ModellLeiste modelle={modelle} wahl={aufgabe.modellWahl} aendere={(w) => void aendereModell(w)} agentArbeitet={status === "arbeitet"} />
+                  </>
+                )
+              }
+            />
+          </>
+        )}
+        {!unterChat && <div className="eingabe-fuss leise-text">Enter sendet · Umschalt+Enter neue Zeile · Dateien hineinziehen oder einfügen</div>}
       </div>
     </div>
   );
