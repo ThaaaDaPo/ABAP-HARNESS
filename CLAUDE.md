@@ -77,6 +77,14 @@ wartenden Agenten, Agent-Auswahl unter dem Eingabefeld, Chat-Titel von Copilot (
 Vorschläge V-53 bis V-57 offen. **Am Abend (E-124)**: Agent- und Modellauswahl als eigene Liste im
 App-Design (`oberflaeche/komponenten/Auswahl.tsx`) statt `<select>`; beim Überfahren eines Modells
 Preise je 1M Tokens (Input, Output, Cache). Stand und Abnahme in [docs/14-oberflaeche-neu.md](docs/14-oberflaeche-neu.md).
+**Projekte (2026-12-10, E-125 bis E-131)**: Thema mit eigenen Chats und Gedächtnis aus Markdown-Dateien
+(`<workspace>/projekte/<id>`: `PROJEKT.md` geht ganz in jede Sitzung, dazu `entscheidungen.md`,
+`offene-fragen.md`, `sap-objekte.md`, `notizen/`, `quellen/`) – wie `CLAUDE.md` hier. Umschalter
+„Chats | Projekte“ in der Seitenleiste, Projekt-Chats aufklappbar darunter; Instructions je Projekt für alle
+Agenten; vier Projekt-Werkzeuge (je Agent schaltbar, schreiben ohne Freigabe); Keep trägt das Objekt ohne KI
+in `sap-objekte.md` ein (E-130); Links nur in der Beschreibung, eigene Link-Liste ausgebaut (E-131); „Stand sichern“ im Chat (`server/projekte/`,
+`oberflaeche/seiten/ProjektSeite.tsx`). Vorschläge V-58 bis V-63, Frage P1. Stand und Abnahme in
+[docs/15-projekte.md](docs/15-projekte.md).
 Stand, Erkenntnisse und bekannte Lücken in
 [docs/08-phase-1.md](docs/08-phase-1.md).
 Aufbau des Codes: [README.md](README.md).
@@ -101,7 +109,8 @@ Zuerst diese Dateien lesen, in dieser Reihenfolge:
    [04-freigabe-postfach](docs/04-freigabe-postfach.md), [07-roadmap](docs/07-roadmap.md),
    Stand je Phase: [08-phase-1](docs/08-phase-1.md), [09-phase-3](docs/09-phase-3.md), [10-phase-4](docs/10-phase-4.md),
    [11-sprechen](docs/11-sprechen.md), [12-workflow-builder](docs/12-workflow-builder.md),
-   [13-luecken-geschlossen](docs/13-luecken-geschlossen.md), [14-oberflaeche-neu](docs/14-oberflaeche-neu.md)
+   [13-luecken-geschlossen](docs/13-luecken-geschlossen.md), [14-oberflaeche-neu](docs/14-oberflaeche-neu.md),
+   [15-projekte](docs/15-projekte.md)
 
 ## Referenzcode
 

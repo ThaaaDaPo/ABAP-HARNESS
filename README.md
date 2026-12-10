@@ -18,6 +18,8 @@ der Antwort, **Fragedialog** für Rückfragen, Modell/Thinking Effort/Context Wi
 Eingabefeld und das **Mikrofon im Chat** – siehe [docs/14-oberflaeche-neu.md](docs/14-oberflaeche-neu.md).
 Seit 2026-12-10: **Unter-Chats** der beauftragten Agenten in der Seitenleiste, Chats laufen beim Wechseln
 sichtbar weiter, **roter Punkt**, wo ein Agent auf dich wartet, Agent-Auswahl unten, **Titel von Copilot**.
+Seit dem Abend: **Projekte** – ein Thema mit eigenen Chats und einem Gedächtnis aus Markdown-Dateien, das
+jeder Chat des Projekts kennt (siehe unten und [docs/15-projekte.md](docs/15-projekte.md)).
 Planung und Entscheidungen stehen in [docs/](docs/).
 
 ## Starten
@@ -61,6 +63,18 @@ früher gelöschter Chats räumt **Einrichtung → Arbeitsordner** auf.
 
 Antworten des Agenten und Abschnitte eines Workflow-Ergebnisses lassen sich über ⧉ kopieren (Markdown;
 Tabellen so, dass sie sich in Excel einfügen lassen).
+
+### Projekte
+
+In der Seitenleiste über der Liste auf **Projekte** umschalten, dann **Neues Projekt**: Name, Beschreibung,
+Instructions für alle Agenten im Projekt und Dateien; Links (Confluence, Jira) gehören in die Beschreibung. Die Chats eines Projekts
+stehen aufklappbar unter ihm. Jeder Agent im Projekt bekommt `PROJEKT.md` (Ziel, Stand, nächste Schritte)
+ganz mit und liest den Rest bei Bedarf: `entscheidungen.md`, `offene-fragen.md`, `sap-objekte.md`,
+`notizen/`, `quellen/` (hochgeladen, nur lesen). Er pflegt das Gedächtnis selbst, mit den
+Projekt-Werkzeugen (Agenten-Seite → „Projekt-Werkzeuge“, einzeln abschaltbar). Bei **Keep** einer
+ADT-Änderung trägt die App das Objekt selbst in `sap-objekte.md` ein. **Stand sichern** oben im Projekt-Chat lässt den Agenten eintragen, was ein neuer
+Chat wissen muss. Danach lieber einen neuen, kurzen Chat anfangen, das spart Credits. Der Ordner liegt unter
+`<workspaceOrdner>/projekte/<id>`.
 
 ### Agenten, MCP-Server und Regeln
 

@@ -47,6 +47,10 @@ Runden 1–3 und die Freigabe sind erledigt (E-06 bis E-39).
   Firmenrechner: Liefert Copilot den Gedankengang der Modelle (V-51)? Klärt sich mit der Abnahme
   ([14-oberflaeche-neu](14-oberflaeche-neu.md)). (N2, Voice Agent im Chat, ist mit E-112 entschieden.)
 
+- **P1 – Projekte, Vorschläge V-58 bis V-63** (06-entscheidungen) bestätigen oder ändern (V-61 ist
+  entfallen). Klärt sich mit der Abnahme ([15-projekte](15-projekte.md)). Die beiden Fragen dazu sind
+  beantwortet: Keep trägt selbst ein (E-130), Links sind ausgebaut (E-131).
+
 ## Zurückgestellt
 
 - Transporte und Arbeiten außerhalb `$TMP`: nach Abstimmung im Unternehmen (E-13, E-28); vorerst

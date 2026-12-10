@@ -22,9 +22,11 @@ export function routenAufgaben(db: Datenbank, chat: ChatDienst, postfach: Postfa
   });
 
   // Neue Aufgabe anlegen (leere Chats werden dabei weggeräumt). Ohne Angabe: Standard-Agent.
+  // Mit projektId gehört der Chat zum Projekt und erscheint nur dort.
   router.post("/", async (anfrage, antwort) => {
     const agentId = anfrage.body?.agentId ? String(anfrage.body.agentId) : undefined;
-    antwort.status(201).json(aufgaben.oeffentlich(await chat.neueAufgabe(agentId)));
+    const projektId = anfrage.body?.projektId ? String(anfrage.body.projektId) : null;
+    antwort.status(201).json(aufgaben.oeffentlich(await chat.neueAufgabe(agentId, projektId)));
   });
 
   // Chat löschen, mit Verlauf und Postfach-Einträgen

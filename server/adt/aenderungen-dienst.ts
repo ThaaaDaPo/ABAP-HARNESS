@@ -11,12 +11,14 @@ import { leseAenderung } from "../../mcp/adt/aenderungen.ts";
 import { findeEntwuerfe } from "../../mcp/adt/entwuerfe.ts";
 import { aufgabenOrdner } from "../arbeitsordner/arbeitsordner.ts";
 import type { ChatDienst } from "../chat/chat-dienst.ts";
+import { meldeUebersicht } from "../chat/live-verteiler.ts";
 import * as aufgaben from "../datenbank/aufgaben.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import { holeServer } from "../datenbank/mcp-server.ts";
 import type { Einstellungen } from "../einstellungen.ts";
 import { Fehler } from "../fehler.ts";
 import type { McpAufrufer } from "../mcp/mcp-aufrufer.ts";
+import { trageNachKeepEin } from "../projekte/sap-objekte.ts";
 import { adtSchluessel } from "./adt-einrichten.ts";
 
 export class AenderungenDienst {
@@ -80,6 +82,7 @@ export class AenderungenDienst {
   /**
    * Keep: die Änderungen an einem Objekt behalten. Was im Arbeitsordner noch nicht gespeichert ist, wird
    * gespeichert; dann wird aktiviert. `ids`: die Änderungssätze, die damit als behalten gelten.
+   * Im Projekt-Chat trägt die App das Objekt danach in sap-objekte.md ein (E-130) – sichtbar im Text.
    */
   async behalte(aufgabeId: string, objekt: string, ids: string[]): Promise<string> {
     this.pruefeChatFrei(aufgabeId);
@@ -91,10 +94,23 @@ export class AenderungenDienst {
     if (ergebnis.fehler) throw new Fehler(409, ergebnis.text);
     // Beim Keep eines Entwurfs entsteht ein neuer Änderungssatz – der gehört mit zu dem, was behalten ist
     const neu = findeAenderungsId(ergebnis.text);
-    const text = ergebnis.text.replace(/ Änderung \S+ \(Vergleich und Rückgängig in der App\)\.$/, "");
-    this.chat.melde(aufgabeId, { art: "adt_behalten", objekt, aenderungIds: neu ? [...ids, neu] : ids, text });
+    const alleIds = neu ? [...ids, neu] : ids;
+    const behalten = ergebnis.text.replace(/ Änderung \S+ \(Vergleich und Rückgängig in der App\)\.$/, "");
+    const eingetragen = trageNachKeepEin(this.db, this.einstellungen.workspaceOrdner, aufgabeId, this.objektAngaben(objekt, alleIds, workspace));
+    if (eingetragen) meldeUebersicht({ bereich: "projekte" });
+    const text = eingetragen ? `${behalten} ${eingetragen}` : behalten;
+    this.chat.melde(aufgabeId, { art: "adt_behalten", objekt, aenderungIds: alleIds, text });
     aufgaben.merkeHinweisFuerAgent(this.db, aufgabeId, `Der Nutzer hat deine Änderungen behalten: ${text}`);
     return text;
+  }
+
+  /** Name, Art und Paket aus einem der Änderungssätze; ohne Satz nur der Name */
+  private objektAngaben(objekt: string, ids: string[], workspace: string): { name: string; art: string; paket: string } {
+    for (const id of ids) {
+      const aenderung = leseAenderung(workspace, id);
+      if (aenderung) return aenderung.objekt;
+    }
+    return { name: objekt, art: "", paket: "" };
   }
 
   /** Objekte mit ungespeicherten Änderungen im Arbeitsordner des Chats – rein lokal, ohne SAP. */

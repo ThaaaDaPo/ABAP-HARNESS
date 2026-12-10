@@ -55,9 +55,12 @@ export function entpacke(dateien: unknown): { name: string; daten: Buffer }[] {
   return ergebnis;
 }
 
-/** Legt die Datei unter <arbeitsordner>/eingaben/ ab und liest ihren Text aus. */
-export async function legeDateiAb(arbeitsordner: string, name: string, daten: Buffer): Promise<Abgelegt> {
-  const ordner = path.join(arbeitsordner, "eingaben");
+/**
+ * Legt die Datei unter <arbeitsordner>/eingaben/ ab und liest ihren Text aus. `unterordner`: anderer Ordner,
+ * z. B. quellen/ im Projektordner.
+ */
+export async function legeDateiAb(arbeitsordner: string, name: string, daten: Buffer, unterordner = "eingaben"): Promise<Abgelegt> {
+  const ordner = path.join(arbeitsordner, unterordner);
   fs.mkdirSync(ordner, { recursive: true });
   const dateiname = freierName(ordner, sichererName(name));
   const ziel = path.join(ordner, dateiname);
@@ -67,14 +70,14 @@ export async function legeDateiAb(arbeitsordner: string, name: string, daten: Bu
   let textPfad: string | null = null;
   if (inhalt.text !== null && inhalt.art !== "text") {
     fs.writeFileSync(`${ziel}.txt`, inhalt.text, "utf8");
-    textPfad = `eingaben/${dateiname}.txt`;
+    textPfad = `${unterordner}/${dateiname}.txt`;
   }
   return {
     datei: {
       name: dateiname,
       groesse: daten.length,
       art: inhalt.art,
-      pfad: `eingaben/${dateiname}`,
+      pfad: `${unterordner}/${dateiname}`,
       textPfad,
       zeichen: inhalt.text?.length ?? null,
       bildFuersModell: inhalt.bildFuersModell,

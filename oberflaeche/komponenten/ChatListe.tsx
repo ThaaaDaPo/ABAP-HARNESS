@@ -34,9 +34,11 @@ interface Eigenschaften {
   chatSeiteOffen: boolean;
   waehleChat: (id: string) => void;
   loescheChat: (aufgabe: Aufgabe) => void;
+  /** Unter einem Projekt in der Projektliste: kein eigener Rollbereich, ohne „Noch keine Chats“-Satz */
+  eingebettet?: boolean;
 }
 
-export function ChatListe({ aufgaben, chatId, chatSeiteOffen, waehleChat, loescheChat }: Eigenschaften) {
+export function ChatListe({ aufgaben, chatId, chatSeiteOffen, waehleChat, loescheChat, eingebettet }: Eigenschaften) {
   const [wahl, setWahl] = useState(gemerkt);
 
   // Unter-Chats je Auftraggeber, in der Reihenfolge der Beauftragung (die Liste kommt neueste zuerst)
@@ -118,8 +120,8 @@ export function ChatListe({ aufgaben, chatId, chatSeiteOffen, waehleChat, loesch
   }
 
   return (
-    <div className="chat-liste">
-      {oben.length === 0 && <p className="leise-text nav-leer">Noch keine Chats.</p>}
+    <div className={eingebettet ? "chat-liste eingebettet" : "chat-liste"}>
+      {oben.length === 0 && <p className="leise-text nav-leer">{eingebettet ? "Noch keine Chats im Projekt." : "Noch keine Chats."}</p>}
       {oben.map((aufgabe) => zeile(aufgabe, 0, aufgabe.id))}
     </div>
   );

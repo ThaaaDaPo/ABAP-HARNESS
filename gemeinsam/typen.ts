@@ -32,6 +32,8 @@ export interface Aufgabe {
    * Die Seitenleiste hängt den Unter-Chat darunter.
    */
   auftraggeberId?: string;
+  /** Der Chat gehört zu diesem Projekt (bei Unter-Chats: das Projekt ihres Chats). Fehlt bei normalen Chats. */
+  projektId?: string;
 }
 
 /** Welches Modell benutzt wird. Gilt ab der nächsten Nachricht. */
@@ -151,7 +153,11 @@ export type Ereignis =
   /** Hinweis der App im Verlauf, z. B. „neue Sitzung mit Übergabenotiz“ */
   | { art: "hinweis"; text: string }
   /** Was die App vor Davids Nachricht an den Agenten gehängt hat (Hinweise nach Keep/Undo, Übergabenotiz) – damit nichts unsichtbar bleibt */
-  | { art: "mitgeschickt"; hinweis: string; notiz: string }
+  /**
+   * `projekt`: Projektkontext im Systemprompt einer neuen Sitzung (Gedächtnis, Instructions, Regeln) – nur
+   * zur Anzeige, er geht nicht mit der Nachricht. Ein geänderter Stand von PROJEKT.md geht als `hinweis` mit.
+   */
+  | { art: "mitgeschickt"; hinweis: string; notiz: string; projekt?: string }
   /** Statuswechsel der Aufgabe. Wird nur live gezeigt, nicht gespeichert. */
   | { art: "status"; status: AufgabenStatus }
   /** Der Agent hat aus dem Chat einen Workflow gestartet – im Chat steht dann eine Karte mit dem Stand. */
@@ -262,7 +268,8 @@ export type UebersichtsEreignis =
   /** Im Ablauf-Baum hat sich etwas getan: bei einer Aufgabe dieses Laufs bzw. einem beauftragten Agenten dieses Chats */
   | { bereich: "ablauf"; lauf?: number; chat?: string }
   /** Ein Modellaufruf hat etwas verbraucht (Seite Verbrauch lädt neu) */
-  | { bereich: "verbrauch" };
+  | { bereich: "verbrauch" }
+  | { bereich: "projekte"; id?: string };
 
 /** Ein Tool, wie der MCP-Server es beim Auslesen beschreibt. */
 export interface McpTool {
@@ -351,6 +358,11 @@ export interface AgentDaten {
    * Beim Sprachassistenten: Aufträge aus dem Gespräch (E-118).
    */
   beauftragt: string[];
+  /**
+   * Projekt-Werkzeuge, die der Agent in Projekt-Chats bekommt (alleProjektWerkzeuge in gemeinsam/projekt.ts).
+   * Außerhalb von Projekten bekommt er keins.
+   */
+  projektTools: string[];
   /** Höchstzahl der Aufträge: im Chat je Nachricht, als Beauftragter je Auftrag, im Workflow je Ausführung des Bausteins, im Gespräch je Äußerung */
   maxAuftraege: number;
 }

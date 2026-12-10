@@ -35,6 +35,8 @@ import type {
   WorkflowLauf,
 } from "../gemeinsam/workflow/typen.ts";
 
+import type { Projekt, ProjektAnsicht, ProjektDaten, WerkzeugBeschreibung } from "../gemeinsam/projekt.ts";
+
 async function anfrage<T>(pfad: string, optionen: RequestInit = {}): Promise<T> {
   const antwort = await fetch(`/api${pfad}`, {
     ...optionen,
@@ -49,7 +51,9 @@ export const holeStatus = () => anfrage<StatusAntwort>("/status");
 
 export const holeAufgaben = () => anfrage<Aufgabe[]>("/aufgaben");
 
-export const legeAufgabeAn = (agentId?: string) => anfrage<Aufgabe>("/aufgaben", { method: "POST", body: JSON.stringify({ agentId }) });
+/** Mit projektId: Chat im Projekt */
+export const legeAufgabeAn = (agentId?: string, projektId?: string) =>
+  anfrage<Aufgabe>("/aufgaben", { method: "POST", body: JSON.stringify({ agentId, projektId }) });
 
 export const holeAufgabe = (id: string) => anfrage<AufgabeMitVerlauf>(`/aufgaben/${id}`);
 
@@ -277,3 +281,29 @@ export async function sendeAudio(id: string, samples: Float32Array): Promise<voi
   });
   if (!antwort.ok) throw new Error((await antwort.json().catch(() => ({}))).meldung ?? `Fehler ${antwort.status}`);
 }
+
+// Projekte
+
+export const holeProjekte = () => anfrage<Projekt[]>("/projekte");
+
+export const legeProjektAn = (daten: ProjektDaten) => anfrage<Projekt>("/projekte", { method: "POST", body: JSON.stringify(daten) });
+
+export const holeProjekt = (id: string) => anfrage<ProjektAnsicht>(`/projekte/${id}`);
+
+export const aendereProjekt = (id: string, daten: ProjektDaten) => anfrage<Projekt>(`/projekte/${id}`, { method: "PUT", body: JSON.stringify(daten) });
+
+export const loescheProjekt = (id: string) => anfrage(`/projekte/${id}`, { method: "DELETE" });
+
+export const holeProjektWerkzeuge = () => anfrage<WerkzeugBeschreibung[]>("/projekte/werkzeuge");
+
+export const holeProjektDatei = (id: string, pfad: string) => anfrage<{ text: string }>(`/projekte/${id}/datei?pfad=${encodeURIComponent(pfad)}`);
+
+export const projektDateiAdresse = (id: string, pfad: string) => `/api/projekte/${id}/datei/herunterladen?pfad=${encodeURIComponent(pfad)}`;
+
+export const speichereProjektDatei = (id: string, pfad: string, inhalt: string) =>
+  anfrage(`/projekte/${id}/datei`, { method: "PUT", body: JSON.stringify({ pfad, inhalt }) });
+
+export const loescheProjektDatei = (id: string, pfad: string) => anfrage(`/projekte/${id}/datei?pfad=${encodeURIComponent(pfad)}`, { method: "DELETE" });
+
+export const ladeQuellenHoch = (id: string, dateien: HochgeladeneDatei[]) =>
+  anfrage(`/projekte/${id}/quellen`, { method: "POST", body: JSON.stringify({ dateien }) });

@@ -22,7 +22,7 @@ function aufbauen() {
     { name: "ticket_loeschen", beschreibung: "", nurLesend: false },
   ]);
   // Der Agent darf den Server benutzen (Agenten-Seite)
-  const agent = { auftrag: "", modellWahl: { modell: "", denkaufwand: "", kontext: "standard" as const }, instructions: [], skills: [], workflows: [], beauftragt: [], maxAuftraege: 12 };
+  const agent = { auftrag: "", modellWahl: { modell: "", denkaufwand: "", kontext: "standard" as const }, instructions: [], skills: [], workflows: [], beauftragt: [], maxAuftraege: 12, projektTools: [] };
   legeAgentAn(db, { ...agent, name: "Standard", mcpServer: ["jira"] }, "standard");
   legeAgentAn(db, { ...agent, name: "Ohne Server", mcpServer: [] }, "ohne");
   const gemeldet: Ereignis[] = [];

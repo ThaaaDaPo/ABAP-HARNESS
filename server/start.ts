@@ -20,6 +20,7 @@ import { richteOrdnerEin } from "./workflows/workflow-ordner.ts";
 import { SprachDienst } from "./sprache/sprach-dienst.ts";
 import { richteSprachAgentenEin } from "./sprache/sprach-agent.ts";
 import { Zeitsteuerung } from "./workflows/zeitsteuerung.ts";
+import { ProjektDienst } from "./projekte/projekt-dienst.ts";
 
 const einstellungen = ladeEinstellungen();
 const db = oeffneDatenbank(einstellungen.datenOrdner);
@@ -49,6 +50,8 @@ const aenderungen = new AenderungenDienst(db, einstellungen, chat, aufrufer);
 // Sprechen im Chat: Erkennung und Stimme lokal; fehlende Modelle lädt die App beim Start im Hintergrund.
 const sprache = new SprachDienst(db, laufzeit, einstellungen, chat, postfach, auftraege);
 sprache.ladeModelleImHintergrund();
+// Projekte: Gedächtnis je Thema über Chats hinweg
+const projekte = new ProjektDienst(db, einstellungen.workspaceOrdner, chat);
 const { app, vite } = await erstelleHttpServer(
   einstellungen,
   db,
@@ -58,6 +61,7 @@ const { app, vite } = await erstelleHttpServer(
   { sso, schluessel: adtSchluessel, aenderungen },
   workflows,
   sprache,
+  projekte,
 );
 
 // Nur auf diesem Rechner erreichbar (127.0.0.1), nicht im Netzwerk.

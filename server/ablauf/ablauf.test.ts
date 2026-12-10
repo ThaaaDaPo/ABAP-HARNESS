@@ -27,7 +27,7 @@ const seite = { server: "jira", tool: "seite_anlegen" };
 const p = { x: 0, y: 0 };
 
 function agentDaten(name: string, mehr: Partial<AgentDaten> = {}): AgentDaten {
-  return { name, auftrag: `Ich bin ${name}.`, modellWahl: { modell: "", denkaufwand: "", kontext: "standard" }, mcpServer: ["jira"], instructions: [], skills: [], workflows: [], beauftragt: [], maxAuftraege: 12, ...mehr };
+  return { name, auftrag: `Ich bin ${name}.`, modellWahl: { modell: "", denkaufwand: "", kontext: "standard" }, mcpServer: ["jira"], instructions: [], skills: [], workflows: [], beauftragt: [], maxAuftraege: 12, projektTools: [], ...mehr };
 }
 
 function mitWorkflows(verhalten: Verhalten) {

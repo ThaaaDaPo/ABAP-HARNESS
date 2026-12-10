@@ -1,6 +1,7 @@
 // Öffnet die SQLite-Datenbank (in Node eingebaut, kein Zusatzpaket) und legt die Tabellen an.
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { alleProjektWerkzeuge } from "../../gemeinsam/projekt.ts";
 
 export type Datenbank = DatabaseSync;
 
@@ -157,6 +158,19 @@ export function oeffneDatenbank(datenOrdner: string): Datenbank {
       beendet_am   TEXT,
       UNIQUE (lauf_nr, schluessel)
     );
+
+    -- Projekte (seit 2026-12-10): ein Thema mit eigenen Chats und einem Gedächtnis aus Markdown-Dateien
+    -- im Ordner <workspace>/projekte/<id>. instructions gelten für alle Agenten, die im Projekt arbeiten.
+    CREATE TABLE IF NOT EXISTS projekte (
+      id           TEXT PRIMARY KEY,
+      name         TEXT NOT NULL,
+      beschreibung TEXT NOT NULL,
+      instructions TEXT NOT NULL DEFAULT '',
+      erstellt_am  TEXT NOT NULL
+    );
+
+    -- Links je Projekt gab es nur einen Tag lang (E-127, ausgebaut mit E-131)
+    DROP TABLE IF EXISTS projekt_links;
   `);
 
   // Seit Schritt 3. Bestehende Datenbanken (Firmenrechner) bekommen die Spalten nachgerüstet.
@@ -202,6 +216,10 @@ export function oeffneDatenbank(datenOrdner: string): Datenbank {
   ergaenzeSpalte(db, "agenten", "max_auftraege", "INTEGER NOT NULL DEFAULT 12");
   // Aufgaben mit Herkunft "auftrag": ein Agent, den ein Orchestrator im Chat beauftragt hat – hier der Chat
   ergaenzeSpalte(db, "aufgaben", "eltern_aufgabe", "TEXT");
+  // Chat in einem Projekt (seit 2026-12-10). Leer = normaler Chat. Unter-Chats gehören über eltern_aufgabe dazu.
+  ergaenzeSpalte(db, "aufgaben", "projekt_id", "TEXT");
+  // Projekt-Werkzeuge, die der Agent in Projekt-Chats bekommt (JSON-Liste). Bestehende Agenten: alle.
+  ergaenzeSpalte(db, "agenten", "projekt_tools", `TEXT NOT NULL DEFAULT '${JSON.stringify(alleProjektWerkzeuge)}'`);
 
   return db;
 }

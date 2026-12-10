@@ -1,5 +1,5 @@
-// Formular eines Agenten: Name, Auftrag, Standardmodell, MCP-Server, Instructions, Skills, Workflows und
-// welche Agenten er beauftragen darf (dann ist er ein Orchestrator – im Chat und im Workflow).
+// Formular eines Agenten: Name, Auftrag, Standardmodell, MCP-Server, Instructions, Skills, Workflows,
+// Projekt-Werkzeuge und welche Agenten er beauftragen darf (dann ist er ein Orchestrator – im Chat und im Workflow).
 // Gespeichert wird mit „Speichern“; die Regeln je Tool darunter (AgentRegeln) wirken sofort.
 // Beim Sprachassistenten stehen statt MCP-Server, Skills und Workflows (die er nicht bekommt) seine fest
 // eingebauten Werkzeuge und Regeln – sichtbar, nicht änderbar. „Darf beauftragen“ hat er wie jeder (E-118).
@@ -8,6 +8,7 @@ import { useState } from "react";
 import { startVon } from "../../gemeinsam/workflow/pruefen.ts";
 import type { Agent, AgentDaten, InstructionsUebersicht, McpServer, ModellInfo, SprachAgentInfo, WorkflowInfo } from "../../gemeinsam/typen.ts";
 import { ModellWahl } from "./ModellWahl.tsx";
+import { ProjektWerkzeugWahl } from "./ProjektWerkzeugWahl.tsx";
 import { SprachAgentFest } from "./SprachAgentFest.tsx";
 
 interface Eigenschaften {
@@ -176,6 +177,7 @@ export function AgentFormular({ agent, agenten, modelle, server, instructions, w
         ))}
       </fieldset>
 
+      <ProjektWerkzeugWahl gewaehlt={daten.projektTools} aendere={(projektTools) => setze({ projektTools })} />
         </>
       )}
 

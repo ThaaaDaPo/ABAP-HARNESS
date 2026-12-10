@@ -33,6 +33,53 @@
     ]
   },
   {
+    "beschreibung": "Projekt: Der Agent liest PROJEKT.md und trägt eine Beispiel-Entscheidung und den Stand ins Projektgedächtnis ein (auch für „Stand sichern“). Außerhalb von Projekten gibt es die Werkzeuge nicht",
+    "wennEnthaelt": [
+      "projektgedächtnis",
+      "merk dir",
+      "halte fest"
+    ],
+    "schritte": [
+      {
+        "denken": "Im Projekt gehört das ins Gedächtnis, nicht nur in den Chat. Ich sehe erst nach, was schon in PROJEKT.md steht."
+      },
+      {
+        "tool": "projekt_lesen",
+        "argumente": {
+          "datei": "PROJEKT.md"
+        },
+        "ergebnis": "Nicht ausgeführt: Dieser Chat gehört zu keinem Projekt.",
+        "fehlgeschlagen": true
+      },
+      {
+        "text": "Ich trage das im Projektgedächtnis ein."
+      },
+      {
+        "tool": "projekt_ersetzen",
+        "argumente": {
+          "datei": "entscheidungen.md",
+          "alt": "|---|---|---|\n",
+          "neu": "|---|---|---|\n| (Simulation) | Beispiel-Entscheidung aus dem Drehbuch | Chat |\n"
+        },
+        "ergebnis": "Nicht ausgeführt: Dieser Chat gehört zu keinem Projekt.",
+        "fehlgeschlagen": true
+      },
+      {
+        "tool": "projekt_ersetzen",
+        "argumente": {
+          "datei": "PROJEKT.md",
+          "alt": "## Aktueller Stand\n\n",
+          "neu": "## Aktueller Stand\n\n(Simulation) Stand gesichert – ein neuer Chat kann hier weitermachen.\n"
+        },
+        "ergebnis": "Nicht ausgeführt: Dieser Chat gehört zu keinem Projekt.",
+        "fehlgeschlagen": true
+      },
+      {
+        "text": "*(Simulation)* Eingetragen: eine Beispiel-Entscheidung in `entscheidungen.md` und der Stand in `PROJEKT.md`. Ein neuer Chat im Projekt kennt beides."
+      }
+    ]
+  },
+  {
     "beschreibung": "Workflow starten: Der Agent ruft workflow_starten auf (Agenten-Seite: Workflow „Wöchentliche Jira-Ticket-Qualitätsprüfung“ zuordnen). Freigaben des Laufs erscheinen im Chat",
     "wennEnthaelt": [
       "workflow"
@@ -570,7 +617,7 @@
         "denken": "Keine Regel im Drehbuch passt genau. Ich antworte mit der Standardantwort und nenne, was man ausprobieren kann."
       },
       {
-        "text": "**Simulation:** Du hast geschrieben: „{eingabe}“.\n\nIch bin kein echtes Modell (Agent: {agent}, Modell: {modell}). Probiere Nachrichten mit *Ticket*, *Klasse*, *Fehler*, *verschieben*, *Doku*, *verlinken*, *Rückfrage*, *ändern*, *langsam*, *Wer bist du*, *Workflow* oder für ADT *entwickle*, *Syntaxfehler*, *Kundenliste*, *Testklasse*, *Report*, *Entwurf*."
+        "text": "**Simulation:** Du hast geschrieben: „{eingabe}“.\n\nIch bin kein echtes Modell (Agent: {agent}, Modell: {modell}). Probiere Nachrichten mit *Ticket*, *Klasse*, *Fehler*, *verschieben*, *Doku*, *verlinken*, *Rückfrage*, *ändern*, *langsam*, *Wer bist du*, *Workflow*, im Projekt *merk dir* oder für ADT *entwickle*, *Syntaxfehler*, *Kundenliste*, *Testklasse*, *Report*, *Entwurf*."
       }
     ]
   }

@@ -16,6 +16,7 @@ interface AufgabenZeile {
   agent_id: string;
   workflow_lauf: number | null;
   eltern_aufgabe: string | null;
+  projekt_id: string | null;
 }
 
 /**
@@ -46,6 +47,7 @@ function ausZeile(zeile: AufgabenZeile): AufgabeIntern {
     elternAufgabe: zeile.eltern_aufgabe,
     erstelltAm: zeile.erstellt_am,
     agentId: zeile.agent_id,
+    ...(zeile.projekt_id ? { projektId: zeile.projekt_id } : {}),
     modellWahl: { modell: zeile.modell, denkaufwand: zeile.denkaufwand, kontext: zeile.kontext },
   };
 }
@@ -63,6 +65,36 @@ export function legeAufgabeAn(db: Datenbank, titel: string, agentId: string, wor
     `INSERT INTO aufgaben (id, titel, status, sitzung_id, erstellt_am, agent_id, herkunft, workflow_lauf) VALUES (?, ?, 'bereit', NULL, ?, ?, ?, ?)`,
   ).run(id, titel, new Date().toISOString(), agentId, workflowLauf === null ? "chat" : "workflow", workflowLauf);
   return holeAufgabe(db, id)!;
+}
+
+/** Der Chat gehört zum Projekt (nur beim Anlegen im Projekt) */
+export function setzeProjekt(db: Datenbank, id: string, projektId: string): void {
+  db.prepare(`UPDATE aufgaben SET projekt_id = ? WHERE id = ?`).run(projektId, id);
+}
+
+/**
+ * Das Projekt, in dem die Aufgabe arbeitet: beim Chat sein eigenes, bei Unter-Chats das ihres Chats, bei
+ * Aufgaben eines Workflows das des Chats, aus dem der Workflow gestartet wurde. Null außerhalb von Projekten.
+ */
+export function projektDerAufgabe(db: Datenbank, id: string): string | null {
+  const gesehen = new Set<string>();
+  for (let aufgabe = holeAufgabe(db, id); aufgabe && !gesehen.has(aufgabe.id); ) {
+    gesehen.add(aufgabe.id);
+    if (aufgabe.projektId) return aufgabe.projektId;
+    let weiter = aufgabe.elternAufgabe;
+    if (!weiter && aufgabe.workflowLauf !== null) {
+      const lauf = db.prepare(`SELECT chat_aufgabe_id AS chat FROM workflow_laeufe WHERE nr = ?`).get(aufgabe.workflowLauf) as { chat: string | null } | undefined;
+      weiter = lauf?.chat ?? null;
+    }
+    aufgabe = weiter ? holeAufgabe(db, weiter) : null;
+  }
+  return null;
+}
+
+/** Die Chats eines Projekts (ohne Unter-Chats) */
+export function chatsDesProjekts(db: Datenbank, projektId: string): AufgabeIntern[] {
+  const zeilen = db.prepare(`SELECT * FROM aufgaben WHERE projekt_id = ? ORDER BY erstellt_am DESC`).all(projektId) as unknown as AufgabenZeile[];
+  return zeilen.map(ausZeile);
 }
 
 /** Aufgabe für einen Agenten, den ein Orchestrator im Chat beauftragt. Sie erscheint nicht in der Chat-Liste. */
@@ -114,12 +146,15 @@ export function holeChatsMitUnterChats(db: Datenbank): Aufgabe[] {
 
   const alle = holeAlleAufgaben(db).filter((a) => a.herkunft === "chat" || a.herkunft === "auftrag");
   const ids = new Set(alle.map((a) => a.id));
+  const projektVon = new Map(alle.map((a) => [a.id, a.projektId]));
   return alle.map((a) => {
     if (a.herkunft !== "auftrag") return oeffentlich(a);
     const von = auftraggeber.get(a.id);
     // Fehlt der Auftraggeber (gelöscht), hängt der Unter-Chat direkt am Chat
     const auftraggeberId = von && von !== a.id && ids.has(von) ? von : (a.elternAufgabe ?? undefined);
-    return { ...oeffentlich(a), ...(auftraggeberId ? { auftraggeberId } : {}) };
+    // Unter-Chats stehen im Projekt ihres Chats
+    const projektId = a.elternAufgabe ? projektVon.get(a.elternAufgabe) : undefined;
+    return { ...oeffentlich(a), ...(auftraggeberId ? { auftraggeberId } : {}), ...(projektId ? { projektId } : {}) };
   });
 }
 

@@ -7,7 +7,11 @@
 //
 // Unter-Chats (ein Orchestrator hat den Agenten beauftragt) zeigt dieselbe Seite: Verlauf, Freigaben und
 // Abbrechen gehen, schreiben nicht – Nachrichten an den beauftragten Agenten laufen über seinen Auftraggeber.
+//
+// Chats in Projekten zeigen oben das Projekt (Klick öffnet die Projektseite) und „Stand sichern“: Der Agent
+// trägt ins Projektgedächtnis ein, was ein neuer Chat wissen muss – danach lässt sich kurz und günstig neu anfangen.
 import { useCallback, useEffect, useState } from "react";
+import type { Projekt } from "../../gemeinsam/projekt.ts";
 import type { AdtEntwurf, Agent, Aufgabe, AufgabenStatus, ModellInfo, PostfachEintrag, VerbrauchSumme, ModellWahl as Wahl } from "../../gemeinsam/typen.ts";
 import * as api from "../api.ts";
 import { AgentWahl } from "../komponenten/chat/AgentWahl.tsx";
@@ -35,9 +39,18 @@ interface Eigenschaften {
   zeigeChat: (id: string) => void;
   /** Bei Unter-Chats: wer den Agenten beauftragt hat */
   auftraggeber: Aufgabe | null;
+  /** Das Projekt des Chats, sonst null */
+  projekt: Projekt | null;
+  zeigeProjekt: (id: string) => void;
 }
 
-export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf, zeigeChat, auftraggeber }: Eigenschaften) {
+/** Was „Stand sichern“ schickt – steht wie jede Nachricht im Verlauf */
+const standSichernText =
+  "Bitte sichere den Stand im Projektgedächtnis: Trag ein, was in diesem Chat entschieden, geklärt oder erledigt wurde " +
+  "(entscheidungen.md, offene-fragen.md, sap-objekte.md, notizen/), und aktualisiere in PROJEKT.md „Aktueller Stand“ und „Nächste Schritte“ – " +
+  "so, dass ein neuer Chat ohne diesen Verlauf weitermachen kann. Antworte danach kurz, was du eingetragen hast.";
+
+export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf, zeigeChat, auftraggeber, projekt, zeigeProjekt }: Eigenschaften) {
   const [ereignisse, setEreignisse] = useState<AnzeigeEreignis[]>([]);
   const [laufenderText, setLaufenderText] = useState("");
   const [denkText, setDenkText] = useState("");
@@ -232,6 +245,11 @@ export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf
   return (
     <div className="chat-seite">
       <header className="chat-kopf">
+        {projekt && (
+          <button className="knopf-klein projekt-marke" onClick={() => zeigeProjekt(projekt.id)} title="Zur Projektseite (Gedächtnis, Quellen, Links)">
+            <Zeichen name="ordner" groesse={12} /> {projekt.name}
+          </button>
+        )}
         <span className="chat-kopf-titel">{aufgabe?.titel ?? ""}</span>
         {unterChat && auftraggeber && (
           <button className="knopf-klein" onClick={() => zeigeChat(auftraggeber.id)} title={`Zum Auftraggeber: ${auftraggeber.titel}`}>
@@ -239,6 +257,16 @@ export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf
           </button>
         )}
         <span className="leiste-luecke" />
+        {projekt && !unterChat && (
+          <button
+            className="knopf-klein"
+            disabled={status === "arbeitet" || status === "eingereiht"}
+            onClick={() => void sende(standSichernText, [])}
+            title="Der Agent trägt ins Projektgedächtnis ein, was ein neuer Chat wissen muss. Danach kannst du einen neuen, kurzen Chat anfangen."
+          >
+            Stand sichern
+          </button>
+        )}
         {verbrauch && verbrauch.aufrufe > 0 && (
           <span className="leise-text" title={`${verbrauch.aufrufe} Modellaufrufe in diesem Chat`}>
             {tokenText(verbrauch.eingabeTokens + verbrauch.ausgabeTokens)} Tokens · {creditText(verbrauch)}

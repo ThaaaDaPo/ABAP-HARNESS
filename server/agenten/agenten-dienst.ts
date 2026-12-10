@@ -1,4 +1,5 @@
 // Verwaltung der Agenten: Standard-Agent beim ersten Start, Eingaben prüfen, anlegen, kopieren, löschen.
+import { alleProjektWerkzeuge } from "../../gemeinsam/projekt.ts";
 import type { Agent, AgentDaten, ServerRegeln } from "../../gemeinsam/typen.ts";
 import * as agenten from "../datenbank/agenten.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
@@ -27,6 +28,7 @@ export function richteStandardAgentenEin(db: Datenbank, einstellungen: Einstellu
       workflows: [],
       beauftragt: [],
       maxAuftraege: standardAuftraege,
+      projektTools: [...alleProjektWerkzeuge],
     },
     agenten.standardAgentId,
   );
@@ -57,6 +59,9 @@ export function pruefeEingabe(db: Datenbank, roh: any, id?: string): AgentDaten 
     workflows: zeichenketten(roh?.workflows),
     beauftragt: zeichenketten(roh?.beauftragt).filter((a) => a !== id),
     maxAuftraege: roh?.maxAuftraege === undefined ? standardAuftraege : Math.round(Number(roh.maxAuftraege)),
+    // Fehlt die Angabe (ältere Oberfläche), bleiben alle Projekt-Werkzeuge an; Unbekanntes fällt weg
+    projektTools:
+      roh?.projektTools === undefined ? [...alleProjektWerkzeuge] : zeichenketten(roh.projektTools).filter((t) => (alleProjektWerkzeuge as readonly string[]).includes(t)),
   };
   if (!daten.name) throw new Fehler(400, "Bitte einen Namen angeben.");
   if (!(daten.maxAuftraege >= 1 && daten.maxAuftraege <= maxAuftraegeGrenze)) throw new Fehler(400, `Höchstzahl der Aufträge: 1 bis ${maxAuftraegeGrenze}.`);
@@ -80,6 +85,7 @@ export function legeNeuenAn(db: Datenbank, daten: Partial<AgentDaten> = {}): Age
     workflows: daten.workflows ?? [],
     beauftragt: daten.beauftragt ?? [],
     maxAuftraege: daten.maxAuftraege ?? standardAuftraege,
+    projektTools: daten.projektTools ?? [...alleProjektWerkzeuge],
   });
 }
 

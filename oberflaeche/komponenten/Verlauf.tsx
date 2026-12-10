@@ -20,14 +20,18 @@ import { Markdown } from "./Markdown.tsx";
 import { PostfachKarte, type PostfachAktionen } from "./PostfachKarte.tsx";
 import { Zeichen } from "./Zeichen.tsx";
 
-/** Was die App vor Davids Nachricht an den Agenten gehängt hat – aufklappbar, damit nichts verborgen bleibt */
-function Mitgeschickt({ hinweis, notiz }: { hinweis: string; notiz: string }) {
-  const teile = [hinweis && "Hinweis der App", notiz && "Übergabenotiz"].filter(Boolean).join(" und ");
+/**
+ * Was die App vor Davids Nachricht an den Agenten gehängt hat – aufklappbar, damit nichts verborgen bleibt.
+ * `projekt`: Projektkontext, mit dem die Sitzung aufgebaut wurde (steht im Systemprompt, nicht in der Nachricht).
+ */
+function Mitgeschickt({ hinweis, notiz, projekt }: { hinweis: string; notiz: string; projekt?: string }) {
+  const teile = [projekt && "Projektkontext (im Systemprompt)", hinweis && "Hinweis der App", notiz && "Übergabenotiz"].filter(Boolean).join(", ");
   return (
     <details className="mitgeschickt">
       <summary>
         <Zeichen name="info" groesse={12} /> Die App hat dem Agenten dazu mitgeschickt: {teile}
       </summary>
+      {projekt && <pre>{projekt}</pre>}
       {hinweis && <pre>{`[Hinweis der App: ${hinweis}]`}</pre>}
       {notiz && <pre>{notiz}</pre>}
     </details>
@@ -171,7 +175,7 @@ export function Verlauf(e: Eigenschaften) {
                     {runde.nutzer.dateien && runde.nutzer.dateien.length > 0 && <Dateien aufgabeId={aufgabeId} dateien={runde.nutzer.dateien} />}
                   </div>
                   {runde.mitgeschickt.map((m, j) => (
-                    <Mitgeschickt key={j} hinweis={m.hinweis} notiz={m.notiz} />
+                    <Mitgeschickt key={j} hinweis={m.hinweis} notiz={m.notiz} projekt={m.projekt} />
                   ))}
                 </div>
               )}

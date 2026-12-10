@@ -19,6 +19,7 @@ interface AgentenZeile {
   workflows: string;
   beauftragt: string;
   max_auftraege: number;
+  projekt_tools: string;
   erstellt_am: string;
 }
 
@@ -34,6 +35,7 @@ function ausZeile(zeile: AgentenZeile): Agent {
     workflows: JSON.parse(zeile.workflows),
     beauftragt: JSON.parse(zeile.beauftragt),
     maxAuftraege: zeile.max_auftraege,
+    projektTools: JSON.parse(zeile.projekt_tools),
     erstelltAm: zeile.erstellt_am,
   };
 }
@@ -52,8 +54,8 @@ export function holeAgent(db: Datenbank, id: string): Agent | null {
 /** Legt den Agenten an und gibt ihn zurück. Ohne `id` bekommt er eine neue. */
 export function legeAgentAn(db: Datenbank, daten: AgentDaten, id: string = randomUUID()): Agent {
   db.prepare(
-    `INSERT INTO agenten (id, name, auftrag, modell, denkaufwand, kontext, mcp_server, instructions, skills, workflows, beauftragt, max_auftraege, erstellt_am)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO agenten (id, name, auftrag, modell, denkaufwand, kontext, mcp_server, instructions, skills, workflows, beauftragt, max_auftraege, projekt_tools, erstellt_am)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(id, ...werte(daten), new Date().toISOString());
   return holeAgent(db, id)!;
 }
@@ -61,7 +63,7 @@ export function legeAgentAn(db: Datenbank, daten: AgentDaten, id: string = rando
 export function aendereAgent(db: Datenbank, id: string, daten: AgentDaten): void {
   db.prepare(
     `UPDATE agenten SET name = ?, auftrag = ?, modell = ?, denkaufwand = ?, kontext = ?, mcp_server = ?, instructions = ?, skills = ?, workflows = ?,
-       beauftragt = ?, max_auftraege = ? WHERE id = ?`,
+       beauftragt = ?, max_auftraege = ?, projekt_tools = ? WHERE id = ?`,
   ).run(...werte(daten), id);
 }
 
@@ -79,6 +81,7 @@ function werte(daten: AgentDaten): (string | number)[] {
     JSON.stringify(daten.workflows),
     JSON.stringify(daten.beauftragt),
     daten.maxAuftraege,
+    JSON.stringify(daten.projektTools),
   ];
 }
 

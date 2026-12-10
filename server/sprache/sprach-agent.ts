@@ -44,6 +44,8 @@ export function richteSprachAgentenEin(db: Datenbank): void {
       workflows: [],
       beauftragt: [],
       maxAuftraege: 12,
+      // Er redet nur; im Projekt arbeitet der Agent des Chats mit dem Gedächtnis
+      projektTools: [],
     },
     sprachAgentId,
   );

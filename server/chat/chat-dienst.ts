@@ -25,6 +25,7 @@ import * as aufgaben from "../datenbank/aufgaben.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import { holeEreignisse, sollGespeichertWerden, speichereEreignis } from "../datenbank/ereignisse.ts";
 import { holeAlleServer } from "../datenbank/mcp-server.ts";
+import { holeProjekt } from "../datenbank/projekte.ts";
 import { hatOffeneFreigabeOderRueckfrage, holeEintrag, offeneRueckfragen, schliesseAb } from "../datenbank/postfach.ts";
 import { speichereVerbrauch, summeDesLaufs } from "../datenbank/verbrauch.ts";
 import * as warteschlange from "../datenbank/warteschlange.ts";
@@ -63,6 +64,18 @@ export interface ChatErgaenzung {
   statusGeaendert?(aufgabeId: string, status: AufgabenStatus): void;
   /** Aufgaben, die diese beauftragt hat (verschachtelte Aufträge) – beim Abbrechen halten sie mit an */
   beauftragteVon?(aufgabeId: string): string[];
+  /** Text hinter dem Auftrag, zusätzlich zu den Vorgaben – alle Ergänzungen, die welchen liefern (Projektkontext) */
+  systemZusatz?(aufgabe: aufgaben.AufgabeIntern): string | null;
+  /** Vor jeder Nachricht an den Agenten: was mitgeht bzw. im Chat angezeigt wird. `neueSitzung`: gerade aufgebaut */
+  vorNachricht?(aufgabe: aufgaben.AufgabeIntern, neueSitzung: boolean): VorNachricht | null;
+}
+
+/** Was eine Ergänzung vor der Nachricht beiträgt – beides steht im Chat unter Davids Nachricht (E-114) */
+export interface VorNachricht {
+  /** Geht als Hinweis der App mit der Nachricht an den Agenten */
+  hinweis?: string;
+  /** Steht schon im Systemprompt der neuen Sitzung – nur zum Anzeigen */
+  projekt?: string;
 }
 
 export interface SitzungsVorgaben {
@@ -109,6 +122,8 @@ export class ChatDienst {
   private uebergaben = new Map<string, string>();
   /** Was in laufenden Chats gerade nur live mitläuft – für den Wechsel zurück in den Chat */
   private live = new LiveStaende();
+  /** Aufgaben, deren Sitzung gerade neu aufgebaut wurde und noch keine Nachricht hatte */
+  private neuAufgebaut = new Set<string>();
 
   constructor(db: Datenbank, laufzeit: AgentenLaufzeit, einstellungen: Einstellungen) {
     this.db = db;
@@ -134,10 +149,12 @@ export class ChatDienst {
    * Legt einen Chat an. Chats ohne Inhalt werden dabei weggeräumt, damit sich keine leeren sammeln.
    * Der neue Chat übernimmt die zuletzt im Chat gewählte Modellwahl (E-115).
    */
-  async neueAufgabe(agentId: string = standardAgentId): Promise<aufgaben.AufgabeIntern> {
+  async neueAufgabe(agentId: string = standardAgentId, projektId: string | null = null): Promise<aufgaben.AufgabeIntern> {
     if (!holeAgent(this.db, agentId)) throw new Fehler(400, `Den Agenten ${agentId} gibt es nicht.`);
+    if (projektId && !holeProjekt(this.db, projektId)) throw new Fehler(400, "Das Projekt gibt es nicht.");
     for (const id of aufgaben.holeLeereAufgaben(this.db)) await this.loescheAufgabe(id);
     const aufgabe = aufgaben.legeAufgabeAn(this.db, neuerTitel, agentId);
+    if (projektId) aufgaben.setzeProjekt(this.db, aufgabe.id, projektId);
     const vorgabe = await this.vorgabeFuerNeuenChat();
     if (vorgabe) aufgaben.setzeModellWahl(this.db, aufgabe.id, vorgabe);
     meldeUebersicht({ bereich: "aufgaben" });
@@ -548,13 +565,17 @@ export class ChatDienst {
     const sitzung = await this.holeSitzung(aufgabe, wahl);
     // Sichtbar unter der Antwort, wenn nicht die Wahl des Chats gilt (E-114)
     this.melde(aufgabe.id, { art: "agent", agentId: agent.id, name: agent.name, ...(vomAgenten ? { modellVomAgenten: true } : {}) });
+    // Was die Ergänzungen beitragen: im Projekt der Kontext einer neuen Sitzung bzw. ein geänderter Stand
+    const neu = this.neuAufgebaut.delete(aufgabe.id);
+    const beitraege = this.ergaenzungen.map((e) => e.vorNachricht?.(aufgabe, neu) ?? null).filter((b) => b !== null);
     // Was David inzwischen ohne den Agenten getan hat (z. B. Rückgängig), steht vor der Nachricht –
     // davor ggf. die Übergabenotiz, wenn die Sitzung neu ist.
-    const hinweis = aufgaben.nimmHinweiseFuerAgent(this.db, aufgabe.id);
+    const hinweis = [aufgaben.nimmHinweiseFuerAgent(this.db, aufgabe.id), ...beitraege.map((b) => b.hinweis ?? "")].filter(Boolean).join("\n\n");
+    const projekt = beitraege.map((b) => b.projekt ?? "").filter(Boolean).join("\n\n");
     const notiz = this.uebergaben.get(aufgabe.id) ?? "";
     this.uebergaben.delete(aufgabe.id);
     // Nichts geht unsichtbar an den Agenten: was die App mitschickt, steht im Chat unter Davids Nachricht
-    if (hinweis || notiz) this.melde(aufgabe.id, { art: "mitgeschickt", hinweis, notiz });
+    if (hinweis || notiz || projekt) this.melde(aufgabe.id, { art: "mitgeschickt", hinweis, notiz, ...(projekt ? { projekt } : {}) });
     await sitzung.sende([notiz, hinweis && `[Hinweis der App: ${hinweis}]`, text].filter(Boolean).join("\n\n"), bilder);
   }
 
@@ -602,6 +623,7 @@ export class ChatDienst {
 
     aufgaben.setzeSitzungId(this.db, aufgabe.id, sitzung.id);
     this.sitzungen.set(aufgabe.id, sitzung);
+    this.neuAufgebaut.add(aufgabe.id);
     this.sitzungsWahl.set(aufgabe.id, wahlSchluessel);
     return sitzung;
   }
@@ -649,12 +671,17 @@ export class ChatDienst {
     // Text zum Workflow bzw. zum Auftrag; Tools wie ergebnis_melden, agent_beauftragen, workflow_starten
     const vorgaben = this.ergaenzungen.map((e) => e.sitzungsVorgaben?.(aufgabe) ?? null).find((v) => v !== null) ?? null;
     const zusatz = this.ergaenzungen.flatMap((e) => e.zusatzWerkzeuge(aufgabe));
+    // Gilt immer, auch wenn die Vorgaben den Auftrag ersetzen – z. B. der Projektkontext
+    const systemZusaetze = this.ergaenzungen.map((e) => e.systemZusatz?.(aufgabe) ?? null).filter(Boolean);
     return {
       agentName: agent.name,
       // Zugeordnete Instructions hängen hinter dem Auftrag – so sind sie eindeutig drin (auch in der Simulation sichtbar).
-      auftrag: vorgaben?.ersetzeAuftrag
-        ? vorgaben.systemText
-        : [agent.auftrag, instructionsText(ordner, agent.instructions), vorgaben?.systemText].filter(Boolean).join("\n\n"),
+      auftrag: [
+        ...(vorgaben?.ersetzeAuftrag ? [vorgaben.systemText] : [agent.auftrag, instructionsText(ordner, agent.instructions), vorgaben?.systemText]),
+        ...systemZusaetze,
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
       modell: wahl.modell,
       denkaufwand: wahl.denkaufwand,
       kontext: wahl.kontext,

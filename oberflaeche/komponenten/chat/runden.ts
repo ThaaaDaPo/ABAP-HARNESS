@@ -35,7 +35,7 @@ export interface Runde {
   /** Davids Nachricht; null bei Verläufen, die ohne Nachricht beginnen */
   nutzer: { text: string; dateien?: AngehaengteDatei[]; quelle?: "sprache" } | null;
   /** Was die App vor Davids Nachricht an den Agenten gehängt hat – steht sichtbar unter der Nachricht */
-  mitgeschickt: { hinweis: string; notiz: string }[];
+  mitgeschickt: { hinweis: string; notiz: string; projekt?: string }[];
   schritte: ProzessSchritt[];
   /** Die Antwort des Agenten – das Ergebnis der Runde */
   ausgabe: string | null;
@@ -114,7 +114,7 @@ export function bildeRunden(ereignisse: AnzeigeEreignis[], laeuft: boolean): Run
     const r = aktuelle(e.art.startsWith("adt_") ? undefined : e.zeitpunkt);
     switch (e.art) {
       case "mitgeschickt":
-        r.mitgeschickt.push({ hinweis: e.hinweis, notiz: e.notiz });
+        r.mitgeschickt.push({ hinweis: e.hinweis, notiz: e.notiz, ...(e.projekt ? { projekt: e.projekt } : {}) });
         break;
       case "agent_nachricht":
         r.schritte.push({ art: "zwischentext", text: e.text });

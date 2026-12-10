@@ -39,7 +39,7 @@ async function mitWorkflows(verhalten?: Verhalten, ordner?: string) {
   const agentAnlegen = (id: string, name = id, beauftragt: string[] = [], maxAuftraege = 12) =>
     legeAgentAn(
       umgebung.db,
-      { name, auftrag: `Ich bin ${name}.`, modellWahl: { modell: "", denkaufwand: "", kontext: "standard" }, mcpServer: ["jira"], instructions: [], skills: [], workflows: [], beauftragt, maxAuftraege },
+      { name, auftrag: `Ich bin ${name}.`, modellWahl: { modell: "", denkaufwand: "", kontext: "standard" }, mcpServer: ["jira"], instructions: [], skills: [], workflows: [], beauftragt, maxAuftraege, projektTools: [] },
       id,
     );
   return { ...umgebung, workflowOrdner, dienst, lege, starte, lauf, schritte, agentAnlegen };

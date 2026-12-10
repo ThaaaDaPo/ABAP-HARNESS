@@ -1069,3 +1069,32 @@ details.sprach-beitrag { display: block; }
 .parameter { margin-top: 4px; font-size: 12px; color: var(--text-sehr-leise); }
 .parameter summary { cursor: pointer; }
 .parameter pre { font-family: var(--schrift-code); margin: 4px 0 0; padding: 6px 8px; background: var(--code-flaeche); border-radius: 6px; font-size: 11.5px; white-space: pre-wrap; }
+
+/* ───────────── Projekte (seit 2026-12-10) ───────────── */
+/* Umschalter „Chats | Projekte“ über der Liste in der Seitenleiste */
+.nav-umschalter { display: flex; gap: 2px; margin: 14px 6px 6px; padding: 2px; border-radius: 8px; background: var(--flaeche); }
+.nav-umschalter button { flex: 1; background: none; border: none; border-radius: 6px; padding: 4px 8px; font-size: 12.5px; color: var(--text-leise); }
+.nav-umschalter button:hover { color: var(--text); }
+.nav-umschalter button.aktiv { background: var(--flaeche-3); color: var(--text); }
+/* Die Chats unter einem Projekt: eingerückt mit Führungslinie, ohne eigenen Rollbereich */
+.chat-liste.eingebettet { flex: none; overflow: visible; margin: 0; padding: 0; }
+.projekt-chats { margin-left: 14px; padding-left: 6px; border-left: 1px solid var(--rand-stark); margin-bottom: 4px; }
+.projekt-chats .nav-leer { font-size: 12px; }
+.projekt-eintrag .chat-auswahl > .zeichen { flex: none; color: var(--text-leise); }
+.projekt-neuer-chat:hover { color: var(--text); background: var(--schwebe); }
+/* Im Kopf eines Projekt-Chats */
+.projekt-marke { flex: none; color: var(--text-leise); }
+/* Projektseite */
+.projekt-beschreibung { margin: 0; white-space: pre-wrap; max-width: 860px; }
+.projekt-leer { padding: 2px 10px; margin: 0; font-size: 12.5px; }
+.seiten-liste .liste-knopf { align-self: flex-start; margin: 4px 10px 0; }
+.datei-knopf { cursor: pointer; }
+.formular-zeile > input { flex: 1; min-width: 0; }
+/* Fieldsets wachsen sonst mit dem längsten Text über das Formular hinaus */
+fieldset.feld { min-inline-size: 0; }
+/* Beschreibung unter dem Haken, eingerückt (Projekt-Werkzeuge) */
+.formular .haken .unter-haken { flex-basis: 100%; padding-left: 22px; }
+/* .haken bricht nicht um (nowrap) – Beschreibungen darin schon */
+.formular .haken .hinweis { white-space: normal; }
+details.feld > summary { cursor: pointer; }
+a.knopf { text-decoration: none; color: var(--text); }
