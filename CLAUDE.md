@@ -74,7 +74,9 @@ Sprechpause verlor Gesagtes – jetzt geht Unbeantwortetes mit der nächsten Äu
 in der Seitenleiste (`oberflaeche/komponenten/ChatListe.tsx`, nur lesen), Chats laufen beim Wechseln
 sichtbar weiter (Live-Stand vom Server, `server/chat/live-stand.ts`; Entwurf je Chat), roter Punkt bei
 wartenden Agenten, Agent-Auswahl unter dem Eingabefeld, Chat-Titel von Copilot (`session.title_changed`).
-Vorschläge V-53 bis V-57 offen. Stand und Abnahme in [docs/14-oberflaeche-neu.md](docs/14-oberflaeche-neu.md).
+Vorschläge V-53 bis V-57 offen. **Am Abend (E-124)**: Agent- und Modellauswahl als eigene Liste im
+App-Design (`oberflaeche/komponenten/Auswahl.tsx`) statt `<select>`; beim Überfahren eines Modells
+Preise je 1M Tokens (Input, Output, Cache). Stand und Abnahme in [docs/14-oberflaeche-neu.md](docs/14-oberflaeche-neu.md).
 Stand, Erkenntnisse und bekannte Lücken in
 [docs/08-phase-1.md](docs/08-phase-1.md).
 Aufbau des Codes: [README.md](README.md).

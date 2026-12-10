@@ -127,6 +127,7 @@
 | E-121 | 2026-12-10 | **Roter Punkt** in der Seitenleiste hinter jedem Chat, in dem ein Agent auf David wartet – statt der Marke „wartet auf dich“; am zugeklappten Chat auch für seine Unter-Chats | Auftrag David |
 | E-122 | 2026-12-10 | **Agent-Auswahl unten** in der Leiste unter dem Eingabefeld, vor Modell, Thinking Effort und Context Window (bisher oben im Chat-Kopf). Ändert die Stelle aus E-56 | Auftrag David |
 | E-123 | 2026-12-10 | **Titel von Copilot**: Jeder Chat bekommt den Titel, den die Copilot-Laufzeit selbst erzeugt (wie im Copilot von Eclipse; SDK-Ereignis `session.title_changed`, Rückfall `session.rpc.name.get`). Bis er da ist, gilt der Anfang der ersten Nachricht. Unter-Chats: „Agent · Titel“; Aufgaben von Workflows behalten ihren Namen | Auftrag David („die Copilot SDK muss da bestimmt was hergeben“) |
+| E-124 | 2026-12-10 | **Eigene Aufklappliste für Agent und Modell im Chat** statt des `<select>` vom Betriebssystem (sah unter Windows fremd aus); im dunklen Design, mit Maus und Tastatur. **Preise beim Überfahren eines Modells**: AI-Credits je 1 Mio. Tokens für Input, Output, Cache lesen und Cache schreiben, wie Copilot sie nennt (`billing.tokenPrices`, Einheit aus `models.listTokenPriceUnits`); beim langen Context Window eine zweite Spalte. Nennt Copilot keine Preise, steht das da. Stand: [14-oberflaeche-neu](14-oberflaeche-neu.md), „Auswahl im App-Design, Preise“ | Auftrag David |
 
 ## Erkenntnisse aus Phase 0 (Privatrechner, 2026-11-13)
 

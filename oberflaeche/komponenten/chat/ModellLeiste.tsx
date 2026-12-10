@@ -3,7 +3,9 @@
 // Kontext kein Umschalter. Gilt ab der nächsten Nachricht (E-51). Die Wahl übernimmt jeder neue Chat, bis
 // David sie ändert; das Modell des Agenten gilt nur, wenn er beauftragt wird (E-115).
 import type { ModellInfo, ModellWahl as Wahl } from "../../../gemeinsam/typen.ts";
+import { Auswahl } from "../Auswahl.tsx";
 import { Zeichen } from "../Zeichen.tsx";
+import { kontextKurz, ModellKarte } from "./ModellKarte.tsx";
 
 /** Die Stufen kommen vom SDK auf Englisch. */
 export const denkStufenText: Record<string, string> = {
@@ -14,13 +16,6 @@ export const denkStufenText: Record<string, string> = {
   high: "hoch",
   xhigh: "sehr hoch",
 };
-
-/** 128000 → „128k“, 1000000 → „1M“ */
-export function kontextKurz(tokens: number | null): string {
-  if (!tokens) return "?";
-  if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toLocaleString("de-DE", { maximumFractionDigits: 1 })}M`;
-  return `${Math.round(tokens / 1000)}k`;
-}
 
 interface Eigenschaften {
   modelle: ModellInfo[];
@@ -53,18 +48,17 @@ export function ModellLeiste({ modelle, wahl: gilt, aendere, agentArbeitet }: Ei
 
   return (
     <div className="modell-leiste">
-      <label className="leiste-wahl" title={`Modell für diesen Chat – neue Chats übernehmen die Wahl${hinweis}. Beauftragte Agenten (z. B. vom Sprachassistenten) nehmen ihr eigenes Modell.`}>
-        <select value={gilt.modell} onChange={(e) => waehleModell(e.target.value)}>
-          <option value="">Automatisch</option>
-          {modelle.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-              {m.multiplikator !== null ? ` · ${m.multiplikator}×` : ""}
-            </option>
-          ))}
-        </select>
-        <Zeichen name="pfeil" groesse={11} />
-      </label>
+      <Auswahl
+        wert={gilt.modell}
+        eintraege={[
+          { wert: "", text: "Automatisch" },
+          ...modelle.map((m) => ({ wert: m.id, text: m.name, zusatz: m.multiplikator !== null ? `${m.multiplikator.toLocaleString("de-DE")}×` : undefined })),
+        ]}
+        waehle={waehleModell}
+        bezeichnung="Modell"
+        titel={`Modell für diesen Chat – neue Chats übernehmen die Wahl${hinweis}. Beauftragte Agenten (z. B. vom Sprachassistenten) nehmen ihr eigenes Modell.`}
+        details={(id) => <ModellKarte modell={modelle.find((m) => m.id === id) ?? null} />}
+      />
 
       {modell && stufen.length > 1 && (
         <label className="leiste-regler" title={`Thinking Effort: ${denkStufenText[stufe] ?? stufe}${hinweis}`}>

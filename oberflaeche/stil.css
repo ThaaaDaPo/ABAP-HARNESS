@@ -233,7 +233,6 @@ button.nav-hinweis:hover { background: var(--schwebe); color: var(--text); }
 .chat-seite { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .chat-kopf { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 20px; min-height: 52px; }
 .chat-kopf-titel { font-size: 14px; color: var(--text); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
-.leiste-wahl select option { background: var(--flaeche-2); }
 /* Unter einem Unter-Chat statt des Eingabefelds: woher er kommt, Abbrechen, zum Auftraggeber */
 .unter-chat-leiste { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--rand); border-radius: 16px; background: var(--flaeche); color: var(--text-leise); font-size: 13px; }
 .unter-chat-leiste > .zeichen { flex: none; }
@@ -551,12 +550,29 @@ button.nav-hinweis:hover { background: var(--schwebe); color: var(--text); }
 .modell-leiste { display: flex; align-items: center; gap: 2px; min-width: 0; flex-wrap: wrap; font-size: 12.5px; color: var(--text-leise); }
 .leiste-wahl, .leiste-regler, .leiste-umschalter, .leiste-info { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; border-radius: 15px; white-space: nowrap; }
 .leiste-wahl:hover, .leiste-regler:hover, .leiste-umschalter:hover { background: var(--schwebe); color: var(--text); }
-.leiste-wahl select { -webkit-appearance: none; appearance: none; background: transparent; border: none; padding: 0; font-size: 12.5px; color: inherit; cursor: pointer; max-width: 220px; text-overflow: ellipsis; }
-.leiste-wahl > .zeichen { transform: rotate(90deg); color: var(--text-sehr-leise); }
-/* Agent-Auswahl: vorn das Agenten-Zeichen (nicht gedreht), hinten der Pfeil */
-.agent-wahl-unten > .zeichen:first-child { transform: none; color: inherit; }
-.agent-wahl-unten select { max-width: 160px; }
-.leiste-wahl select:focus { outline: none; }
+button.leiste-wahl { border: none; background: transparent; font-size: 12.5px; color: inherit; }
+.leiste-wahl.offen { background: var(--schwebe); color: var(--text); }
+.leiste-wahl > .zeichen:last-child { transform: rotate(90deg); color: var(--text-sehr-leise); transition: transform 0.15s; }
+.leiste-wahl.offen > .zeichen:last-child { transform: rotate(-90deg); }
+.auswahl-text { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.agent-wahl-unten .auswahl-text { max-width: 160px; }
+/* Aufklappliste (Auswahl.tsx) statt <select>: öffnet nach oben, daneben die Karte zum markierten Eintrag */
+.auswahl { position: relative; display: inline-flex; }
+.auswahl-aufklapp { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 30; display: flex; align-items: flex-end; gap: 6px; animation: einblenden 0.12s ease-out; }
+.auswahl-liste, .auswahl-karte { background: var(--flaeche-2); border: 1px solid var(--rand-stark); border-radius: 12px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45); }
+.auswahl-liste { list-style: none; margin: 0; padding: 4px; min-width: 220px; max-width: 320px; max-height: 340px; overflow-y: auto; }
+.auswahl-liste li { display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 10px; border-radius: 8px; font-size: 13px; color: var(--text); cursor: pointer; white-space: nowrap; }
+.auswahl-liste li.markiert { background: var(--flaeche-3); }
+.auswahl-eintrag-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.auswahl-zusatz { color: var(--text-sehr-leise); font-size: 12px; font-variant-numeric: tabular-nums; }
+.auswahl-haken { width: 14px; display: inline-flex; color: var(--akzent); }
+.auswahl-karte { width: 240px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; white-space: normal; }
+.modell-karte-kopf { color: var(--text); font-weight: 500; }
+.modell-preise { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.modell-preise th { font-weight: normal; color: var(--text-sehr-leise); font-size: 11.5px; text-align: right; padding: 0 0 4px 8px; }
+.modell-preise th:first-child { text-align: left; padding-left: 0; }
+.modell-preise td { text-align: right; padding: 2px 0 2px 8px; color: var(--text); }
+.modell-preise td:first-child { text-align: left; padding-left: 0; color: var(--text-leise); }
 .leiste-regler input[type="range"] { width: 84px; }
 .regler-wert { min-width: 54px; color: var(--text); font-size: 12px; }
 .leiste-umschalter { gap: 2px; padding: 0 4px; }

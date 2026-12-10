@@ -348,6 +348,29 @@ blieb beim Schließen stehen, wanderte in andere Chats und vervielfachte sich. B
 Schlüssel; in Chrome mit simuliertem Mikrofon nachgeprüft (schließen mit ✕ und mit dem Mikrofon,
 Chat wechseln → Panel weg).
 
+## Auswahl im App-Design, Preise (2026-12-10, E-124)
+
+Agent und Modell unter dem Eingabefeld waren `<select>`-Felder; aufgeklappt zeichnet die das
+Betriebssystem – unter macOS passabel, unter Windows ein heller Kasten im dunklen Design. Jetzt eine
+eigene Liste ([komponenten/Auswahl.tsx](../oberflaeche/komponenten/Auswahl.tsx)): öffnet nach oben,
+Haken am gewählten Eintrag, Kostenfaktor leise rechts. Tastatur: Pfeile, Pos1/Ende, Enter, Esc.
+
+Beim Überfahren eines Modells (oder mit den Pfeiltasten) steht daneben eine Karte
+([chat/ModellKarte.tsx](../oberflaeche/komponenten/chat/ModellKarte.tsx)) mit den Preisen je
+1 Mio. Tokens: **Input, Output, Cache lesen, Cache schreiben** in AI-Credits, dazu der Kostenfaktor.
+Hat das Modell einen langen Context Window mit eigenen Preisen, gibt es eine zweite Spalte (z. B.
+200k | 1M).
+
+Woher die Zahlen kommen ([modell-preise.ts](../server/laufzeit/copilot/modell-preise.ts)): Das SDK
+nennt am Modell `billing.tokenPrices` – Preise je „billing batch“ von `batchSize` Tokens, in einer
+Einheit, die nur `models.listTokenPriceUnits` verrät (`ai_credits` oder `nano_aiu` ÷ 10⁹). Umgerechnet
+wird auf 1 Mio. Tokens. Fehlen Einheit oder Batchgröße, wird nichts geraten: Die Karte sagt dann
+„Copilot nennt für dieses Modell keine Preise“. Die Abfrage der Einheit ist im SDK als
+„experimental“ markiert; scheitert sie, fehlen nur die Preise. Die Simulation hat erfundene Preise.
+
+Die übrigen `<select>`-Felder (Agenten-Seite, Workflows, Postfach) sind noch die vom
+Betriebssystem – lässt sich mit derselben Komponente nachziehen.
+
 ## Aufbau der Oberfläche (neu und geändert)
 
 | Datei | Aufgabe |
@@ -357,9 +380,10 @@ Chat wechseln → Panel weg).
 | [komponenten/Navigation.tsx](../oberflaeche/komponenten/Navigation.tsx) | Seitenleiste mit Seiten und Chats |
 | [komponenten/ChatListe.tsx](../oberflaeche/komponenten/ChatListe.tsx) | Chats mit Unter-Chats, einklappbar, roter Punkt (E-119, E-121) |
 | [komponenten/Zeichen.tsx](../oberflaeche/komponenten/Zeichen.tsx) | Symbole als SVG, ohne Paket |
+| [komponenten/Auswahl.tsx](../oberflaeche/komponenten/Auswahl.tsx) | Aufklappliste im App-Design statt `<select>`, mit Karte zum markierten Eintrag (E-124) |
 | [seiten/ChatSeite.tsx](../oberflaeche/seiten/ChatSeite.tsx) | Kopf (Titel, Verbrauch), Verlauf, Eingabe mit Agent und Modell, Sprach-Panel; Unter-Chats nur lesen |
 | [komponenten/Verlauf.tsx](../oberflaeche/komponenten/Verlauf.tsx) | Runden anzeigen |
-| [komponenten/chat/](../oberflaeche/komponenten/chat/) | `runden.ts`, `ProzessAnzeige`, `FrageDialog`, `AenderungsListe`, `AgentWahl`, `ModellLeiste`, `SprachPanel`, `SprachModelle` |
+| [komponenten/chat/](../oberflaeche/komponenten/chat/) | `runden.ts`, `ProzessAnzeige`, `FrageDialog`, `AenderungsListe`, `AgentWahl`, `ModellLeiste`, `ModellKarte`, `SprachPanel`, `SprachModelle` |
 | [komponenten/Eingabefeld.tsx](../oberflaeche/komponenten/Eingabefeld.tsx) | Eingabe mit Leiste |
 
 Entfernt: `seiten/SprechenSeite.tsx`, `komponenten/AenderungsKarte.tsx`,
@@ -368,7 +392,7 @@ CSS-Variablen (`@xyflow/react` 13 kennt kein `colorMode`).
 
 ## Getestet hier
 
-- `npm run typpruefung`, `npm test` (147 Tests; seit E-119 bis E-123 auch: Unter-Chats mit
+- `npm run typpruefung`, `npm test` (151 Tests; seit E-124 auch: Preise je 1 Mio. Tokens aus Batch-Preisen und Einheit; seit E-119 bis E-123 auch: Unter-Chats mit
   Auftraggeber über drei Ebenen, Live-Stand eines laufenden Chats, Titel aus `session.title_changed`
   und in der Simulation; seit E-117/E-118 auch: Verschachteln im Chat und im
   Workflow samt Kreis, Baum, Abbrechen und Fortsetzen nach Neustart, Aufträge des Sprachassistenten
@@ -383,6 +407,8 @@ CSS-Variablen (`@xyflow/react` 13 kennt kein `colorMode`).
 - Am 2026-12-10 wieder eine Kopie in Chrome: Leitung → Unterleitung → Entwickler als Unter-Chats
   (Baum, Zuklappen mit Anzahl, Unter-Chat öffnen), roter Punkt bei offener Freigabe, Wechsel aus einem
   laufenden Chat und zurück (läuft weiter, Zeit zählt weiter), Agent-Auswahl unten, Titel der Simulation.
+- Am Abend (E-124) in Chrome: Agent- und Modell-Liste aufklappen, Preis-Karte beim Überfahren und mit
+  Pfeiltasten (mit und ohne langen Kontext), Wählen per Klick und per Tastatur.
 - **Nicht** getestet: echtes Copilot (E-40) – also auch nicht, ob `session.title_changed` im
   SDK-Betrieb wirklich kommt –, ein echtes Gespräch mit Weitergeben (die Simulation spielt es nur
   nach), echtes SAP.
@@ -451,3 +477,7 @@ CSS-Variablen (`@xyflow/react` 13 kennt kein `colorMode`).
 24. **Titel (E-123)**: Neuer Chat, erste Nachricht → zuerst der Anfang der Nachricht als Titel; kommt
     nach der Antwort (oder etwas später) ein kurzer Titel von Copilot? Foto der Seitenleiste. Kommt nie
     einer: bitte melden – dann liefert das SDK im Betrieb ohne Oberfläche keinen.
+25. **Auswahl und Preise (E-124)**: Agent- und Modell-Liste unter dem Eingabefeld aufklappen → dunkel
+    wie der Rest, nicht mehr der helle Windows-Kasten? Mit der Maus über ein Modell fahren → Karte mit
+    Input/Output/Cache je 1M Tokens? Stimmen die Zahlen ungefähr mit der GitHub-Preisliste überein?
+    Steht überall „Copilot nennt für dieses Modell keine Preise“: bitte melden. Foto.

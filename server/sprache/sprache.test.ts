@@ -67,6 +67,8 @@ const modell = (id: string, multiplikator: number, denkStufen: string[] = []): M
   langerKontext: false,
   kontextLang: null,
   multiplikator,
+  preise: null,
+  preiseLang: null,
 });
 
 test("Schnelles Modell: kleines, günstiges Modell mit niedrigstem Thinking Effort", () => {

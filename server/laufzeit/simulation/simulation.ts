@@ -30,6 +30,9 @@ const simulierteModelle: ModellInfo[] = [
     langerKontext: false,
     kontextLang: null,
     multiplikator: 0,
+    // Erfunden, damit die Preisanzeige in der Modellauswahl etwas zu zeigen hat
+    preise: { eingabe: 0.1, ausgabe: 0.4, cacheLesen: 0.025, cacheSchreiben: null },
+    preiseLang: null,
   },
   {
     id: "sim-gruendlich",
@@ -40,6 +43,8 @@ const simulierteModelle: ModellInfo[] = [
     langerKontext: true,
     kontextLang: 1000000,
     multiplikator: 1,
+    preise: { eingabe: 3, ausgabe: 15, cacheLesen: 0.3, cacheSchreiben: 3.75 },
+    preiseLang: { eingabe: 6, ausgabe: 22.5, cacheLesen: 0.6, cacheSchreiben: 7.5 },
   },
 ];
 

@@ -1,6 +1,7 @@
 // Agent des Chats, unten in der Leiste unter dem Eingabefeld – neben Modell, Thinking Effort und Context
 // Window. Wechselbar im laufenden Chat (E-56); gilt ab der nächsten Nachricht.
 import type { Agent } from "../../../gemeinsam/typen.ts";
+import { Auswahl } from "../Auswahl.tsx";
 import { Zeichen } from "../Zeichen.tsx";
 
 interface Eigenschaften {
@@ -11,19 +12,18 @@ interface Eigenschaften {
 }
 
 export function AgentWahl({ agenten, agentId, waehle, agentArbeitet }: Eigenschaften) {
+  const eintraege = agenten.map((a) => ({ wert: a.id, text: a.name }));
+  // Fehlt der Agent (gelöscht), arbeitet der Standard-Agent – trotzdem nichts Falsches anzeigen
+  if (!agenten.some((a) => a.id === agentId)) eintraege.unshift({ wert: agentId, text: agentId });
   return (
-    <label className="leiste-wahl agent-wahl-unten" title={`Agent dieses Chats${agentArbeitet ? " – gilt ab der nächsten Nachricht" : ""}`}>
-      <Zeichen name="agent" groesse={13} />
-      <select value={agentId} onChange={(e) => waehle(e.target.value)} aria-label="Agent">
-        {/* Fehlt der Agent (gelöscht), arbeitet der Standard-Agent – trotzdem nichts Falsches anzeigen */}
-        {!agenten.some((a) => a.id === agentId) && <option value={agentId}>{agentId}</option>}
-        {agenten.map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.name}
-          </option>
-        ))}
-      </select>
-      <Zeichen name="pfeil" groesse={11} />
-    </label>
+    <Auswahl
+      klasse="agent-wahl-unten"
+      wert={agentId}
+      eintraege={eintraege}
+      waehle={waehle}
+      bezeichnung="Agent"
+      titel={`Agent dieses Chats${agentArbeitet ? " – gilt ab der nächsten Nachricht" : ""}`}
+      vorne={<Zeichen name="agent" groesse={13} />}
+    />
   );
 }

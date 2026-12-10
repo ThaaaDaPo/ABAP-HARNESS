@@ -18,6 +18,7 @@ import type { AgentenLaufzeit, AgentenSitzung, EreignisEmpfaenger, SitzungsEinst
 import { erstelleBerechtigungsPruefung, shellWerkzeuge } from "./berechtigungen.ts";
 import { uebersetze } from "./ereignisse-uebersetzen.ts";
 import { erstelleGatewayHooks } from "./gateway-hooks.ts";
+import { modellPreise, type PreisEinheit } from "./modell-preise.ts";
 
 // Steht immer im Auftrag. Ohne diesen Hinweis probiert der Agent gesperrte Wege mehrfach aus
 // (am Firmenrechner beobachtet: fünf Versuche für `dir`) und verbraucht dabei Credits.
@@ -230,7 +231,15 @@ export class CopilotLaufzeit implements AgentenLaufzeit {
   async modelle(): Promise<ModellInfo[]> {
     const client = await this.holeClient();
     const liste = await client.listModels();
-    return liste.filter((m) => m.policy?.state !== "disabled").map(alsModellInfo);
+    // Die Einheit der Preise steht nicht am Modell. Kennt die Laufzeit die Abfrage nicht (sie ist
+    // im SDK „experimental“), fehlen nur die Preise in der Auswahl.
+    const einheiten = new Map<string, PreisEinheit>();
+    try {
+      for (const e of (await client.rpc.models.listTokenPriceUnits()).units) einheiten.set(e.modelId, e.unit);
+    } catch {
+      // ohne Preise weiter
+    }
+    return liste.filter((m) => m.policy?.state !== "disabled").map((m) => alsModellInfo(m, einheiten.get(m.id)));
   }
 
   async anmeldung(): Promise<{ angemeldet: boolean | null; text: string }> {
@@ -264,7 +273,7 @@ function kontextGroessen(modell: ModelInfo): Pick<ModellInfo, "kontextStandard" 
   };
 }
 
-function alsModellInfo(modell: ModelInfo): ModellInfo {
+function alsModellInfo(modell: ModelInfo, einheit: PreisEinheit | undefined): ModellInfo {
   return {
     id: modell.id,
     name: modell.name,
@@ -272,5 +281,6 @@ function alsModellInfo(modell: ModelInfo): ModellInfo {
     standardDenkStufe: modell.defaultReasoningEffort ?? null,
     ...kontextGroessen(modell),
     multiplikator: modell.billing?.multiplier ?? null,
+    ...modellPreise(modell, einheit),
   };
 }

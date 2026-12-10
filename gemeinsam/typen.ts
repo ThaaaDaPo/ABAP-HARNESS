@@ -59,6 +59,20 @@ export interface ModellInfo {
   kontextLang: number | null;
   /** Kostenfaktor gegenüber dem Basismodell, falls bekannt */
   multiplikator: number | null;
+  /** Preise je 1 Mio. Tokens, falls Copilot sie nennt */
+  preise: ModellPreise | null;
+  /** Preise im langen Context Window – gelten dort statt `preise` */
+  preiseLang: ModellPreise | null;
+}
+
+/** AI-Credits je 1 Mio. Tokens. Fehlt eine Angabe, ist sie null. */
+export interface ModellPreise {
+  eingabe: number | null;
+  ausgabe: number | null;
+  /** Aus dem Cache gelesene Eingabe */
+  cacheLesen: number | null;
+  /** In den Cache geschriebene Eingabe */
+  cacheSchreiben: number | null;
 }
 
 /** Was für eine Datei David angehängt hat – danach richtet sich, was der Agent davon bekommt. */
