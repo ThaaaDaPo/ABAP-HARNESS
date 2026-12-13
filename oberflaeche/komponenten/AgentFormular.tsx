@@ -133,7 +133,10 @@ export function AgentFormular({ agent, agenten, modelle, server, instructions, w
         <>
       <fieldset className="feld">
         <legend className="feld-titel">Skills</legend>
-        <span className="hinweis">Copilot lädt einen Skill bei Bedarf. Nicht angehakte Skills sind für diesen Agenten abgeschaltet.</span>
+        <span className="hinweis">
+          Copilot lädt einen Skill bei Bedarf. Nicht angehakte Skills sind für diesen Agenten abgeschaltet. Die Ordner angehakter Skills darf
+          der Agent lesen (references/, assets/); Skripte aus scripts/ startet er mit skript_ausfuehren – die Regel dafür steht unten.
+        </span>
         {instructions && !instructions.fehler && instructions.skills.length === 0 && <span className="leer">Keine Skills (Ordner mit SKILL.md).</span>}
         {instructions?.skills.map((s) => (
           <label key={s.pfad} className="haken">

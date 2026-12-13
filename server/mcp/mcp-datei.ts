@@ -12,6 +12,7 @@
 import fs from "node:fs";
 import type { McpArt, McpServerDaten } from "../../gemeinsam/typen.ts";
 import { Fehler } from "../fehler.ts";
+import { skriptServer } from "../instructions/skript-werkzeug.ts";
 
 /**
  * Kein Bindestrich erlaubt: Copilot nennt die Tools "<schlüssel>-<tool>", und das Gateway
@@ -61,6 +62,8 @@ function alsServer(schluessel: string, eintrag: any): McpServerDaten {
       `Der Name muss mit einem Kleinbuchstaben beginnen und darf nur Kleinbuchstaben, Ziffern und _ enthalten (kein Bindestrich, höchstens 30 Zeichen)${vorschlag ? `, z. B. "${vorschlag}"` : ""}.`,
     );
   }
+  // Unter diesem Schlüssel stehen die Regeln des Werkzeugs skript_ausfuehren (Skripte aus Skills)
+  if (schluessel === skriptServer) throw new Error(`Der Name "${skriptServer}" ist für die Skripte aus Skills reserviert – bitte einen anderen wählen.`);
   if (!istObjekt(eintrag)) throw new Error("Der Eintrag muss ein Objekt { … } sein.");
   const art = leseArt(eintrag);
   const leer = { schluessel, name: schluessel, art, befehl: "", argumente: [], umgebung: {}, arbeitsordner: "", url: "", kopfzeilen: {} };

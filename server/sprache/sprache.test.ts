@@ -355,7 +355,7 @@ test("Simulation: Sprachassistent beauftragt per Sprache die Leitung, die versch
   ];
   const gesprochen: string[] = [];
   const sitzung = await new SimulationsLaufzeit(aufrufer).starte(
-    { agentName: "Sprachassistent", auftrag: "", modell: "", denkaufwand: "", kontext: "standard", workspaceOrdner: einstellungen.workspaceOrdner, mcpServer: [], gateway: undefined as never, plattformTools: werkzeuge, skillOrdner: [], abgeschalteteSkills: [], nurGespraech: true },
+    { agentName: "Sprachassistent", auftrag: "", modell: "", denkaufwand: "", kontext: "standard", workspaceOrdner: einstellungen.workspaceOrdner, mcpServer: [], gateway: undefined as never, plattformTools: werkzeuge, skillOrdner: [], abgeschalteteSkills: [], skillLeseOrdner: [], nurGespraech: true },
     (e) => void (e.art === "agent_schreibt" && gesprochen.push(e.textTeil)),
   );
   await sitzung.sende("[Der Nutzer sagt]\nGib der Leitung den Auftrag, das Modul zu bauen.");

@@ -96,6 +96,12 @@ Postfach, Ablehnen lässt den Agenten weitermachen (`server/geplant/`, Zeitsteue
 GitHub Copilot (`"servers": { … }`), Editor auf der Seite MCP-Server; nicht mehr in der Datenbank (Tabelle
 `mcp_server` wird beim ersten Start übernommen und gelöscht). ADT bleibt eingebaut, Tools nur im Speicher
 (`server/mcp/server-liste.ts`, `mcp-datei.ts`). Vorschläge V-76 bis V-81 offen.
+**Instructions & Skills neu (2026-12-13, E-140 bis E-144)**: zwei Modi – „Editor“ (Kopf als Formular, Abschnitte
+als Karten, Bausteine; Kern in `gemeinsam/markdown/`, UI unter `oberflaeche/komponenten/instructions/`) und
+„Markdown“; Skills mit Dateibaum (`scripts/`, `references/`, `assets/`), Import/Export einzeln (ZIP, `.md`,
+Ordner); Agenten lesen die Ordner ihrer Skills; Werkzeug `skript_ausfuehren` (Node/PowerShell ohne Shell, Regel
+unter Schlüssel `skills`, voreingestellt Freigabe; `server/instructions/`). Vorschläge V-82 bis V-89 offen. Stand und
+Abnahme in [docs/17-skills-editor.md](docs/17-skills-editor.md).
 Stand, Erkenntnisse und bekannte Lücken in
 [docs/08-phase-1.md](docs/08-phase-1.md).
 Aufbau des Codes: [README.md](README.md).
@@ -121,7 +127,8 @@ Zuerst diese Dateien lesen, in dieser Reihenfolge:
    Stand je Phase: [08-phase-1](docs/08-phase-1.md), [09-phase-3](docs/09-phase-3.md), [10-phase-4](docs/10-phase-4.md),
    [11-sprechen](docs/11-sprechen.md), [12-workflow-builder](docs/12-workflow-builder.md),
    [13-luecken-geschlossen](docs/13-luecken-geschlossen.md), [14-oberflaeche-neu](docs/14-oberflaeche-neu.md),
-   [15-projekte](docs/15-projekte.md), [16-geplante-aufgaben](docs/16-geplante-aufgaben.md)
+   [15-projekte](docs/15-projekte.md), [16-geplante-aufgaben](docs/16-geplante-aufgaben.md),
+   [17-skills-editor](docs/17-skills-editor.md)
 
 ## Referenzcode
 

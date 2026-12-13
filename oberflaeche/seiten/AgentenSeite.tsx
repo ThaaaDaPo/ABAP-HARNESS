@@ -1,6 +1,7 @@
 // Agenten-Seite: links die Agenten, rechts der gewählte mit Formular und Regeln je Tool.
 import { useEffect, useState } from "react";
 import type { Agent, AgentDaten, InstructionsUebersicht, McpServer, ModellInfo, SprachAgentInfo, WorkflowInfo } from "../../gemeinsam/typen.ts";
+import { istSkript } from "../../gemeinsam/skills.ts";
 import * as api from "../api.ts";
 import { AgentFormular } from "../komponenten/AgentFormular.tsx";
 import { AgentRegeln } from "../komponenten/AgentRegeln.tsx";
@@ -30,6 +31,13 @@ export function AgentenSeite() {
     api.holeWorkflows().then((antwort) => setWorkflows(antwort.workflows)).catch((e) => setFehler(e.message));
     api.holeSprachAgentInfo().then(setSprachInfo).catch((e) => setFehler(`Sprachassistent: ${e.message}`));
   }, []);
+
+  /** Skripte in den gespeicherten Skills des Agenten – dann gibt es die Regel für skript_ausfuehren */
+  function skripteDes(skills: string[]): string[] {
+    return (instructions?.skills ?? [])
+      .filter((s) => skills.includes(s.pfad))
+      .flatMap((s) => s.dateien.filter(istSkript).map((d) => `${s.name}: ${d}`));
+  }
 
   /** Führt eine Änderung aus und lädt danach die Liste neu. */
   async function aendere(aktion: () => Promise<Agent | void>) {
@@ -111,7 +119,7 @@ export function AgentenSeite() {
               sprachInfo={sprachInfo}
             />
             {/* Der Sprachassistent hat keine MCP-Tools – Regeln je Tool gibt es bei ihm nicht */}
-            {aktuell.id !== "sprache" && <AgentRegeln agentId={aktuell.id} mcpServer={aktuell.mcpServer} />}
+            {aktuell.id !== "sprache" && <AgentRegeln agentId={aktuell.id} mcpServer={aktuell.mcpServer} skripte={skripteDes(aktuell.skills)} />}
           </>
         )}
       </section>

@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { leseFrontmatter } from "./frontmatter.ts";
+import { leseFrontmatter } from "../../gemeinsam/markdown/kopf.ts";
 import { benenneInstructionUm, benenneSkillUm, durchsuche, legeInstructionAn, legeSkillAn, liesDatei, loescheInstruction, loescheSkill, schreibeDatei } from "./instructions-ordner.ts";
 
 const neuerOrdner = () => fs.mkdtempSync(path.join(os.tmpdir(), "harness-instructions-"));
@@ -29,7 +29,7 @@ test("Ordner: Instructions auch in Unterordnern, Skills als Ordner mit SKILL.md"
 
   const { instructions, skills } = durchsuche(ordner);
   assert.deepEqual(instructions, [{ pfad: "instructions/abap.instructions.md", beschreibung: "ABAP", applyTo: "**" }]);
-  assert.deepEqual(skills, [{ pfad: "skills/review", name: "code-review", beschreibung: "Prüft Code", dateien: ["beispiele/"] }]);
+  assert.deepEqual(skills, [{ pfad: "skills/review", name: "code-review", beschreibung: "Prüft Code", dateien: ["beispiele/x.instructions.md"] }]);
   assert.throws(() => durchsuche(path.join(ordner, "gibtsnicht")), /existiert nicht/);
 });
 

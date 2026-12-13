@@ -7,11 +7,11 @@
 //   nicht zugeordnet ist, wird abgeschaltet (disabledSkills).
 import fs from "node:fs";
 import path from "node:path";
+import { leseFrontmatter } from "../../gemeinsam/markdown/kopf.ts";
 import { Fehler } from "../fehler.ts";
-import { leseFrontmatter } from "./frontmatter.ts";
+import { listeDateien, skillDatei } from "./skill-dateien.ts";
 
-const instructionEndung = ".instructions.md";
-const skillDatei = "SKILL.md";
+export const instructionEndung = ".instructions.md";
 /** Tiefer wird nicht gesucht – ein falsch eingetragener Ordner (z. B. C:\) soll nicht ewig dauern. */
 const maxTiefe = 6;
 const uebersprungen = new Set(["node_modules", ".git"]);
@@ -56,7 +56,7 @@ export function durchsuche(ordner: string): { instructions: GefundeneInstruction
         pfad: relativ(ordner, verzeichnis),
         name: kopf.name || path.basename(verzeichnis),
         beschreibung: kopf.description ?? "",
-        dateien: eintraege.filter((e) => e.name !== skillDatei).map((e) => (e.isDirectory() ? `${e.name}/` : e.name)),
+        dateien: listeDateien(verzeichnis),
       });
       return;
     }
@@ -107,8 +107,8 @@ export function schreibeDatei(ordner: string, pfad: string, inhalt: string): voi
   fs.writeFileSync(absolut, text, "utf8");
 }
 
-const namensMuster = /^[a-z0-9][a-z0-9_-]{0,59}$/;
-const namensRegel = "Der Name darf nur Kleinbuchstaben, Ziffern, - und _ enthalten, z. B. abap-klassen.";
+export const namensMuster = /^[a-z0-9][a-z0-9_-]{0,59}$/;
+export const namensRegel = "Der Name darf nur Kleinbuchstaben, Ziffern, - und _ enthalten, z. B. abap-klassen.";
 
 /** Legt <name>.instructions.md oben im Ordner an und gibt den Pfad zurück. */
 export function legeInstructionAn(ordner: string, name: string): string {
@@ -128,7 +128,8 @@ export function legeSkillAn(ordner: string, name: string): string {
   fs.mkdirSync(absolut);
   fs.writeFileSync(
     path.join(absolut, skillDatei),
-    `---\nname: ${name}\ndescription: Wann der Agent diesen Skill benutzen soll\n---\n\n# ${name}\n\n`,
+    // Mit den zwei wichtigsten Abschnitten – der Editor bietet weitere als Bausteine an
+    `---\nname: ${name}\ndescription: Was der Skill tut und wann der Agent ihn benutzen soll\n---\n\n# ${name}\n\n## Wann verwenden\n\n- \n\n## Workflow\n\n1. \n`,
     "utf8",
   );
   return name;
@@ -138,7 +139,7 @@ export function legeSkillAn(ordner: string, name: string): string {
  * Der Ordner eines Skills (Pfad wie in der Übersicht, z. B. "skills/review"): nur innerhalb des
  * Instructions-Ordners und nur, wenn darin eine SKILL.md liegt – so löscht die App nie einen beliebigen Ordner.
  */
-function skillOrdner(ordner: string, pfad: string): string {
+export function skillOrdner(ordner: string, pfad: string): string {
   const absolut = path.resolve(ordner, pfad);
   const rel = path.relative(ordner, absolut);
   if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) throw new Fehler(400, "Der Pfad liegt nicht im Instructions-Ordner.");
@@ -209,20 +210,36 @@ export function instructionsText(ordner: string, pfade: string[]): string {
   return `# Instructions\n\nDiese Anweisungen gelten zusätzlich zu deinem Auftrag.\n\n${teile.join("\n\n")}`;
 }
 
-/**
- * Was Copilot über Skills wissen muss: die Ordner, in denen Skills liegen (je der Ordner über einem
- * Skill-Ordner), und die Namen der Skills, die dieser Agent nicht benutzen soll.
- */
-export function skillsFuerSitzung(ordner: string, zugeordnet: string[]): { ordner: string[]; abgeschaltet: string[] } {
+/** Ein Skill, den ein Agent benutzen darf: Name (so kennt Copilot ihn) und absoluter Ordner */
+export interface ZugeordneterSkill {
+  name: string;
+  ordner: string;
+  dateien: string[];
+}
+
+export interface SkillsDerSitzung {
+  /** Die Ordner, in denen Skills liegen (je der Ordner über einem Skill-Ordner) – für Copilot */
+  ordner: string[];
+  /** Namen der Skills, die dieser Agent nicht benutzen soll */
+  abgeschaltet: string[];
+  /** Die Skills des Agenten: Ihre Ordner darf er lesen, ihre Skripte mit skript_ausfuehren starten */
+  zugeordnet: ZugeordneterSkill[];
+}
+
+/** Was eine Sitzung über Skills wissen muss */
+export function skillsFuerSitzung(ordner: string, zugeordnet: string[]): SkillsDerSitzung {
   let skills: GefundenerSkill[];
   try {
     skills = durchsuche(ordner).skills;
   } catch {
-    return { ordner: [], abgeschaltet: [] };
+    return { ordner: [], abgeschaltet: [], zugeordnet: [] };
   }
   const oberordner = new Set(skills.map((s) => path.dirname(path.resolve(ordner, s.pfad))));
   return {
     ordner: [...oberordner],
     abgeschaltet: skills.filter((s) => !zugeordnet.includes(s.pfad)).map((s) => s.name),
+    zugeordnet: skills
+      .filter((s) => zugeordnet.includes(s.pfad))
+      .map((s) => ({ name: s.name, ordner: path.resolve(ordner, s.pfad), dateien: s.dateien })),
   };
 }

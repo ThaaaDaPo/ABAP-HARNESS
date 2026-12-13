@@ -7,6 +7,7 @@ import { holeAlleServer } from "../mcp/server-liste.ts";
 import { holeRegeln } from "../datenbank/tool-regeln.ts";
 import type { Einstellungen } from "../einstellungen.ts";
 import { Fehler } from "../fehler.ts";
+import { skriptBeschreibung, skriptServer, skriptTool } from "../instructions/skript-werkzeug.ts";
 import { sprachAgentId } from "../sprache/sprach-agent.ts";
 
 /**
@@ -114,12 +115,22 @@ export function holeVorhandenen(db: Datenbank, id: string): Agent {
   return agent;
 }
 
-/** Alle eingetragenen Server mit den Regeln dieses Agenten – auch die, die er (noch) nicht benutzt. */
+/**
+ * Alle eingetragenen Server mit den Regeln dieses Agenten – auch die, die er (noch) nicht benutzt. Dazu als
+ * letzter Eintrag „skills“: die Regel für skript_ausfuehren (Skripte aus Skills, voreingestellt Freigabe).
+ */
 export function regelnDesAgenten(db: Datenbank, agentId: string): ServerRegeln[] {
-  return holeAlleServer().map((server) => ({
+  const server = holeAlleServer().map((server) => ({
     schluessel: server.schluessel,
     name: server.name,
     tools: server.tools,
     ...holeRegeln(db, agentId, server.schluessel),
   }));
+  const skripte: ServerRegeln = {
+    schluessel: skriptServer,
+    name: "Skripte aus Skills",
+    tools: [{ name: skriptTool, beschreibung: skriptBeschreibung, nurLesend: false }],
+    ...holeRegeln(db, agentId, skriptServer),
+  };
+  return [...server, skripte];
 }

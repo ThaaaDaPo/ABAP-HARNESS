@@ -22,6 +22,9 @@ Seit dem Abend: **Projekte** – ein Thema mit eigenen Chats und einem Gedächtn
 jeder Chat des Projekts kennt (siehe unten und [docs/15-projekte.md](docs/15-projekte.md)).
 Seit 2026-12-13: **Geplante Aufgaben** – ein Prompt, der nach Zeitplan als eigener Chat läuft (siehe unten
 und [docs/16-geplante-aufgaben.md](docs/16-geplante-aufgaben.md)).
+Am selben Tag: **Instructions & Skills neu** – Editor neben Markdown, Skills mit `scripts/`, `references/`,
+`assets/`, Import/Export und Skripte über `skript_ausfuehren` (siehe unten und
+[docs/17-skills-editor.md](docs/17-skills-editor.md)).
 Planung und Entscheidungen stehen in [docs/](docs/).
 
 ## Starten
@@ -51,8 +54,9 @@ ein Drehbuch ab ([server/laufzeit/simulation/drehbuch.json](server/laufzeit/simu
 3. `npm start`, dann die Seite **Einrichtung** öffnen: Sie zeigt, ob alles da ist.
 
 Der Agent darf Dateien nur in seinem Arbeitsordner lesen und schreiben: Jede Aufgabe (Chat, beauftragter
-Agent, Aufgabe eines Workflows) hat einen eigenen unter `<workspaceOrdner>/aufgaben/<id>`. Shell-Befehle
-und Internetzugriff sind gesperrt.
+Agent, Aufgabe eines Workflows) hat einen eigenen unter `<workspaceOrdner>/aufgaben/<id>`. Dazu darf er die
+Ordner seiner Skills lesen. Shell-Befehle und Internetzugriff sind gesperrt; Skripte aus Skills laufen nur über
+`skript_ausfuehren`.
 
 ### Dateien anhängen
 
@@ -151,6 +155,18 @@ Lauf oder ist er fertig, gibt es eine Windows-Benachrichtigung (einmal unten lin
 aus früheren Versionen erscheinen als „nicht kompatibel“. Beim ersten Start entstehen drei Beispiele.
 Details: [docs/12-workflow-builder.md](docs/12-workflow-builder.md).
 
+### Instructions & Skills
+
+Auf der Seite **Instructions & Skills** schreibt man im **Editor** (Kopf als Formular mit Hinweisen je Feld,
+Abschnitte als Karten, Bausteine wie Workflow, Prüfschleife oder Beispiele) oder als **Markdown**. Gespeichert
+wird immer die `.md`-Datei. Ein Skill hat neben der `SKILL.md` einen Dateibaum mit `scripts/`, `references/` und
+`assets/`: Dateien anlegen, hochladen, bearbeiten, umbenennen, löschen. **Exportieren** gibt eine Instruction als
+`.md` und einen Skill als ZIP aus. **Importieren** nimmt eine `.md`, ein `.zip`/`.skill` oder einen ganzen
+Skill-Ordner an. Agenten dürfen die Ordner ihrer Skills lesen. Skripte (`.js`, `.mjs`, `.ps1`) starten sie mit
+dem Werkzeug `skript_ausfuehren`, ohne Shell. Die Regel dafür steht auf der Agenten-Seite unter „Skripte aus
+Skills“ und ist voreingestellt auf Freigabe; die Freigabe-Karte zeigt den Quelltext. Ein MCP-Server darf
+deshalb nicht `skills` heißen. Details: [docs/17-skills-editor.md](docs/17-skills-editor.md).
+
 ### Geplante Aufgaben
 
 Für kleine Abläufe ohne Builder: Auf der Seite **Geplante Aufgaben** → **Neue Aufgabe** legt man Name,
@@ -184,7 +200,7 @@ werden.
 |---|---|
 | `npm start` | App starten |
 | `npm run entwickeln` | wie `start`, startet bei Änderungen am Server neu |
-| `npm test` | prüft Tool-Gateway, mcp.json (Format, Fehler, Übernahme aus der Datenbank), MCP-Client (stdio, HTTP, SSE), Berechtigungsregeln, Postfach, Warteschlange, Übergabenotiz, angehängte Dateien, Agenten, Instructions, Verbrauch, den ADT-MCP samt Rückgängig, Keep und Entwürfen, die Workflows (Ablauf, Stapel, Freigaben, Fortsetzen, Wiederholen, Probelauf, Orchestrator, Beispiele), den Orchestrator im Chat, Projekte, geplante Aufgaben samt Zeitsteuerung, Fragedialog und das Sprechen samt Weitergeben (ohne Modelle) |
+| `npm test` | prüft Tool-Gateway, mcp.json (Format, Fehler, Übernahme aus der Datenbank), MCP-Client (stdio, HTTP, SSE), Berechtigungsregeln, Postfach, Warteschlange, Übergabenotiz, angehängte Dateien, Agenten, Instructions und Skills (Editor-Kern, Dateien, Import/Export, skript_ausfuehren), Verbrauch, den ADT-MCP samt Rückgängig, Keep und Entwürfen, die Workflows (Ablauf, Stapel, Freigaben, Fortsetzen, Wiederholen, Probelauf, Orchestrator, Beispiele), den Orchestrator im Chat, Projekte, geplante Aufgaben samt Zeitsteuerung, Fragedialog und das Sprechen samt Weitergeben (ohne Modelle) |
 | `npm run typpruefung` | TypeScript-Prüfung von Server und Oberfläche |
 
 ## Ordner
@@ -195,7 +211,7 @@ server/                 Backend (Node, TypeScript – wird ohne Bau-Schritt dire
   einstellungen.ts      liest einstellungen.json
   datenbank/            SQLite: Aufgaben, Ereignisse, Agenten, Regeln, Postfach, Warteschlange, Verbrauch, Workflow-Läufe (MCP-Server nicht: mcp.json)
   agenten/              Agenten verwalten: Standard-Agent beim ersten Start, prüfen, kopieren, löschen
-  instructions/         Instructions-Ordner lesen und bearbeiten (*.instructions.md, Skills mit SKILL.md)
+  instructions/         Instructions-Ordner: *.instructions.md, Skills mit SKILL.md und ihren Dateien, Import/Export, skript_ausfuehren
   einrichtung/          Prüfungen für die Einrichtungsseite
   adt/                  ADT in der App: Konfiguration, SSO-Anmeldung über Edge (auch im Hintergrund), eingebauter Server, Keep/Undo, Entwürfe
   arbeitsordner/        Arbeitsordner je Aufgabe (<workspace>/aufgaben/<id>), der Platzhalter {workspace}, Löschen und Aufräumen
@@ -220,11 +236,12 @@ oberflaeche/            React-Oberfläche
   seiten/               ganze Seiten
   komponenten/          Bausteine der Seiten (chat/: Runden, Prozess, Fragedialog, Änderungen, Modell-Leiste,
                         Sprach-Panel; workflow/: Builder, Fläche, Panels je Baustein, Lauf-Ansicht;
-                        ablauf/: Ablauf-Baum für Lauf-Ansicht und Chat)
+                        ablauf/: Ablauf-Baum für Lauf-Ansicht und Chat; instructions/: Editor, Dateibaum, Import)
   sprache/              Mikrofon, Wiedergabe und Gesprächslogik des Sprach-Panels
   stil.css              dunkles Design, alle Farben als Variablen oben
   live/                 Live-Ereignisse vom Server (eine gemeinsame Verbindung für alle Übersichts-Hinweise)
 gemeinsam/              Typen und Logik, die Server und Oberfläche teilen (z. B. lesbare Argumente in Postfach und Tool-Karten)
+  markdown/             Kopf (Frontmatter) und Abschnitte einer Markdown-Datei, für Server und Editor
   workflow/             Kern des Workflow-Moduls für beide Seiten: Datenmodell, Bausteinkatalog, Prüfung, Ergebnis-Schemas
 mcp/                    MCP-Server, je einer pro Unterordner (Stellvertreter, ADT)
 pruefpaket/             Phase 0: Prüfung von Copilot und ADT auf dem Firmenrechner

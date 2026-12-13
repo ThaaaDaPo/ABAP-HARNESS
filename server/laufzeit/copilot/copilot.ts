@@ -25,8 +25,9 @@ import { modellPreise, type PreisEinheit } from "./modell-preise.ts";
 // Freigaben und Rückfragen warten im Aufruf auf David (E-54) – im Chat wie im Workflow.
 const umgebungsRegeln = [
   "Regeln dieser Umgebung:",
-  "- Shell-Befehle und Internetzugriff sind technisch gesperrt. Versuche sie nicht und suche keine Umwege.",
-  "- Dateien kannst du nur im Arbeitsverzeichnis lesen und schreiben.",
+  "- Shell-Befehle und Internetzugriff sind technisch gesperrt. Versuche sie nicht und suche keine Umwege. " +
+    "Skripte aus deinen Skills startest du mit skript_ausfuehren, wenn du dieses Werkzeug hast.",
+  "- Dateien kannst du nur im Arbeitsverzeichnis lesen und schreiben. Die Ordner deiner Skills (references/, assets/, scripts/) darfst du lesen.",
   "- Manche Tool-Aufrufe brauchen eine Freigabe durch den Nutzer. Der Aufruf wartet dann, bis er entschieden hat – das ist normal. " +
     "Kündige ihn nicht vorher an und frag nicht zusätzlich um Erlaubnis. Wünscht der Nutzer Änderungen, bekommst du sie als " +
     "Ergebnis und rufst das Tool angepasst erneut auf. Hat er verworfen, hör ohne weiteren Text auf. " +
@@ -127,7 +128,7 @@ function sitzungsKonfiguration(einstellungen: SitzungsEinstellungen): SessionCon
       : {}),
     excludedTools: [...shellWerkzeuge, ...verboten],
     hooks: erstelleGatewayHooks(gateway),
-    onPermissionRequest: erstelleBerechtigungsPruefung(einstellungen.workspaceOrdner, gateway),
+    onPermissionRequest: erstelleBerechtigungsPruefung(einstellungen.workspaceOrdner, gateway, einstellungen.skillLeseOrdner),
   };
 }
 

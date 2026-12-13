@@ -346,6 +346,7 @@ export class SprachDienst {
       plattformTools: werkzeuge,
       skillOrdner: [],
       abgeschalteteSkills: [],
+      skillLeseOrdner: [],
       nurGespraech: true,
     };
   }

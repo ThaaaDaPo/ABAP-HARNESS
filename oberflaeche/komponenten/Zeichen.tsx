@@ -38,6 +38,10 @@ const pfade = {
   uhr: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 6v6l4 2",
   start: "M6 4l14 8-14 8z",
   agentenNetz: "M12 5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M5 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M19 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M12 5v6 M12 11l-7 6 M12 11l7 6",
+  hoch: "M18 15l-6-6-6 6",
+  runter: "M6 9l6 6 6-6",
+  herunterladen: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3",
+  hochladen: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M17 8l-5-5-5 5 M12 3v12",
 } as const;
 
 export type ZeichenName = keyof typeof pfade;

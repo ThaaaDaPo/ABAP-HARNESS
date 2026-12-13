@@ -15,6 +15,7 @@
 import type { Ereignis, ToolRegel } from "../../gemeinsam/typen.ts";
 import { hatServer } from "../datenbank/agenten.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
+import { skriptServer } from "../instructions/skript-werkzeug.ts";
 import { holeServer } from "../mcp/server-liste.ts";
 import { legeAb, schliesseAb } from "../datenbank/postfach.ts";
 import { regelFuer } from "../datenbank/tool-regeln.ts";
@@ -75,6 +76,12 @@ export class ToolGateway {
   }
 
   regel(adresse: ToolAdresse): ToolRegel {
+    // skript_ausfuehren ist ein Werkzeug der App, kein MCP-Server – Regel wie bei Tools, voreingestellt Freigabe.
+    // Ein Skript kann alles ändern, deshalb im Probelauf immer mit Freigabe.
+    if (adresse.server === skriptServer) {
+      const regel = regelFuer(this.kontext.db, this.kontext.agentId, skriptServer, adresse.tool);
+      return this.kontext.probelauf && regel !== "verbieten" ? "freigabe" : regel;
+    }
     // Ein Server, der nicht (mehr) eingetragen ist, hat keine Regeln – also gesperrt.
     const server = holeServer(adresse.server);
     if (!server) return "verbieten";

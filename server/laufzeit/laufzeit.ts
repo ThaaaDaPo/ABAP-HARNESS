@@ -28,6 +28,8 @@ export interface SitzungsEinstellungen {
   skillOrdner: string[];
   /** Namen der Skills, die dieser Agent nicht benutzen soll (nicht zugeordnet) */
   abgeschalteteSkills: string[];
+  /** Die Ordner der zugeordneten Skills: Der Agent darf sie lesen, aber nicht darin schreiben */
+  skillLeseOrdner: string[];
   /**
    * Voice Agent: nur reden. Keine Tools, keine MCP-Server, keine Skills; der Auftrag ersetzt den
    * Systemprompt von Copilot ganz (kürzer = schnellere Antwort, und er ist aufs Programmieren ausgelegt).

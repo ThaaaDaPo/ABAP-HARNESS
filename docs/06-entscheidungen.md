@@ -143,6 +143,11 @@
 | E-137 | 2026-12-13 | **Eigene Seite** „Geplante Aufgaben“ in der Navigation: links die Liste mit „Neue Aufgabe“, rechts die gewählte Aufgabe mit **allen Ausgaben als Feed** – neueste oben, Antwort groß, Ablauf aufklappbar; **Öffnen** zeigt den Lauf als Chat zum Weiterschreiben | Antworten David |
 | E-138 | 2026-12-13 | **Ablehnen im Postfach beendet den Lauf nicht** – der Agent erfährt es und reagiert selbst (wie bei Workflows) | Antwort David |
 | E-139 | 2026-12-13 | **Eigene MCP-Server stehen in einer JSON-Datei `mcp.json`** im Datenordner, im **Format von GitHub Copilot** (Eclipse, VS Code): `"servers": { "<name>": { type, command, args, env, cwd \| url, headers } }`, auch `"mcpServers"`. Bearbeitet wird sie im Editor der Seite MCP-Server oder von Hand; **nicht mehr in der Datenbank** – die Tabelle `mcp_server` wird beim ersten Start übernommen und gelöscht. Der **eingebaute ADT-MCP** steht nicht in der Datei, die App setzt ihn selbst. Tools liest die App beim Start und nach Änderungen aus und hält sie nur im Speicher. Regeln je Tool und Zuordnung zu Agenten bleiben in der Datenbank (am Namen). Ersetzt die Festlegung aus Schritt 2 („in der App eingetragen und in der Datenbank gespeichert“, 08-phase-1.md) | Vorgabe David („über eine JSON eingetragen werden wie beim GitHub Copilot in Eclipse … Lösche die Datenbank dann auch dementsprechend“) |
+| E-140 | 2026-12-13 | **Instructions & Skills mit zwei Modi**: „Markdown“ (die Datei als Text, wie bisher) und „Editor“ (Kopf als Formular mit vordefinierten Feldern, Abschnitte als gerenderte Karten zum Anklicken, Bausteine für bewährte Abschnitte wie Workflow, Prüfschleife, Beispiele). Im Hintergrund bleibt es die `.md`-Datei. Abschnitts-Editor ohne neues Paket statt echtem WYSIWYG. Stand: [17-skills-editor](17-skills-editor.md) | Auftrag und Antwort David |
+| E-141 | 2026-12-13 | **Skills mit allen Dateien**: In der App lassen sich `scripts/`, `references/`, `assets/` und weitere Dateien und Ordner anlegen, hochladen, als Text bearbeiten, umbenennen und löschen; Binärdateien herunterladen | Auftrag und Antwort David |
+| E-142 | 2026-12-13 | **Import und Export einzeln**: Instruction als `.md`, Skill als ZIP (auch `.skill`); Import zusätzlich aus einem gewählten Ordner. Kein Gesamtexport | Antwort David |
+| E-143 | 2026-12-13 | **Agenten dürfen die Ordner ihrer zugeordneten Skills lesen**, nicht darin schreiben | Antwort David |
+| E-144 | 2026-12-13 | **Eigenes Werkzeug `skript_ausfuehren`** für Skripte aus `scripts/` zugeordneter Skills – **Node (.js/.mjs) und PowerShell (.ps1)**, ohne Shell (die bleibt gesperrt). **Regel wie bei anderen Tools**, voreingestellt „Freigabe nötig“; die Freigabe zeigt den Quelltext | Antwort David (Frage, ob das SDK so etwas hat: nein – Skripte laufen dort über die Shell) |
 
 ## Erkenntnisse aus Phase 0 (Privatrechner, 2026-11-13)
 
@@ -299,3 +304,20 @@ Von Claude am 2026-12-13 beim Bau von E-139 so festgelegt; bitte bestätigen ode
 | V-79 | **Änderungen von außen** übernimmt die App, sobald die Seite MCP-Server geöffnet wird oder über „Neu einlesen“ – nicht durch Beobachten der Datei | Einfach; kein Prozess, der im Hintergrund Server startet |
 | V-80 | **Verschwindet ein Server aus der Datei, bleiben seine Regeln und die Haken bei den Agenten** in der Datenbank; kommt er unter demselben Namen zurück, gelten sie wieder | Ein versehentlich gelöschter Eintrag kostet nicht alle Regeln |
 | V-81 | **Nicht unterstützt**: `inputs` und `${input:…}` aus VS Code; `type: "local"` (Copilot CLI) gilt als `stdio`. Platzhalter bleibt `{workspace}` | Die App fragt keine Eingaben ab; Geheimnisse direkt in `env`/`headers` |
+
+## Vorschläge zu Instructions & Skills (offen)
+
+Von Claude am 2026-12-13 beim Bau von E-140 bis E-144 so festgelegt; bitte bestätigen oder ändern. Details in
+[17-skills-editor](17-skills-editor.md).
+
+| Nr. | Vorschlag | Grund |
+|---|---|---|
+| V-82 | **Ein Abschnitt je Überschrift der Ebene 1 oder 2** (`#`, `##`); `###` und tiefer bleiben im Text ihres Abschnitts; Text vor der ersten Überschrift ist die „Einleitung“. Was nicht angefasst wird, bleibt Zeichen für Zeichen | Übliche Gliederung von Skills und Instructions; keine ungewollten Änderungen an der Datei |
+| V-83 | **Felder im Kopf**: Skill – Name (nur Anzeige, ändern über „Umbenennen“), Beschreibung (Pflicht, Zähler bis 1024), optional Lizenz, Voraussetzungen, Erlaubte Tools; Instruction – Beschreibung, applyTo. Alles andere (z. B. `metadata:`) als Text „Weitere Angaben im Kopf“. Kein YAML-Paket | Genau die Felder des Standards; ein Paket mehr wäre für Nexus eine Abhängigkeit mehr |
+| V-84 | **Bausteine**: Skill – Wann verwenden, Wann nicht, Workflow, Checkliste, Prüfschleife, Beispiele, Ausgabeformat, Regeln, Fallstricke, Dateien im Skill (aus den vorhandenen Dateien); Instruction – Kontext, Regeln, Verboten, Namenskonventionen, Beispiele, Ablauf, Werkzeuge. Hinweise dazu nur im Editor, nicht in der Datei | Bewährte Gliederung; technisch wirkt keine Überschrift von selbst |
+| V-85 | **Import**: Name aus `name:`, sonst aus dem Ordner; `name:` wird an den Ordner angepasst; Ziel ist oben im Instructions-Ordner. Gleicher Ordner oder gleicher Name an anderer Stelle = Konflikt → ersetzen (ganzer Ordner, erst nach vollständigem Entpacken) oder anderer Name. Grenzen 500 Dateien, 60 MB | Copilot kennt Skills am Namen – zwei gleiche wären unklar |
+| V-86 | **Skripte**: nur aus `scripts/`, Interpreter fest nach Endung, Start im Arbeitsordner der Aufgabe mit `SKILL_ORDNER`/`ARBEITSORDNER`, Zeitlimit 120 s, Ausgabe je Kanal bis 40 000 Zeichen; ausgeführt nur der freigegebene Quelltext; im Probelauf immer Freigabe; angeboten nur, wenn Skripte da sind und die Regel nicht „Verbieten“ ist | Klar begrenzt, was laufen kann; Freigabe gilt genau dem, was David gesehen hat |
+| V-87 | **Name `skills` ist für die Skript-Regel reserviert** – ein MCP-Server dieses Namens in `mcp.json` wird als Fehler gemeldet | Die Regel steht in `tool_regeln` unter diesem Schlüssel |
+| V-88 | **Der Modus (Editor/Markdown) gilt für alle Dateien** und wird im Browser gemerkt | Wer lieber Markdown schreibt, muss nicht jedes Mal umschalten |
+| V-89 | **Neue Skills** starten mit den Abschnitten „Wann verwenden“ und „Workflow“ | Die beiden wichtigsten; der Rest über Bausteine |
+

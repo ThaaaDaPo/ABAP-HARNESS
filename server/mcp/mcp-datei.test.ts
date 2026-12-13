@@ -149,3 +149,9 @@ test("Stellvertreter: beim ersten Start in mcp.json mit Regeln, danach nie wiede
   richteStellvertreterEin(db, datei);
   assert.deepEqual(JSON.parse(fs.readFileSync(datei, "utf8")).servers, {});
 });
+
+test("Der Name skills ist für die Skripte aus Skills reserviert", () => {
+  const { server, meldungen } = werteAus(JSON.stringify({ servers: { skills: { command: "node" } } }));
+  assert.deepEqual(server, []);
+  assert.match(meldungen[0], /reserviert/);
+});

@@ -14,6 +14,7 @@ import { meldeUebersicht } from "../chat/live-verteiler.ts";
 import { standardAgentId } from "../datenbank/agenten.ts";
 import { holeAufgabe } from "../datenbank/aufgaben.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
+import { fuehreAufrufAus, skriptServer, type SkriptAufruf } from "../instructions/skript-werkzeug.ts";
 import { holeServer } from "../mcp/server-liste.ts";
 import * as postfach from "../datenbank/postfach.ts";
 import { laufStatus } from "../datenbank/workflow-laeufe.ts";
@@ -57,8 +58,10 @@ export class PostfachDienst {
     const eintrag = this.holeOffenen(nr, ["freigabe"]);
     if (this.inAusfuehrung.has(nr)) throw new Fehler(409, `Vorschlag #${nr} wird schon ausgeführt.`);
 
+    // skript_ausfuehren ist ein Werkzeug der App, kein eingetragener Server
+    const istSkript = eintrag.server === skriptServer;
     const server = holeServer(eintrag.server);
-    if (!server) throw new Fehler(409, `Der Server ${eintrag.server} ist nicht mehr eingetragen.`);
+    if (!server && !istSkript) throw new Fehler(409, `Der Server ${eintrag.server} ist nicht mehr eingetragen.`);
     // Hat David das Tool inzwischen verboten, gilt das auch für alte Vorschläge – nach den Regeln
     // des Agenten, der die Aufgabe gerade bearbeitet.
     const agentId = holeAufgabe(this.db, eintrag.aufgabeId)?.agentId ?? standardAgentId;
@@ -75,7 +78,10 @@ export class PostfachDienst {
     let text: string;
     let fehlgeschlagen: boolean;
     try {
-      const antwort = await this.aufrufer.rufeAuf(server, eintrag.tool, eintrag.argumente, this.chat.arbeitsordner(eintrag.aufgabeId));
+      const arbeitsordner = this.chat.arbeitsordner(eintrag.aufgabeId);
+      const antwort = istSkript
+        ? await fuehreAufrufAus(this.chat.skillsDerAufgabe(eintrag.aufgabeId), eintrag.argumente as SkriptAufruf, arbeitsordner)
+        : await this.aufrufer.rufeAuf(server!, eintrag.tool, eintrag.argumente, arbeitsordner);
       text = antwort.text;
       fehlgeschlagen = antwort.fehler;
     } catch (fehler) {

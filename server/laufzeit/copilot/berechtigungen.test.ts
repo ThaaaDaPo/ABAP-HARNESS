@@ -83,3 +83,12 @@ test("MCP-Tools nur, wenn das Gateway sie erlaubt", async () => {
 test("Eigene Tools der App sind erlaubt", async () => {
   assert.equal(await entscheidung({ kind: "custom-tool", toolName: "y" }), "approve-once");
 });
+
+test("Die Ordner der Skills darf der Agent lesen, aber nicht darin schreiben", async () => {
+  const skill = path.resolve("/tmp/harness-test/instructions/review");
+  const mitSkills = erstelleBerechtigungsPruefung(workspace, gateway, [skill]);
+  const kind = async (anfrage: object) => ((await mitSkills(anfrage as Anfrage, aufruf)) as { kind: string }).kind;
+  assert.equal(await kind({ kind: "read", path: path.join(skill, "references", "regeln.md") }), "approve-once");
+  assert.equal(await kind({ kind: "read", path: path.join(skill, "..", "anderer", "SKILL.md") }), "reject");
+  assert.equal(await kind({ kind: "write", fileName: path.join(skill, "scripts", "neu.mjs") }), "reject");
+});

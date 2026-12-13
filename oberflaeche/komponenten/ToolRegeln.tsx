@@ -2,21 +2,21 @@
 // Eine Änderung wirkt sofort, auch für Agenten, die gerade arbeiten.
 import type { ServerRegeln, ToolRegel } from "../../gemeinsam/typen.ts";
 
-const regelTexte: Record<ToolRegel, string> = {
+export const regelTexte: Record<ToolRegel, string> = {
   erlauben: "Erlauben",
   melden: "Erlauben + melden",
   freigabe: "Freigabe nötig",
   verbieten: "Verbieten",
 };
 
-const regelErklaerung: Record<ToolRegel, string> = {
+export const regelErklaerung: Record<ToolRegel, string> = {
   erlauben: "wird ausgeführt",
   melden: "wird ausgeführt und gemeldet",
   freigabe: "wartet als Vorschlag auf deine Freigabe",
   verbieten: "wird dem Agenten nicht angeboten und abgelehnt",
 };
 
-const alleRegeln = Object.keys(regelTexte) as ToolRegel[];
+export const alleRegeln = Object.keys(regelTexte) as ToolRegel[];
 
 interface Eigenschaften {
   server: ServerRegeln;

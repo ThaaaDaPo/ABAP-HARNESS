@@ -65,13 +65,22 @@ export function ohneServerPraefix(server: string, toolName: string): string {
   return toolName.startsWith(praefix) ? toolName.slice(praefix.length) : toolName;
 }
 
-export function erstelleBerechtigungsPruefung(workspaceOrdner: string, gateway: GatewayAuskunft): PermissionHandler {
+/**
+ * `leseOrdner`: weitere Ordner, die der Agent nur lesen darf – die Ordner seiner Skills (references/,
+ * assets/, scripts/). Schreiben bleibt auf den Workspace-Ordner begrenzt.
+ */
+export function erstelleBerechtigungsPruefung(workspaceOrdner: string, gateway: GatewayAuskunft, leseOrdner: string[] = []): PermissionHandler {
   return (anfrage) => {
     switch (anfrage.kind) {
-      case "read":
-        return liegtImOrdner(workspaceOrdner, anfrage.resolvedPath ?? anfrage.path)
-          ? erlaubt
-          : abgelehnt(`Lesen ist nur im Workspace-Ordner ${workspaceOrdner} erlaubt.`);
+      case "read": {
+        const pfad = anfrage.resolvedPath ?? anfrage.path;
+        if (liegtImOrdner(workspaceOrdner, pfad) || leseOrdner.some((ordner) => liegtImOrdner(ordner, pfad))) return erlaubt;
+        return abgelehnt(
+          leseOrdner.length > 0
+            ? `Lesen ist nur im Workspace-Ordner ${workspaceOrdner} und in den Ordnern deiner Skills erlaubt.`
+            : `Lesen ist nur im Workspace-Ordner ${workspaceOrdner} erlaubt.`,
+        );
+      }
 
       case "write":
         return liegtImOrdner(workspaceOrdner, anfrage.resolvedPath ?? anfrage.fileName)

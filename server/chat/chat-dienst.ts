@@ -31,7 +31,8 @@ import { speichereVerbrauch, summeDesLaufs } from "../datenbank/verbrauch.ts";
 import * as warteschlange from "../datenbank/warteschlange.ts";
 import { ToolGateway } from "../gateway/gateway.ts";
 import type { Einstellungen } from "../einstellungen.ts";
-import { instructionsText, skillsFuerSitzung } from "../instructions/instructions-ordner.ts";
+import { instructionsText, skillsFuerSitzung, type ZugeordneterSkill } from "../instructions/instructions-ordner.ts";
+import { erstelleSkriptWerkzeug } from "../instructions/skript-werkzeug.ts";
 import { arbeitsordnerDer, loescheArbeitsordner } from "../arbeitsordner/arbeitsordner.ts";
 import { legeDateiAb, type Abgelegt } from "../dateien/ablage.ts";
 import { anhangsText } from "../dateien/anhang-text.ts";
@@ -649,6 +650,13 @@ export class ChatDienst {
     }
   }
 
+  /** Die Skills des Agenten, der die Aufgabe bearbeitet – für Skript-Freigaben aus dem Postfach */
+  skillsDerAufgabe(aufgabeId: string): ZugeordneterSkill[] {
+    const aufgabe = aufgaben.holeAufgabe(this.db, aufgabeId);
+    if (!aufgabe) return [];
+    return skillsFuerSitzung(this.einstellungen.instructionsOrdner, this.agentDer(aufgabe).skills).zugeordnet;
+  }
+
   /** Der Agent des Chats. Gibt es ihn nicht mehr, übernimmt der Standard-Agent. */
   private agentDer(aufgabe: aufgaben.AufgabeIntern) {
     const agent = holeAgent(this.db, aufgabe.agentId) ?? holeAgent(this.db, standardAgentId);
@@ -678,6 +686,8 @@ export class ChatDienst {
     const zusatz = this.ergaenzungen.flatMap((e) => e.zusatzWerkzeuge(aufgabe));
     // Gilt immer, auch wenn die Vorgaben den Auftrag ersetzen – z. B. der Projektkontext
     const systemZusaetze = this.ergaenzungen.map((e) => e.systemZusatz?.(aufgabe) ?? null).filter(Boolean);
+    const arbeitsordner = this.arbeitsordner(aufgabeId);
+    const gateway = new ToolGateway({ ...kontext, agentId: agent.id, ...(probelauf ? { probelauf } : {}) });
     return {
       agentName: agent.name,
       // Zugeordnete Instructions hängen hinter dem Auftrag – so sind sie eindeutig drin (auch in der Simulation sichtbar).
@@ -691,12 +701,14 @@ export class ChatDienst {
       denkaufwand: wahl.denkaufwand,
       kontext: wahl.kontext,
       // Jede Aufgabe für sich – gleichzeitig arbeitende Chats und Agenten teilen keine Dateien
-      workspaceOrdner: this.arbeitsordner(aufgabeId),
+      workspaceOrdner: arbeitsordner,
       mcpServer: holeAlleServer().filter((s) => agent.mcpServer.includes(s.schluessel)),
-      gateway: new ToolGateway({ ...kontext, agentId: agent.id, ...(probelauf ? { probelauf } : {}) }),
-      plattformTools: [...erstellePlattformTools(kontext), ...zusatz],
+      gateway,
+      // skript_ausfuehren nur, wenn der Agent Skills mit Skripten hat und es nicht verboten ist
+      plattformTools: [...erstellePlattformTools(kontext), ...erstelleSkriptWerkzeug({ skills: skills.zugeordnet, gateway, arbeitsordner }), ...zusatz],
       skillOrdner: skills.ordner,
       abgeschalteteSkills: skills.abgeschaltet,
+      skillLeseOrdner: skills.zugeordnet.map((s) => s.ordner),
     };
   }
 

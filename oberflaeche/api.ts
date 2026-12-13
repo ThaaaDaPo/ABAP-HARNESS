@@ -164,6 +164,35 @@ export const benenneInstructionUm = (art: "instruction" | "skill", pfad: string,
 export const loescheInstruction = (art: "instruction" | "skill", pfad: string) =>
   anfrage<InstructionsUebersicht>("/instructions/loeschen", { method: "POST", body: JSON.stringify({ art, pfad }) });
 
+// Dateien im Skill (skill = Ordner wie in der Übersicht, datei = Pfad im Skill)
+export const holeSkillDatei = (skill: string, datei: string) =>
+  anfrage<{ datei: string; groesse: number; text: string | null }>(
+    `/instructions/skill/datei?skill=${encodeURIComponent(skill)}&datei=${encodeURIComponent(datei)}`,
+  );
+export const skillDateiAdresse = (skill: string, datei: string) =>
+  `/api/instructions/skill/datei/herunterladen?skill=${encodeURIComponent(skill)}&datei=${encodeURIComponent(datei)}`;
+/** neu: nur anlegen – gibt es die Datei schon, kommt ein Fehler */
+export const speichereSkillDatei = (skill: string, datei: string, inhalt: string, neu = false) =>
+  anfrage<InstructionsUebersicht>("/instructions/skill/datei", { method: "PUT", body: JSON.stringify({ skill, datei, inhalt, neu }) });
+export const ladeSkillDateienHoch = (skill: string, ordner: string, dateien: HochgeladeneDatei[], ersetzen = false) =>
+  anfrage<InstructionsUebersicht>("/instructions/skill/hochladen", { method: "POST", body: JSON.stringify({ skill, ordner, dateien, ersetzen }) });
+export const legeSkillOrdnerAn = (skill: string, ordner: string) =>
+  anfrage<InstructionsUebersicht>("/instructions/skill/ordner", { method: "POST", body: JSON.stringify({ skill, ordner }) });
+export const benenneSkillDateiUm = (skill: string, alt: string, neu: string) =>
+  anfrage<{ datei: string; uebersicht: InstructionsUebersicht }>("/instructions/skill/umbenennen", { method: "POST", body: JSON.stringify({ skill, alt, neu }) });
+export const loescheSkillDatei = (skill: string, datei: string) =>
+  anfrage<InstructionsUebersicht>("/instructions/skill/loeschen", { method: "POST", body: JSON.stringify({ skill, datei }) });
+
+// Import und Export
+export const exportAdresse = (art: "instruction" | "skill", pfad: string) => `/api/instructions/export?art=${art}&pfad=${encodeURIComponent(pfad)}`;
+export type ImportErgebnis = { art: "importiert"; was: "instruction" | "skill"; pfad: string } | { art: "konflikt"; meldung: string };
+/** dateien: eine .md, ein .zip/.skill oder alle Dateien eines Ordners (pfad relativ, z. B. "review/SKILL.md") */
+export const importiere = (dateien: { pfad: string; base64: string }[], optionen: { ersetzen?: boolean; name?: string } = {}) =>
+  anfrage<{ ergebnis: ImportErgebnis; uebersicht: InstructionsUebersicht }>("/instructions/import", {
+    method: "POST",
+    body: JSON.stringify({ dateien, ...optionen }),
+  });
+
 // Verbrauch und Einrichtung
 
 export const holeVerbrauch = () => anfrage<VerbrauchUebersicht>("/verbrauch");
