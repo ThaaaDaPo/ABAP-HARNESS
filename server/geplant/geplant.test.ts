@@ -116,8 +116,8 @@ test("Freigaben warten im Postfach; Ablehnen beendet den Lauf nicht, der Agent r
 
 test("Meldungen aus geplanten Läufen bleiben im Postfach offen (David war nicht dabei)", async () => {
   const { geplant, postfach, status, db } = mitGeplant();
-  const { setzeRegel } = await import("../datenbank/tool-regeln.ts");
-  setzeRegel(db, "standard", "jira", "seite_anlegen", "melden");
+  const { setzeRegel } = await import("../agenten/tool-regeln.ts");
+  setzeRegel("standard", "jira", "seite_anlegen", "melden");
   const { id } = await geplant.legeAn(daten({ prompt: "Lege die Seite an." }));
   const laufId = geplant.fuehreAus(id, "manuell");
   await warteBis(() => status(laufId) === "bereit");

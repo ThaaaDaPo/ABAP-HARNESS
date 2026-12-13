@@ -5,8 +5,7 @@
 // Agenten des Chats weiter und sagt an, was der getan hat oder braucht. Die Regeln dafür hängt die App
 // immer an den Auftrag an (chatRegeln) – auch wenn David den Auftrag selbst umschreibt.
 import type { ModellInfo, ModellWahl } from "../../gemeinsam/typen.ts";
-import { aendereAgent, holeAgent, legeAgentAn } from "../datenbank/agenten.ts";
-import type { Datenbank } from "../datenbank/datenbank.ts";
+import { aendereAgent, holeAgent, legeAgentAn } from "../agenten/agenten-ordner.ts";
 
 export const sprachAgentId = "sprache";
 
@@ -24,16 +23,15 @@ const alterAuftrag = `Du bist ein Sprachassistent und führst ein gesprochenes G
 - Die Spracherkennung macht Fehler. Wirkt etwas seltsam, nimm die wahrscheinlichste Bedeutung. Ist es wirklich unklar, frag kurz nach – höchstens eine Frage auf einmal.
 - Du hast keine Werkzeuge und keinen Zugriff auf Dateien, SAP, Jira oder das Internet. Sag das offen, wenn danach gefragt wird.`;
 
-export function richteSprachAgentenEin(db: Datenbank): void {
-  const vorhanden = holeAgent(db, sprachAgentId);
+export function richteSprachAgentenEin(): void {
+  const vorhanden = holeAgent(sprachAgentId);
   if (vorhanden) {
-    if (vorhanden.auftrag === alterAuftrag) aendereAgent(db, sprachAgentId, { ...vorhanden, auftrag });
+    if (vorhanden.auftrag === alterAuftrag) aendereAgent(sprachAgentId, { ...vorhanden, auftrag });
     return;
   }
-  legeAgentAn(
-    db,
-    {
+  legeAgentAn({
       name: "Sprachassistent",
+      beschreibung: "Die Stimme im Chat: redet mit dir und gibt Arbeit an den Agenten des Chats weiter",
       auftrag,
       // Das Modell wählt die App beim ersten Gespräch (schnellesModell), denn erst dann kennt sie die Liste.
       modellWahl: { modell: "", denkaufwand: "", kontext: "standard" },

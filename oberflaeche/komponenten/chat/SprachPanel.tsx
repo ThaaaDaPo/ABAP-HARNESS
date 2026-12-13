@@ -95,7 +95,7 @@ export function SprachPanel({ aufgabeId, schliesse }: Eigenschaften) {
   async function aendereModell(modellWahl: Wahl) {
     if (!status) return;
     try {
-      const { id: _id, erstelltAm: _erstellt, ...daten } = status.agent;
+      const { id: _id, ...daten } = status.agent;
       const neu = await api.speichereAgent(status.agent.id, { ...daten, modellWahl });
       setStatus({ ...status, agent: neu });
     } catch (e) {

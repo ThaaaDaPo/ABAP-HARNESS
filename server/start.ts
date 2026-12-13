@@ -5,6 +5,8 @@ import { AenderungenDienst } from "./adt/aenderungen-dienst.ts";
 import { ladeKonfiguration } from "./adt/adt-konfiguration.ts";
 import { SsoAnmeldung } from "./adt/sso-anmeldung.ts";
 import { richteStandardAgentenEin } from "./agenten/agenten-dienst.ts";
+import { richteAgentenOrdnerEin } from "./agenten/agenten-ordner.ts";
+import { uebernimmAgentenAusDatenbank } from "./agenten/aus-datenbank.ts";
 import { ChatAuftraege } from "./beauftragung/chat-auftraege.ts";
 import { ChatDienst } from "./chat/chat-dienst.ts";
 import { oeffneDatenbank } from "./datenbank/datenbank.ts";
@@ -32,12 +34,16 @@ const db = oeffneDatenbank(einstellungen.datenOrdner);
 // Datenbank: einmal übernehmen. Beim allerersten Start kommen die Stellvertreter hinein.
 const mcpDatei = path.join(einstellungen.datenOrdner, "mcp.json");
 uebernimmServerAusDatenbank(db, mcpDatei);
-richteStellvertreterEin(db, mcpDatei);
+const stellvertreterRegeln = richteStellvertreterEin(db, mcpDatei);
 richteMcpEin(mcpDatei);
+// Agenten: Dateien *.agent.md im Ordner agents/ des Instructions-Ordners (E-145). Bis 2026-12-13 standen sie
+// in der Datenbank – einmal übernehmen.
+richteAgentenOrdnerEin(path.join(einstellungen.instructionsOrdner, "agents"));
+uebernimmAgentenAusDatenbank(db, einstellungen.workflowOrdner);
 // Danach, damit der Standard-Agent beim allerersten Start auch die Stellvertreter bekommt.
-richteStandardAgentenEin(db, einstellungen);
+richteStandardAgentenEin(einstellungen, stellvertreterRegeln);
 // Der Voice Agent wird immer mitgeliefert (Sprechen im Chat).
-richteSprachAgentenEin(db);
+richteSprachAgentenEin();
 // ADT-MCP (mcp/adt/) als eingebauter Server; er bekommt keinen Agenten automatisch.
 const adtSchluessel = await richteAdtEin(einstellungen);
 // Tools der Server aus mcp.json im Hintergrund auslesen – ein langsamer Server hält den Start nicht auf.

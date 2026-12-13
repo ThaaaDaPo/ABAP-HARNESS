@@ -57,9 +57,9 @@ export async function erstelleHttpServer(
   });
 
   app.use("/api/aufgaben", routenAufgaben(db, chat, postfach));
-  app.use("/api/agenten", routenAgenten(db, chat));
-  app.use("/api/instructions", routenInstructions(db, chat, einstellungen.instructionsOrdner));
-  app.use("/api/mcp", routenMcp(db, chat, einstellungen.workspaceOrdner));
+  app.use("/api/agenten", routenAgenten(db, chat, einstellungen));
+  app.use("/api/instructions", routenInstructions(chat, einstellungen.instructionsOrdner));
+  app.use("/api/mcp", routenMcp(chat, einstellungen.workspaceOrdner));
   app.use("/api/adt", routenAdt(db, einstellungen, chat, adt.sso, adt.schluessel, adt.aenderungen));
   app.use("/api/postfach", routenPostfach(postfach));
   app.use("/api/workflows", routenWorkflows(workflows, einstellungen.workflowOrdner, chat, einstellungen.workspaceOrdner));

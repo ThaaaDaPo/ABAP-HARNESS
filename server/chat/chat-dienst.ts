@@ -19,7 +19,7 @@
 // David den Chat ab oder löscht ihn, gilt das auch für die beauftragten Agenten – verschachtelt bis unten.
 import { randomUUID } from "node:crypto";
 import type { AufgabenStatus, Ereignis, LiveStand, ModellInfo, ModellWahl } from "../../gemeinsam/typen.ts";
-import { holeAgent, standardAgentId } from "../datenbank/agenten.ts";
+import { holeAgent, standardAgentId } from "../agenten/agenten-ordner.ts";
 import { chatDesLaufs, istProbelauf } from "../datenbank/workflow-laeufe.ts";
 import * as aufgaben from "../datenbank/aufgaben.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
@@ -154,7 +154,7 @@ export class ChatDienst {
    * Der neue Chat übernimmt die zuletzt im Chat gewählte Modellwahl (E-115).
    */
   async neueAufgabe(agentId: string = standardAgentId, projektId: string | null = null): Promise<aufgaben.AufgabeIntern> {
-    if (!holeAgent(this.db, agentId)) throw new Fehler(400, `Den Agenten ${agentId} gibt es nicht.`);
+    if (!holeAgent(agentId)) throw new Fehler(400, `Den Agenten ${agentId} gibt es nicht.`);
     if (projektId && !holeProjekt(this.db, projektId)) throw new Fehler(400, "Das Projekt gibt es nicht.");
     for (const id of aufgaben.holeLeereAufgaben(this.db)) await this.loescheAufgabe(id);
     const aufgabe = aufgaben.legeAufgabeAn(this.db, neuerTitel, agentId);
@@ -170,7 +170,7 @@ export class ChatDienst {
    * bleibt es nach dem Umstieg beim bisherigen Modell. Steht das Modell nicht mehr zur Wahl: automatisch.
    */
   private async vorgabeFuerNeuenChat(): Promise<ModellWahl | null> {
-    const wahl = letzteChatWahl(this.db) ?? holeAgent(this.db, standardAgentId)?.modellWahl ?? null;
+    const wahl = letzteChatWahl(this.db) ?? holeAgent(standardAgentId)?.modellWahl ?? null;
     if (!wahl?.modell) return null;
     try {
       await this.pruefeModellWahl(wahl);
@@ -233,7 +233,7 @@ export class ChatDienst {
    */
   setzeAgent(aufgabeId: string, agentId: string): aufgaben.AufgabeIntern {
     if (!aufgaben.holeAufgabe(this.db, aufgabeId)) throw new Fehler(404, "Aufgabe nicht gefunden");
-    if (!holeAgent(this.db, agentId)) throw new Fehler(400, `Den Agenten ${agentId} gibt es nicht.`);
+    if (!holeAgent(agentId)) throw new Fehler(400, `Den Agenten ${agentId} gibt es nicht.`);
     aufgaben.setzeAgent(this.db, aufgabeId, agentId);
     if (this.sitzungen.has(aufgabeId)) this.veraltet.add(aufgabeId);
     meldeUebersicht({ bereich: "aufgaben" });
@@ -447,7 +447,7 @@ export class ChatDienst {
     const aufgabe = aufgaben.holeAufgabe(this.db, aufgabeId);
     const titel = roh.replace(/\s+/g, " ").trim().slice(0, 80);
     if (!aufgabe || !titel || aufgabe.workflowLauf !== null || aufgabe.herkunft === "geplant") return;
-    const agent = aufgabe.herkunft === "auftrag" ? holeAgent(this.db, aufgabe.agentId) : null;
+    const agent = aufgabe.herkunft === "auftrag" ? holeAgent(aufgabe.agentId) : null;
     const neu = agent ? `${agent.name} · ${titel}` : titel;
     if (neu === aufgabe.titel) return;
     aufgaben.setzeTitel(this.db, aufgabeId, neu);
@@ -659,7 +659,7 @@ export class ChatDienst {
 
   /** Der Agent des Chats. Gibt es ihn nicht mehr, übernimmt der Standard-Agent. */
   private agentDer(aufgabe: aufgaben.AufgabeIntern) {
-    const agent = holeAgent(this.db, aufgabe.agentId) ?? holeAgent(this.db, standardAgentId);
+    const agent = holeAgent(aufgabe.agentId) ?? holeAgent(standardAgentId);
     if (!agent) throw new Error("Es gibt keinen Agenten. Die App legt den Standard-Agenten beim Start an – bitte neu starten.");
     return agent;
   }

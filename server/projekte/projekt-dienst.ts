@@ -11,7 +11,7 @@ import type { Projekt, ProjektAnsicht, ProjektDaten } from "../../gemeinsam/proj
 import { alleProjektWerkzeuge } from "../../gemeinsam/projekt.ts";
 import type { ChatDienst, ChatErgaenzung, VorNachricht } from "../chat/chat-dienst.ts";
 import { meldeUebersicht } from "../chat/live-verteiler.ts";
-import { holeAgent } from "../datenbank/agenten.ts";
+import { holeAgent } from "../agenten/agenten-ordner.ts";
 import { chatsDesProjekts, projektDerAufgabe, type AufgabeIntern } from "../datenbank/aufgaben.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import * as projekte from "../datenbank/projekte.ts";
@@ -149,7 +149,7 @@ export class ProjektDienst implements ChatErgaenzung {
 
   /** Die Projekt-Werkzeuge, die der Agent haben darf (Agenten-Seite) */
   private werkzeugeDes(aufgabe: AufgabeIntern): string[] {
-    return holeAgent(this.db, aufgabe.agentId)?.projektTools ?? [];
+    return holeAgent(aufgabe.agentId)?.projektTools ?? [];
   }
 
   zusatzWerkzeuge(aufgabe: AufgabeIntern): PlattformTool[] {

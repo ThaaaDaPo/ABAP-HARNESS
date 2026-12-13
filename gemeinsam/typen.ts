@@ -356,6 +356,8 @@ export interface ServerRegeln {
 /** Was auf der Agenten-Seite eingestellt wird. */
 export interface AgentDaten {
   name: string;
+  /** Wofür der Agent da ist – in der Datei `description:`, so zeigt Copilot in Eclipse und VS Code ihn an */
+  beschreibung: string;
   /** Systemprompt: wer der Agent ist und wie er arbeiten soll */
   auftrag: string;
   /**
@@ -363,7 +365,7 @@ export interface AgentDaten {
    * einem Workflow (E-115). Im Chat mit David gilt die Wahl des Chats. Leeres Modell = automatische Auswahl
    */
   modellWahl: ModellWahl;
-  /** Schlüssel der MCP-Server, die der Agent benutzen darf. Die Regeln je Tool stehen in tool_regeln. */
+  /** Schlüssel der MCP-Server, die der Agent benutzen darf. Die Regeln je Tool stehen in der Datei des Agenten unter regeln:. */
   mcpServer: string[];
   /** Zugeordnete Instructions (Pfad relativ zum Instructions-Ordner) */
   instructions: string[];
@@ -387,10 +389,13 @@ export interface AgentDaten {
   maxAuftraege: number;
 }
 
+/**
+ * Ein Agent ist eine Datei <id>.agent.md im Ordner agents/ des Instructions-Ordners (E-145) – im Format von
+ * GitHub Copilot (Eclipse, VS Code), dazu Angaben, die nur diese App kennt. Die Regeln je Tool stehen mit darin.
+ */
 export interface Agent extends AgentDaten {
-  /** "standard" für den Agenten, der beim ersten Start entsteht; er lässt sich nicht löschen */
+  /** Der Dateiname ohne .agent.md. "standard" für den Agenten, der beim ersten Start entsteht; er lässt sich nicht löschen */
   id: string;
-  erstelltAm: string;
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -148,6 +148,10 @@
 | E-142 | 2026-12-13 | **Import und Export einzeln**: Instruction als `.md`, Skill als ZIP (auch `.skill`); Import zusätzlich aus einem gewählten Ordner. Kein Gesamtexport | Antwort David |
 | E-143 | 2026-12-13 | **Agenten dürfen die Ordner ihrer zugeordneten Skills lesen**, nicht darin schreiben | Antwort David |
 | E-144 | 2026-12-13 | **Eigenes Werkzeug `skript_ausfuehren`** für Skripte aus `scripts/` zugeordneter Skills – **Node (.js/.mjs) und PowerShell (.ps1)**, ohne Shell (die bleibt gesperrt). **Regel wie bei anderen Tools**, voreingestellt „Freigabe nötig“; die Freigabe zeigt den Quelltext | Antwort David (Frage, ob das SDK so etwas hat: nein – Skripte laufen dort über die Shell) |
+| E-145 | 2026-12-13 | **Agenten sind Dateien `<id>.agent.md`** im Ordner `agents/` des Instructions-Ordners (wie `.github/agents/`), im **Format von GitHub Copilot** (Eclipse, VS Code): `name`, `description`, `model`, `tools`, darunter der Auftrag; dazu Angaben nur für diese App. Die Dateien sind die Wahrheit, die App liest sie bei jedem Zugriff. **Nicht mehr in der Datenbank** – die Tabellen `agenten` und `tool_regeln` werden beim ersten Start übernommen und gelöscht; Verweise auf alte Kennungen ziehen mit. Stand: [18-agenten-als-dateien](18-agenten-als-dateien.md) | Vorschlag David („macht es nicht mehr Sinn, diese als .md abzulegen? dann kann ich Agenten von Eclipse importieren/exportieren“), Ort: Antwort David |
+| E-146 | 2026-12-13 | **Die Regeln je Tool stehen in der Datei des Agenten** (`regeln:`, z. B. `adt/*: freigabe`). Verbotene Tools fehlen unter `tools:`, damit der Agent sie auch in Eclipse nicht bekommt. Ersetzt in E-139 „Regeln je Tool … bleiben in der Datenbank“ | Antwort David |
+| E-147 | 2026-12-13 | **Import: nur Bekanntes bleibt.** Copilot-Werkzeuge (`edit`, `search` …), unbekannte MCP-Server und Tools, unbekannte Modelle, Instructions, Skills, Workflows und Agenten fallen weg; die Seite zeigt, was weggefallen ist | Antwort David |
+| E-148 | 2026-12-13 | **Agenten-Seite wie bei Skills**: Umschalter „Formular \| Markdown“, „Agent importieren“ und „Exportieren“; neues Feld **Beschreibung** (`description`). Sonst bleibt die Oberfläche, wie sie ist (David überarbeitet sie später) | Antwort David |
 
 ## Erkenntnisse aus Phase 0 (Privatrechner, 2026-11-13)
 
@@ -304,6 +308,23 @@ Von Claude am 2026-12-13 beim Bau von E-139 so festgelegt; bitte bestätigen ode
 | V-79 | **Änderungen von außen** übernimmt die App, sobald die Seite MCP-Server geöffnet wird oder über „Neu einlesen“ – nicht durch Beobachten der Datei | Einfach; kein Prozess, der im Hintergrund Server startet |
 | V-80 | **Verschwindet ein Server aus der Datei, bleiben seine Regeln und die Haken bei den Agenten** in der Datenbank; kommt er unter demselben Namen zurück, gelten sie wieder | Ein versehentlich gelöschter Eintrag kostet nicht alle Regeln |
 | V-81 | **Nicht unterstützt**: `inputs` und `${input:…}` aus VS Code; `type: "local"` (Copilot CLI) gilt als `stdio`. Platzhalter bleibt `{workspace}` | Die App fragt keine Eingaben ab; Geheimnisse direkt in `env`/`headers` |
+
+## Vorschläge zu Agenten als Dateien (offen)
+
+Von Claude am 2026-12-13 beim Bau von E-145 bis E-148 so festgelegt; bitte bestätigen oder ändern. Details in
+[18-agenten-als-dateien](18-agenten-als-dateien.md).
+
+| Nr. | Vorschlag | Grund |
+|---|---|---|
+| V-90 | **Kennung = Dateiname** (ohne `.agent.md`). Beim Anlegen fragt die App nach dem Namen und bildet daraus die Kennung (`ABAP-Entwickler` → `abap-entwickler`); ändert sich später der Name, bleibt die Datei. Umbenennen der Datei gibt es in der App nicht | Chats, Workflows und geplante Aufgaben zeigen auf die Kennung – Umbenennen müsste alles mitziehen |
+| V-91 | **Schlüssel nur für diese App** deutsch und mit Bindestrich (`denkaufwand`, `max-auftraege`, `projekt-tools`, `regeln` …); was den Vorgabewert hat, fehlt in der Datei. Schlüssel, die die App nicht kennt (`handoffs`, `argument-hint` …), bleiben beim Speichern stehen | Dateien aus Eclipse bleiben schlank und kommen beim Export unverändert zurück |
+| V-92 | **`model` enthält die Modell-ID** von Copilot (z. B. `claude-sonnet-4.5`). Der Import erkennt auch Anzeigenamen wie „Claude Sonnet 4.5 (copilot)“; der Export schreibt die Datei unverändert | Ob Eclipse die ID oder den Anzeigenamen erwartet, ließ sich hier nicht prüfen (Frage A1) |
+| V-93 | **Ohne `tools:` darf der Agent alle MCP-Server** (wie bei Copilot). Nennt eine Datei aus Eclipse nur einzelne Tools eines Servers, verbietet der Import die übrigen; danach entscheiden die Regeln | Gleiche Bedeutung wie in Copilot; neue Tools eines Servers werden in der App nicht stillschweigend gesperrt |
+| V-94 | **Von Hand Geändertes gilt sofort** (jede Abfrage liest die Datei), in laufenden Chats ab der nächsten Sitzung; Dateien mit Namen außerhalb von `A-Z a-z 0-9 . _ -` übergeht die App | Kein Beobachten der Datei nötig; Pfade bleiben sicher |
+| V-95 | **Reihenfolge in der Liste**: Standard-Agent, Sprachassistent, dann nach Namen (bisher: in der Reihenfolge des Anlegens) | Dateien haben kein verlässliches Anlagedatum |
+| V-96 | **Übernahme aus der Datenbank**: `standard` und `sprache` behalten ihre Kennung, Agenten mit zufälliger Kennung (UUID) bekommen eine aus dem Namen; Chats, geplante Aufgaben, Verbrauch, Workflow-Dateien, laufende Workflows und „Darf beauftragen“ ziehen mit. Gibt es die Datei schon, gewinnt die Datei | Lesbare Dateinamen ohne verlorene Verweise |
+| V-97 | **Im Markdown-Modus keine Regel-Tabelle** – die Regeln stehen dort in der Datei | Zwei Stellen zum Ändern derselben Sache würden sich überschreiben |
+| V-98 | **Verbrauch je Agent** zählt jetzt je Kennung (mit dem aktuellen Namen), nicht mehr je Name | Die Namen stehen nicht mehr in der Datenbank |
 
 ## Vorschläge zu Instructions & Skills (offen)
 

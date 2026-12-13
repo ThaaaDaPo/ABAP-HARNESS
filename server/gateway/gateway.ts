@@ -13,12 +13,12 @@
 // Der frühere Weg ohne Warten (Vorschlag ablegen, weiterarbeiten, E-44/E-45) ist ausgebaut: Jeder
 // Aufruf wartet, im Chat wie im Workflow.
 import type { Ereignis, ToolRegel } from "../../gemeinsam/typen.ts";
-import { hatServer } from "../datenbank/agenten.ts";
+import { hatServer } from "../agenten/agenten-ordner.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import { skriptServer } from "../instructions/skript-werkzeug.ts";
 import { holeServer } from "../mcp/server-liste.ts";
 import { legeAb, schliesseAb } from "../datenbank/postfach.ts";
-import { regelFuer } from "../datenbank/tool-regeln.ts";
+import { regelFuer } from "../agenten/tool-regeln.ts";
 import type { NutzerEntscheidung } from "../postfach/entscheidungen.ts";
 
 /** Welches Tool auf welchem Server gemeint ist. */
@@ -79,15 +79,15 @@ export class ToolGateway {
     // skript_ausfuehren ist ein Werkzeug der App, kein MCP-Server – Regel wie bei Tools, voreingestellt Freigabe.
     // Ein Skript kann alles ändern, deshalb im Probelauf immer mit Freigabe.
     if (adresse.server === skriptServer) {
-      const regel = regelFuer(this.kontext.db, this.kontext.agentId, skriptServer, adresse.tool);
+      const regel = regelFuer(this.kontext.agentId, skriptServer, adresse.tool);
       return this.kontext.probelauf && regel !== "verbieten" ? "freigabe" : regel;
     }
     // Ein Server, der nicht (mehr) eingetragen ist, hat keine Regeln – also gesperrt.
     const server = holeServer(adresse.server);
     if (!server) return "verbieten";
     // Ebenso ein Server, den der Agent nicht benutzen darf (Agenten-Seite).
-    if (!hatServer(this.kontext.db, this.kontext.agentId, adresse.server)) return "verbieten";
-    const regel = regelFuer(this.kontext.db, this.kontext.agentId, adresse.server, adresse.tool);
+    if (!hatServer(this.kontext.agentId, adresse.server)) return "verbieten";
+    const regel = regelFuer(this.kontext.agentId, adresse.server, adresse.tool);
     if (this.kontext.probelauf && (regel === "erlauben" || regel === "melden")) {
       // Unbekannte Tools (nie ausgelesen) gelten als verändernd – im Zweifel lieber fragen.
       const nurLesend = server.tools.find((t) => t.name === adresse.tool)?.nurLesend === true;

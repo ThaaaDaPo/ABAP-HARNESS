@@ -8,10 +8,11 @@ import path from "node:path";
 import { after } from "node:test";
 import type { McpServerDaten, ModellInfo } from "../gemeinsam/typen.ts";
 import { richteStandardAgentenEin } from "./agenten/agenten-dienst.ts";
+import { richteAgentenOrdnerEin } from "./agenten/agenten-ordner.ts";
 import { ChatDienst } from "./chat/chat-dienst.ts";
 import { holeAufgabe } from "./datenbank/aufgaben.ts";
 import { oeffneDatenbank } from "./datenbank/datenbank.ts";
-import { setzeRegel, standardTool } from "./datenbank/tool-regeln.ts";
+import { setzeRegel, standardTool } from "./agenten/tool-regeln.ts";
 import type { Einstellungen } from "./einstellungen.ts";
 import type { AgentenLaufzeit, EreignisEmpfaenger, SitzungsEinstellungen } from "./laufzeit/laufzeit.ts";
 import { McpAufrufer } from "./mcp/mcp-aufrufer.ts";
@@ -39,7 +40,6 @@ export const testModelle: ModellInfo[] = [
 export function aufbauen(verhalten: Verhalten = () => {}, ordner = fs.mkdtempSync(path.join(os.tmpdir(), "harness-test-"))) {
   const db = oeffneDatenbank(ordner);
   richteTestMcpEin(ordner, [jiraStellvertreter]);
-  setzeRegel(db, "standard", "jira", standardTool, "freigabe");
   const einstellungen = {
     agent: { name: "Test", auftrag: "" },
     modell: "",
@@ -47,8 +47,10 @@ export function aufbauen(verhalten: Verhalten = () => {}, ordner = fs.mkdtempSyn
     instructionsOrdner: path.join(ordner, "instructions"),
   } as Einstellungen;
   fs.mkdirSync(einstellungen.instructionsOrdner, { recursive: true });
-  // Wie beim Start der App: Standard-Agent mit allen eingetragenen Servern
-  richteStandardAgentenEin(db, einstellungen);
+  // Wie beim Start der App: Agenten als Dateien, Standard-Agent mit allen eingetragenen Servern
+  richteAgentenOrdnerEin(path.join(einstellungen.instructionsOrdner, "agents"));
+  richteStandardAgentenEin(einstellungen);
+  setzeRegel("standard", "jira", standardTool, "freigabe");
 
   /** Jede Nachricht, die beim Agenten ankommt, in dieser Reihenfolge */
   const gesendet: string[] = [];

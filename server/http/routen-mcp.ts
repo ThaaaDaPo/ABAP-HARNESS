@@ -3,22 +3,21 @@
 // Chat-Dienst weiter, damit offene Sitzungen die neuen Server bekommen.
 import { Router } from "express";
 import type { ChatDienst } from "../chat/chat-dienst.ts";
-import type { Datenbank } from "../datenbank/datenbank.ts";
 import * as mcp from "../mcp/mcp-dienst.ts";
 import { dateiGeaendert } from "../mcp/server-liste.ts";
 
-export function routenMcp(db: Datenbank, chat: ChatDienst, workspaceOrdner: string): Router {
+export function routenMcp(chat: ChatDienst, workspaceOrdner: string): Router {
   const router = Router();
 
   // Nach jeder Änderung bekommt die Oberfläche den vollständigen, aktuellen Stand zurück.
   async function fertig(antwort: { json: (daten: unknown) => void }) {
     await chat.konfigurationGeaendert();
-    antwort.json(mcp.holeUebersicht(db));
+    antwort.json(mcp.holeUebersicht());
   }
 
   // Wurde mcp.json außerhalb der App geändert, gilt die neue Fassung, sobald jemand die Seite öffnet.
   router.get("/", async (_anfrage, antwort) => {
-    if (!dateiGeaendert()) return void antwort.json(mcp.holeUebersicht(db));
+    if (!dateiGeaendert()) return void antwort.json(mcp.holeUebersicht());
     await mcp.ladeNeu(workspaceOrdner);
     await fertig(antwort);
   });

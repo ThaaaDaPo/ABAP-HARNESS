@@ -11,10 +11,10 @@ import type { AgentDaten } from "../../gemeinsam/typen.ts";
 import { leererWorkflow } from "../../gemeinsam/workflow/pruefen.ts";
 import type { Kante, Knoten, SchemaFeld, WorkflowDefinition } from "../../gemeinsam/workflow/typen.ts";
 import { ChatAuftraege } from "../beauftragung/chat-auftraege.ts";
-import { legeAgentAn } from "../datenbank/agenten.ts";
+import { legeAgentAn } from "../agenten/agenten-ordner.ts";
 import { holeEreignisse } from "../datenbank/ereignisse.ts";
 import { holeEintraegeDerAufgabe, holeEintraegeDesLaufs } from "../datenbank/postfach.ts";
-import { setzeRegel, standardTool } from "../datenbank/tool-regeln.ts";
+import { setzeRegel, standardTool } from "../agenten/tool-regeln.ts";
 import { holeSchritte } from "../datenbank/workflow-laeufe.ts";
 import type { SitzungsEinstellungen } from "../laufzeit/laufzeit.ts";
 import { aufbauen, warteBis, type Verhalten } from "../testhilfe.ts";
@@ -27,7 +27,7 @@ const seite = { server: "jira", tool: "seite_anlegen" };
 const p = { x: 0, y: 0 };
 
 function agentDaten(name: string, mehr: Partial<AgentDaten> = {}): AgentDaten {
-  return { name, auftrag: `Ich bin ${name}.`, modellWahl: { modell: "", denkaufwand: "", kontext: "standard" }, mcpServer: ["jira"], instructions: [], skills: [], workflows: [], beauftragt: [], maxAuftraege: 12, projektTools: [], ...mehr };
+  return { name, beschreibung: "", auftrag: `Ich bin ${name}.`, modellWahl: { modell: "", denkaufwand: "", kontext: "standard" }, mcpServer: ["jira"], instructions: [], skills: [], workflows: [], beauftragt: [], maxAuftraege: 12, projektTools: [], ...mehr };
 }
 
 function mitWorkflows(verhalten: Verhalten) {
@@ -36,9 +36,9 @@ function mitWorkflows(verhalten: Verhalten) {
   fs.mkdirSync(ordner, { recursive: true });
   const dienst = new WorkflowDienst(umgebung.db, ordner, umgebung.chat, umgebung.aufrufer);
   const lege = (id: string, teile: Partial<WorkflowDefinition>) => speichereWorkflow(ordner, id, { ...leererWorkflow(`Workflow ${id}`), ...teile });
-  legeAgentAn(umgebung.db, agentDaten("Entwickler"), "entwickler");
-  legeAgentAn(umgebung.db, agentDaten("Leitung", { beauftragt: ["entwickler"] }), "leitung");
-  setzeRegel(umgebung.db, "entwickler", "jira", standardTool, "freigabe");
+  legeAgentAn(agentDaten("Entwickler"), "entwickler");
+  legeAgentAn(agentDaten("Leitung", { beauftragt: ["entwickler"] }), "leitung");
+  setzeRegel("entwickler", "jira", standardTool, "freigabe");
   const offene = (nr: number) => holeEintraegeDesLaufs(umgebung.db, nr).filter((e) => e.status === "offen");
   const schritt = (nr: number, schluessel: string) => holeSchritte(umgebung.db, nr).find((s) => s.schluessel === schluessel);
   return { ...umgebung, dienst, lege, offene, schritt };
@@ -232,9 +232,9 @@ test("Im Chat: einen beauftragten Agenten abbrechen – seine Freigabe im Chat w
   });
   const { db, chat, status } = umgebung;
   new ChatAuftraege(db, chat);
-  legeAgentAn(db, agentDaten("Entwickler"), "entwickler");
-  legeAgentAn(db, agentDaten("Leitung", { mcpServer: [], beauftragt: ["entwickler"] }), "leitung");
-  setzeRegel(db, "entwickler", "jira", standardTool, "freigabe");
+  legeAgentAn(agentDaten("Entwickler"), "entwickler");
+  legeAgentAn(agentDaten("Leitung", { mcpServer: [], beauftragt: ["entwickler"] }), "leitung");
+  setzeRegel("entwickler", "jira", standardTool, "freigabe");
   const { id } = await chat.neueAufgabe("leitung");
   chat.nimmNachrichtAn(id, "Leg los.");
   // Die Freigabe des Beauftragten erscheint im Chat des Orchestrators

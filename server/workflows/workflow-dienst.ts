@@ -19,7 +19,7 @@ import type { AufgabenStatus } from "../../gemeinsam/typen.ts";
 import type { BuilderUmgebung, ErgebnisAbschnitt, LaufAusloeser, LaufStatus, WorkflowInfo } from "../../gemeinsam/workflow/typen.ts";
 import type { ChatDienst, ChatErgaenzung, SitzungsVorgaben } from "../chat/chat-dienst.ts";
 import { meldeUebersicht } from "../chat/live-verteiler.ts";
-import { holeAgent, holeAlleAgenten } from "../datenbank/agenten.ts";
+import { holeAgent, holeAlleAgenten } from "../agenten/agenten-ordner.ts";
 import { holeAufgabe, holeAlleAufgaben, type AufgabeIntern } from "../datenbank/aufgaben.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import { holeEintraegeDesLaufs, offeneStatus, schliesseAb } from "../datenbank/postfach.ts";
@@ -103,7 +103,7 @@ export class WorkflowDienst implements AblaufUmgebung, ChatErgaenzung {
 
   /** Agenten mit kurzer Beschreibung und wen sie beauftragen dürfen – was der Builder kennen muss. */
   umgebung(): BuilderUmgebung {
-    const agenten = holeAlleAgenten(this.db).map((a) => ({
+    const agenten = holeAlleAgenten().map((a) => ({
       id: a.id,
       name: a.name,
       beschreibung: a.auftrag.replace(/\s+/g, " ").trim().slice(0, 200),
@@ -115,7 +115,7 @@ export class WorkflowDienst implements AblaufUmgebung, ChatErgaenzung {
 
   liste(): WorkflowInfo[] {
     const umgebung = this.umgebung();
-    const agenten = holeAlleAgenten(this.db);
+    const agenten = holeAlleAgenten();
     return listeWorkflows(this.ordner).map(({ id, definition, fehler, inkompatibel }) => {
       const letzter = laeufe.holeLaeufe(this.db, id, 1)[0];
       return {
@@ -393,7 +393,7 @@ export class WorkflowDienst implements AblaufUmgebung, ChatErgaenzung {
   zusatzWerkzeuge(aufgabe: AufgabeIntern): PlattformTool[] {
     const vorbereitung = this.aufgaben.get(aufgabe.id);
     const werkzeuge = [...(vorbereitung?.werkzeuge ?? [])];
-    const agent = holeAgent(this.db, aufgabe.agentId);
+    const agent = holeAgent(aufgabe.agentId);
     const erlaubt = listeWorkflows(this.ordner).filter((w) => w.definition && startVon(w.definition).durchAgent && w.definition.aktiv && agent?.workflows.includes(w.id));
     if (erlaubt.length > 0) werkzeuge.push(...workflowWerkzeuge(this, aufgabe, erlaubt.map((w) => ({ id: w.id, definition: w.definition! }))));
     return werkzeuge;

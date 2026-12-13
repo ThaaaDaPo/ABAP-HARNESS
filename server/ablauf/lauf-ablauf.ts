@@ -6,7 +6,7 @@
 import { istAktiv, type AblaufKnoten, type AblaufStatus } from "../../gemeinsam/ablauf.ts";
 import { erreichbarVomStart, reihenfolge } from "../../gemeinsam/workflow/graph.ts";
 import type { LaufSchritt, LaufStatus, WorkflowDefinition } from "../../gemeinsam/workflow/typen.ts";
-import { holeAgent } from "../datenbank/agenten.ts";
+import { holeAgent } from "../agenten/agenten-ordner.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import { credits } from "../datenbank/verbrauch.ts";
 import * as laeufe from "../datenbank/workflow-laeufe.ts";
@@ -104,7 +104,7 @@ function strukturErgebnis(zeile: LaufSchritt): Partial<AblaufKnoten> {
 }
 
 function bausteinKnoten(k: Kontext, b: Baustein): AblaufKnoten {
-  const agent = b.agentId ? (holeAgent(k.db, b.agentId)?.name ?? b.agentId) : undefined;
+  const agent = b.agentId ? (holeAgent(b.agentId)?.name ?? b.agentId) : undefined;
   const basis = { art: "baustein" as const, titel: b.name, typ: b.typ, ...(agent ? { agent } : {}) };
   const zeile = k.schritte.find((s) => s.ebene === 0 && s.knotenId === b.id);
   if (!zeile) return { id: `s:${b.id}`, status: "offen", kinder: [], ...basis };

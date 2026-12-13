@@ -1,6 +1,7 @@
 // Verbrauch je Modellaufruf speichern und zusammenzählen (V-14, ohne Limit – E-60).
 import type { ModellAufrufVerbrauch, VerbrauchSumme, VerbrauchUebersicht } from "../../gemeinsam/typen.ts";
 import type { Datenbank } from "./datenbank.ts";
+import { holeAgent } from "../agenten/agenten-ordner.ts";
 
 export interface VerbrauchsZeile extends ModellAufrufVerbrauch {
   aufgabeId: string;
@@ -92,14 +93,16 @@ export function credits(summe: VerbrauchSumme): number {
 
 /** Gesamt und aufgeteilt nach Agent, Modell und Monat – für die Seite „Verbrauch“. */
 export function verbrauchsUebersicht(db: Datenbank): VerbrauchUebersicht {
-  const gruppiert = (spalte: string, von = "verbrauch") =>
-    (db.prepare(`SELECT ${spalte} AS name, ${summenSql} FROM ${von} GROUP BY 1 ORDER BY 1`).all() as unknown as (SummenZeile & { name: string })[]).map(
+  const gruppiert = (spalte: string) =>
+    (db.prepare(`SELECT ${spalte} AS name, ${summenSql} FROM verbrauch GROUP BY 1 ORDER BY 1`).all() as unknown as (SummenZeile & { name: string })[]).map(
       (zeile) => ({ name: zeile.name, ...summeAus(zeile) }),
     );
   return {
     gesamt: summeAus(db.prepare(`SELECT ${summenSql} FROM verbrauch`).get() as unknown as SummenZeile),
-    // Gelöschte Agenten erscheinen mit ihrer Kennung
-    jeAgent: gruppiert("COALESCE(a.name, v.agent_id)", "verbrauch v LEFT JOIN agenten a ON a.id = v.agent_id"),
+    // Die Namen stehen in den Agenten-Dateien; gelöschte Agenten erscheinen mit ihrer Kennung
+    jeAgent: gruppiert("agent_id")
+      .map((zeile) => ({ ...zeile, name: holeAgent(zeile.name)?.name ?? zeile.name }))
+      .sort((a, b) => a.name.localeCompare(b.name, "de")),
     jeModell: gruppiert("modell"),
     jeMonat: gruppiert("substr(zeitpunkt, 1, 7)").reverse(),
   };

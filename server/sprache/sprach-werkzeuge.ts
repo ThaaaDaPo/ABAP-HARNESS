@@ -11,7 +11,7 @@ import type { SprachWerkzeugInfo } from "../../gemeinsam/typen.ts";
 import { auftragsWerkzeug, beauftragbareAgenten } from "../beauftragung/beauftragung.ts";
 import type { AuftragsAusgang, ChatAuftraege } from "../beauftragung/chat-auftraege.ts";
 import type { ChatDienst } from "../chat/chat-dienst.ts";
-import { holeAgent, holeAlleAgenten } from "../datenbank/agenten.ts";
+import { holeAgent, holeAlleAgenten } from "../agenten/agenten-ordner.ts";
 import * as aufgaben from "../datenbank/aufgaben.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import { holeEreignisse } from "../datenbank/ereignisse.ts";
@@ -63,7 +63,7 @@ export function letzteAntwort(db: Datenbank, aufgabeId: string, laenge = 2500): 
 export function standText(db: Datenbank, aufgabeId: string): string {
   const aufgabe = aufgaben.holeAufgabe(db, aufgabeId);
   if (!aufgabe) return "Den Chat gibt es nicht mehr.";
-  const agent = holeAgent(db, aufgabe.agentId);
+  const agent = holeAgent(aufgabe.agentId);
   const zeilen = [`Chat „${aufgabe.titel}“. Der Agent ${agent?.name ?? aufgabe.agentId} ${statusText[aufgabe.status] ?? aufgabe.status}.`];
   const offen = offeneEintraegeText(db, aufgabeId);
   if (offen.length > 0) zeilen.push("Offen:", ...offen.map((o) => `- ${o}`));
@@ -76,8 +76,8 @@ export function standText(db: Datenbank, aufgabeId: string): string {
 }
 
 /** Die Agenten, die einen Chat bearbeiten können – alle außer dem Sprachassistenten selbst */
-function chatAgenten(db: Datenbank) {
-  return holeAlleAgenten(db).filter((a) => a.id !== sprachAgentId);
+function chatAgenten() {
+  return holeAlleAgenten().filter((a) => a.id !== sprachAgentId);
 }
 
 /** Erster Satz des Auftrags als kurze Beschreibung */
@@ -86,9 +86,9 @@ function kurzbeschreibung(auftrag: string): string {
 }
 
 /** Agent nach Name (Groß-/Kleinschreibung egal) oder Kennung; bei Mehrdeutigkeit null */
-function findeAgent(db: Datenbank, angabe: string) {
+function findeAgent(angabe: string) {
   const gesucht = angabe.trim().toLowerCase();
-  const alle = chatAgenten(db);
+  const alle = chatAgenten();
   const genau = alle.filter((a) => a.id === angabe.trim() || a.name.toLowerCase() === gesucht);
   if (genau.length === 1) return genau[0];
   const teilweise = alle.filter((a) => a.name.toLowerCase().includes(gesucht));
@@ -172,7 +172,7 @@ export function erstelleSprachWerkzeuge(k: SprachWerkzeugKontext): PlattformTool
       parameter: { type: "object", properties: {} },
       fuehreAus() {
         const aktuell = aufgaben.holeAufgabe(k.db, k.aufgabeId)?.agentId;
-        return chatAgenten(k.db)
+        return chatAgenten()
           .map((a) => `- ${a.name}${a.id === aktuell ? " (zuständig)" : ""}: ${kurzbeschreibung(a.auftrag) || "ohne Beschreibung"}`)
           .join("\n");
       },
@@ -190,8 +190,8 @@ export function erstelleSprachWerkzeuge(k: SprachWerkzeugKontext): PlattformTool
       },
       fuehreAus(argumente) {
         const angabe = String(argumente?.agent ?? "");
-        const agent = findeAgent(k.db, angabe);
-        if (!agent) return `Fehler: Keinen eindeutigen Agenten „${angabe}“ gefunden. Zur Wahl: ${chatAgenten(k.db).map((a) => a.name).join(", ")}.`;
+        const agent = findeAgent(angabe);
+        if (!agent) return `Fehler: Keinen eindeutigen Agenten „${angabe}“ gefunden. Zur Wahl: ${chatAgenten().map((a) => a.name).join(", ")}.`;
         if (aufgaben.holeAufgabe(k.db, k.aufgabeId)?.agentId === agent.id) return `${agent.name} ist schon zuständig.`;
         try {
           k.chat.setzeAgent(k.aufgabeId, agent.id);
@@ -234,8 +234,8 @@ const sprachAuftragsText =
  * Orchestrator, aber ohne Warten: Der Auftrag läuft im Chat, das Ergebnis kommt als Meldung der App.
  */
 export function sprachAuftragsWerkzeug(k: SprachAuftragsKontext): PlattformTool | null {
-  const sprache = holeAgent(k.db, sprachAgentId);
-  const agenten = sprache ? beauftragbareAgenten(k.db, sprache) : [];
+  const sprache = holeAgent(sprachAgentId);
+  const agenten = sprache ? beauftragbareAgenten(sprache) : [];
   if (!sprache || agenten.length === 0) return null;
   let zaehler = { runde: -1, anzahl: 0 };
   return auftragsWerkzeug({

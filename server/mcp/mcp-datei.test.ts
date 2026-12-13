@@ -6,7 +6,6 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { oeffneDatenbank } from "../datenbank/datenbank.ts";
-import { holeRegeln } from "../datenbank/tool-regeln.ts";
 import { ergaenzeDatei, speichereDatei, werteAus } from "./mcp-datei.ts";
 import { holeServer, merkeTools, richteMcpEin, ladeDatei, toolsVeraltet, dateiGeaendert } from "./server-liste.ts";
 import { richteStellvertreterEin } from "./stellvertreter.ts";
@@ -140,9 +139,10 @@ test("Stellvertreter: beim ersten Start in mcp.json mit Regeln, danach nie wiede
   const ordner = neuerOrdner();
   const db = oeffneDatenbank(ordner);
   const datei = path.join(ordner, "mcp.json");
-  richteStellvertreterEin(db, datei);
+  // Die Regeln bekommt der Standard-Agent, den es beim ersten Start erst danach gibt
+  const regeln = richteStellvertreterEin(db, datei);
   assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(datei, "utf8")).servers), ["sap", "jira"]);
-  assert.equal(holeRegeln(db, "standard", "jira").regeln.ticket_lesen, "erlauben");
+  assert.equal(regeln["jira/ticket_lesen"], "erlauben");
 
   // Gelöscht bleibt gelöscht
   fs.writeFileSync(datei, JSON.stringify({ servers: {} }));

@@ -125,11 +125,22 @@ export const holeEntwurfsVergleich = (aufgabeId: string, objekt: string) =>
 export const verwirfEntwurf = (aufgabeId: string, objekt: string) =>
   anfrage<{ text: string }>("/adt/entwuerfe/verwerfen", { method: "POST", body: JSON.stringify({ aufgabeId, objekt }) });
 
-// Agenten und ihre Regeln je Tool
+// Agenten (Dateien *.agent.md, E-145) und ihre Regeln je Tool
 
 export const holeAgenten = () => anfrage<Agent[]>("/agenten");
 
-export const legeAgentAn = () => anfrage<Agent>("/agenten", { method: "POST" });
+/** Aus dem Namen entsteht der Dateiname (ABAP-Entwickler → abap-entwickler.agent.md) */
+export const legeAgentAn = (name: string) => anfrage<Agent>("/agenten", { method: "POST", body: JSON.stringify({ name }) });
+
+/** Markdown-Modus: die Datei als Text */
+export const holeAgentDatei = (id: string) => anfrage<{ text: string }>(`/agenten/${id}/datei`);
+export const speichereAgentDatei = (id: string, text: string) => anfrage<Agent>(`/agenten/${id}/datei`, { method: "PUT", body: JSON.stringify({ text }) });
+
+export const agentExportAdresse = (id: string) => `/api/agenten/${id}/export`;
+/** verworfen: was die App nicht kennt und nicht übernommen hat, z. B. "tools: edit" */
+export type AgentImportErgebnis = { art: "importiert"; id: string; verworfen: string[] } | { art: "konflikt"; meldung: string };
+export const importiereAgent = (datei: { pfad: string; base64: string }, optionen: { ersetzen?: boolean; name?: string } = {}) =>
+  anfrage<AgentImportErgebnis>("/agenten/import", { method: "POST", body: JSON.stringify({ datei, ...optionen }) });
 
 export const speichereAgent = (id: string, daten: AgentDaten) => anfrage<Agent>(`/agenten/${id}`, { method: "PUT", body: JSON.stringify(daten) });
 

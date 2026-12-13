@@ -11,8 +11,7 @@
 // Nachricht, als Beauftragter je Auftrag, im Workflow je Ausführung des Bausteins (dort gelten zusätzlich
 // Credit- und Zeitlimit des Laufs).
 import type { Agent } from "../../gemeinsam/typen.ts";
-import { holeAgent } from "../datenbank/agenten.ts";
-import type { Datenbank } from "../datenbank/datenbank.ts";
+import { holeAgent } from "../agenten/agenten-ordner.ts";
 import type { PlattformTool } from "../postfach/plattform-tools.ts";
 
 export const auftragsToolName = "agent_beauftragen";
@@ -36,9 +35,9 @@ function kurz(text: string): string {
  * Die Agenten, die der Orchestrator tatsächlich beauftragen kann: vorhanden, nicht er selbst und nicht in
  * der Auftragskette über ihm (`kette`: Kennungen der Agenten von oben bis zu ihm).
  */
-export function beauftragbareAgenten(db: Datenbank, orchestrator: Agent, kette: string[] = []): BeauftragbarerAgent[] {
+export function beauftragbareAgenten(orchestrator: Agent, kette: string[] = []): BeauftragbarerAgent[] {
   return orchestrator.beauftragt.flatMap((id) => {
-    const agent = holeAgent(db, id);
+    const agent = holeAgent(id);
     if (!agent || agent.id === orchestrator.id || kette.includes(agent.id)) return [];
     return [{ id: agent.id, name: agent.name, beschreibung: kurz(agent.auftrag) }];
   });

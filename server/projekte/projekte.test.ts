@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { alleProjektWerkzeuge } from "../../gemeinsam/projekt.ts";
-import { aendereAgent, holeAgent } from "../datenbank/agenten.ts";
+import { aendereAgent, holeAgent } from "../agenten/agenten-ordner.ts";
 import { holeAlleAufgaben, holeChatsMitUnterChats, legeAuftragAn, projektDerAufgabe } from "../datenbank/aufgaben.ts";
 import { holeEreignisse } from "../datenbank/ereignisse.ts";
 import { aufbauen, warteBis, type Verhalten } from "../testhilfe.ts";
@@ -49,8 +49,8 @@ test("Chat im Projekt: Kontext im Systemprompt, Werkzeuge nach Agenten-Seite, si
   assert.ok(mitgeschickt?.art === "mitgeschickt" && mitgeschickt.projekt?.includes("Rechnungsprüfung"));
 
   // Werkzeuge abschalten: Der Agent liest nur noch PROJEKT.md im Kontext und erfährt, dass er nicht schreiben kann
-  const agent = holeAgent(db, "standard")!;
-  aendereAgent(db, "standard", { ...agent, projektTools: ["projekt_lesen"] });
+  const agent = holeAgent("standard")!;
+  aendereAgent("standard", { ...agent, projektTools: ["projekt_lesen"] });
   await chat.konfigurationGeaendert();
   chat.nimmNachrichtAn(id, "Weiter");
   await warteBis(() => status(id) === "bereit" && sitzungsStarts.length === 2);

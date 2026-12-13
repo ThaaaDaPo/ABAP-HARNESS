@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Ereignis, ModellInfo, SprachEreignis } from "../../gemeinsam/typen.ts";
-import { aendereAgent, holeAgent } from "../datenbank/agenten.ts";
+import { aendereAgent, holeAgent } from "../agenten/agenten-ordner.ts";
 import { ChatAuftraege } from "../beauftragung/chat-auftraege.ts";
 import { ablaufDesChats } from "../ablauf/chat-ablauf.ts";
 import { ChatDienst } from "../chat/chat-dienst.ts";
@@ -79,8 +79,8 @@ test("Schnelles Modell: kleines, günstiges Modell mit niedrigstem Thinking Effo
 
 test("Der Sprachassistent wird mitgeliefert und lässt sich nicht löschen", () => {
   const { db } = aufbauen();
-  richteSprachAgentenEin(db);
-  const agent = holeAgent(db, sprachAgentId);
+  richteSprachAgentenEin();
+  const agent = holeAgent(sprachAgentId);
   assert.equal(agent?.name, "Sprachassistent");
   assert.deepEqual(agent?.mcpServer, [], "ohne Tools");
   assert.throws(() => loesche(db, sprachAgentId), /nicht löschen/);
@@ -295,10 +295,10 @@ test("Sprachassistent beauftragt direkt (E-118): Auftrag läuft im Chat als eige
     m({ art: "agent_nachricht", text: "Ich bin der Agent des Chats." });
   });
   const auftraege = new ChatAuftraege(db, chat);
-  richteSprachAgentenEin(db);
-  const leitung = legeNeuenAn(db, { name: "Leitung", auftrag: "Ich leite größere Vorhaben." });
-  const sprache = holeAgent(db, sprachAgentId)!;
-  aendereAgent(db, sprachAgentId, { ...sprache, beauftragt: [leitung.id], maxAuftraege: 1 });
+  richteSprachAgentenEin();
+  const leitung = legeNeuenAn({ name: "Leitung", auftrag: "Ich leite größere Vorhaben." });
+  const sprache = holeAgent(sprachAgentId)!;
+  aendereAgent(sprachAgentId, { ...sprache, beauftragt: [leitung.id], maxAuftraege: 1 });
   const { id } = await chat.neueAufgabe();
 
   const ergebnisse: string[] = [];
@@ -329,7 +329,7 @@ test("Sprachassistent beauftragt direkt (E-118): Auftrag läuft im Chat als eige
   await warteBis(() => ergebnisse.length === 2);
 
   // Ohne „Darf beauftragen“ gibt es das Werkzeug nicht
-  aendereAgent(db, sprachAgentId, { ...holeAgent(db, sprachAgentId)!, beauftragt: [] });
+  aendereAgent(sprachAgentId, { ...holeAgent(sprachAgentId)!, beauftragt: [] });
   assert.equal(sprachAuftragsWerkzeug({ db, auftraege, aufgabeId: id, runde: () => 1, ergebnis: () => {} }), null);
 });
 
@@ -337,15 +337,15 @@ test("Simulation: Sprachassistent beauftragt per Sprache die Leitung, die versch
   const { db, einstellungen, aufrufer } = aufbauen();
   const chat = new ChatDienst(db, new SimulationsLaufzeit(aufrufer), einstellungen);
   const auftraege = new ChatAuftraege(db, chat);
-  richteSprachAgentenEin(db);
+  richteSprachAgentenEin();
   const ohneTools = { mcpServer: [] as string[] };
-  const entwickler = legeNeuenAn(db, { name: "Entwickler", auftrag: "Ich entwickle." });
-  aendereAgent(db, entwickler.id, { ...holeAgent(db, entwickler.id)!, ...ohneTools });
-  const unter = legeNeuenAn(db, { name: "Unterleitung", auftrag: "Ich leite ein Modul." });
-  aendereAgent(db, unter.id, { ...holeAgent(db, unter.id)!, ...ohneTools, beauftragt: [entwickler.id] });
-  const leitung = legeNeuenAn(db, { name: "Leitung", auftrag: "Ich leite das Projekt." });
-  aendereAgent(db, leitung.id, { ...holeAgent(db, leitung.id)!, ...ohneTools, beauftragt: [unter.id] });
-  aendereAgent(db, sprachAgentId, { ...holeAgent(db, sprachAgentId)!, beauftragt: [leitung.id] });
+  const entwickler = legeNeuenAn({ name: "Entwickler", auftrag: "Ich entwickle." });
+  aendereAgent(entwickler.id, { ...holeAgent(entwickler.id)!, ...ohneTools });
+  const unter = legeNeuenAn({ name: "Unterleitung", auftrag: "Ich leite ein Modul." });
+  aendereAgent(unter.id, { ...holeAgent(unter.id)!, ...ohneTools, beauftragt: [entwickler.id] });
+  const leitung = legeNeuenAn({ name: "Leitung", auftrag: "Ich leite das Projekt." });
+  aendereAgent(leitung.id, { ...holeAgent(leitung.id)!, ...ohneTools, beauftragt: [unter.id] });
+  aendereAgent(sprachAgentId, { ...holeAgent(sprachAgentId)!, beauftragt: [leitung.id] });
   const { id } = await chat.neueAufgabe();
 
   const meldungen: string[] = [];
@@ -372,8 +372,8 @@ test("Simulation: Sprachassistent beauftragt per Sprache die Leitung, die versch
 
 test("Sprachassistent kann den Agenten des Chats wechseln, aber nicht zu sich selbst", async () => {
   const { db, chat, postfach } = aufbauen();
-  richteSprachAgentenEin(db);
-  const doku = legeNeuenAn(db, { name: "Doku-Agent", auftrag: "Du schreibst Dokumentation. Sonst nichts." });
+  richteSprachAgentenEin();
+  const doku = legeNeuenAn({ name: "Doku-Agent", auftrag: "Du schreibst Dokumentation. Sonst nichts." });
   const { id } = await chat.neueAufgabe();
   const werkzeuge = erstelleSprachWerkzeuge({ db, chat, postfach, aufgabeId: id });
   const rufe = (name: string, argumente: Record<string, unknown> = {}) => Promise.resolve(werkzeuge.find((w) => w.name === name)!.fuehreAus(argumente));

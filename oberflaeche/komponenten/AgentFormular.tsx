@@ -33,7 +33,7 @@ function umschalten(liste: string[], wert: string, an: boolean): string[] {
 
 export function AgentFormular({ agent, agenten, modelle, server, instructions, workflows, speichere, beschaeftigt, sprachInfo }: Eigenschaften) {
   const istSprache = agent.id === "sprache";
-  const { id: _id, erstelltAm: _erstellt, ...gespeichert } = agent;
+  const { id: _id, ...gespeichert } = agent;
   const [daten, setDaten] = useState<AgentDaten>(gespeichert);
   const geaendert = JSON.stringify(daten) !== JSON.stringify(gespeichert);
   const setze = (teil: Partial<AgentDaten>) => setDaten((bisher) => ({ ...bisher, ...teil }));
@@ -60,6 +60,12 @@ export function AgentFormular({ agent, agenten, modelle, server, instructions, w
       <label>
         Name
         <input value={daten.name} onChange={(e) => setze({ name: e.target.value })} />
+      </label>
+
+      <label>
+        Beschreibung
+        <span className="hinweis">Wofür der Agent da ist. So zeigt Copilot in Eclipse und VS Code ihn an (description).</span>
+        <input value={daten.beschreibung} onChange={(e) => setze({ beschreibung: e.target.value })} />
       </label>
 
       <label>

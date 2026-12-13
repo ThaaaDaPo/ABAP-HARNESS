@@ -11,7 +11,7 @@
 import type { PostfachEintrag } from "../../gemeinsam/typen.ts";
 import type { ChatDienst } from "../chat/chat-dienst.ts";
 import { meldeUebersicht } from "../chat/live-verteiler.ts";
-import { standardAgentId } from "../datenbank/agenten.ts";
+import { standardAgentId } from "../agenten/agenten-ordner.ts";
 import { holeAufgabe } from "../datenbank/aufgaben.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import { fuehreAufrufAus, skriptServer, type SkriptAufruf } from "../instructions/skript-werkzeug.ts";

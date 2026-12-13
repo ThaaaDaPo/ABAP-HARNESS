@@ -104,6 +104,33 @@ ersetzt; ohne `cwd` startet der Server im Projektordner. Die App liest die Tools
 eingebaute ADT-MCP steht nicht in der Datei. (Bis 2026-12-13 standen die Server in der Datenbank; der erste
 Start danach schreibt sie in `mcp.json` und löscht die Tabelle.)
 
+Jeder **Agent ist eine Datei** `agents/<id>.agent.md` im Instructions-Ordner (Standard
+`daten/instructions/agents/`), im Format von GitHub Copilot in Eclipse und VS Code – so lassen sich Agenten
+dort exportieren und hier importieren und umgekehrt (Seite **Agenten** → „Agent importieren“ / „Exportieren“):
+
+```markdown
+---
+name: ABAP-Entwickler
+description: Entwickelt ABAP im SAP-Entwicklungssystem
+model: claude-sonnet-4.5
+tools: ['adt/*', 'jira/ticket_lesen']
+denkaufwand: high
+instructions: ['abap.instructions.md']
+beauftragt: ['doku-agent']
+regeln:
+  adt/*: freigabe
+  adt/aktivieren: melden
+---
+Du entwickelst ABAP …
+```
+
+`name`, `description`, `model`, `tools` versteht Copilot; der Rest gilt nur hier (`denkaufwand`, `kontext`,
+`instructions`, `skills`, `workflows`, `beauftragt`, `max-auftraege`, `projekt-tools`, `regeln`). Unter `tools`
+stehen die MCP-Server dieser App als `server/*`. Beim Import bleibt nur, was die App kennt; was wegfällt
+(z. B. `tools: edit`), zeigt die Seite an. Die Seite hat zwei Modi: **Formular** und **Markdown** (die Datei
+als Text). Von Hand Geändertes gilt sofort, in laufenden Chats ab der nächsten Sitzung. (Bis 2026-12-13 standen
+die Agenten in der Datenbank; der erste Start danach legt sie als Dateien ab und löscht die Tabellen.)
+
 Auf der Seite **Agenten** bekommt jeder Agent seine Server (anhaken) und je Tool eine Regel:
 
 | Regel | Wirkung |
@@ -209,8 +236,9 @@ werden.
 server/                 Backend (Node, TypeScript – wird ohne Bau-Schritt direkt ausgeführt)
   start.ts              Einstieg
   einstellungen.ts      liest einstellungen.json
-  datenbank/            SQLite: Aufgaben, Ereignisse, Agenten, Regeln, Postfach, Warteschlange, Verbrauch, Workflow-Läufe (MCP-Server nicht: mcp.json)
-  agenten/              Agenten verwalten: Standard-Agent beim ersten Start, prüfen, kopieren, löschen
+  datenbank/            SQLite: Aufgaben, Ereignisse, Postfach, Warteschlange, Verbrauch, Workflow-Läufe (Agenten und MCP-Server nicht: Dateien)
+  agenten/              Agenten als Dateien *.agent.md (Format: agent-datei.ts, Ablage: agenten-ordner.ts), Regeln je Tool,
+                        Import/Export, Übernahme aus der alten Tabelle; Standard-Agent beim ersten Start, prüfen, kopieren, löschen
   instructions/         Instructions-Ordner: *.instructions.md, Skills mit SKILL.md und ihren Dateien, Import/Export, skript_ausfuehren
   einrichtung/          Prüfungen für die Einrichtungsseite
   adt/                  ADT in der App: Konfiguration, SSO-Anmeldung über Edge (auch im Hintergrund), eingebauter Server, Keep/Undo, Entwürfe

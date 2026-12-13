@@ -102,6 +102,12 @@ als Karten, Bausteine; Kern in `gemeinsam/markdown/`, UI unter `oberflaeche/komp
 Ordner); Agenten lesen die Ordner ihrer Skills; Werkzeug `skript_ausfuehren` (Node/PowerShell ohne Shell, Regel
 unter Schlüssel `skills`, voreingestellt Freigabe; `server/instructions/`). Vorschläge V-82 bis V-89 offen. Stand und
 Abnahme in [docs/17-skills-editor.md](docs/17-skills-editor.md).
+**Agenten als Dateien (2026-12-13, E-145 bis E-148)**: jeder Agent ist `<Instructions-Ordner>/agents/<id>.agent.md` im
+Format von GitHub Copilot (Eclipse, VS Code) mit Zusatzangaben dieser App; **Regeln je Tool stehen mit in der Datei**
+(`regeln:`), nicht mehr in der Datenbank (Tabellen `agenten`, `tool_regeln` beim ersten Start übernommen und gelöscht,
+Verweise ziehen mit). Import/Export einzeln (Import behält nur Bekanntes und meldet den Rest), Agenten-Seite mit
+„Formular | Markdown“ und Feld Beschreibung (`server/agenten/`). Vorschläge V-90 bis V-98, Frage A1. Stand und Abnahme in
+[docs/18-agenten-als-dateien.md](docs/18-agenten-als-dateien.md).
 Stand, Erkenntnisse und bekannte Lücken in
 [docs/08-phase-1.md](docs/08-phase-1.md).
 Aufbau des Codes: [README.md](README.md).
@@ -128,7 +134,7 @@ Zuerst diese Dateien lesen, in dieser Reihenfolge:
    [11-sprechen](docs/11-sprechen.md), [12-workflow-builder](docs/12-workflow-builder.md),
    [13-luecken-geschlossen](docs/13-luecken-geschlossen.md), [14-oberflaeche-neu](docs/14-oberflaeche-neu.md),
    [15-projekte](docs/15-projekte.md), [16-geplante-aufgaben](docs/16-geplante-aufgaben.md),
-   [17-skills-editor](docs/17-skills-editor.md)
+   [17-skills-editor](docs/17-skills-editor.md), [18-agenten-als-dateien](docs/18-agenten-als-dateien.md)
 
 ## Referenzcode
 

@@ -51,8 +51,9 @@ interface Eintrag {
   wert: string | null;
 }
 
+/** Gehört die Zeile noch zum Eintrag darüber? Listenpunkte (`- a`) dürfen in YAML auch ohne Einrückung stehen. */
 function istEingerueckt(zeile: string): boolean {
-  return /^[ \t]/.test(zeile) || zeile.trim() === "";
+  return /^[ \t]/.test(zeile) || zeile.trim() === "" || /^-([ \t]|$)/.test(zeile);
 }
 
 function ohneAnfuehrungszeichen(wert: string): string {
@@ -130,9 +131,22 @@ export function alsYamlWert(wert: string): string {
  * den Eintrag. Alle anderen Zeilen bleiben, wie sie waren.
  */
 export function setzeKopfWert(innen: string, schluessel: string, wert: string | null): string {
+  return setzeKopfZeilen(innen, schluessel, wert === null ? null : [`${schluessel}: ${alsYamlWert(wert)}`.trimEnd()]);
+}
+
+/** Die Zeilen eines Eintrags (Schlüsselzeile und eingerückte Folgezeilen); null, wenn es ihn nicht gibt */
+export function kopfZeilen(innen: string | null, schluessel: string): string[] | null {
+  if (innen === null) return null;
+  const { zeilen, eintraege } = leseEintraege(innen);
+  const e = eintraege.find((e) => e.schluessel === schluessel);
+  return e ? zeilen.slice(e.von, e.bis + 1) : null;
+}
+
+/** Wie setzeKopfWert, aber mit fertigen Zeilen – für Listen und Verschachteltes. `null` entfernt den Eintrag. */
+export function setzeKopfZeilen(innen: string, schluessel: string, zeilenNeu: string[] | null): string {
   const { zeilen, eintraege } = leseEintraege(innen);
   const vorhanden = eintraege.find((e) => e.schluessel === schluessel);
-  const neu = wert === null ? [] : [`${schluessel}: ${alsYamlWert(wert)}`.trimEnd()];
+  const neu = zeilenNeu ?? [];
   if (vorhanden) {
     zeilen.splice(vorhanden.von, vorhanden.bis - vorhanden.von + 1, ...neu);
   } else if (neu.length > 0) {

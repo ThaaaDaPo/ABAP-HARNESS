@@ -1,7 +1,6 @@
 // Öffnet die SQLite-Datenbank (in Node eingebaut, kein Zusatzpaket) und legt die Tabellen an.
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { alleProjektWerkzeuge } from "../../gemeinsam/projekt.ts";
 
 export type Datenbank = DatabaseSync;
 
@@ -30,16 +29,6 @@ export function oeffneDatenbank(datenOrdner: string): Datenbank {
     -- MCP-Server stehen seit 2026-12-13 in mcp.json, nicht mehr hier (E-139). Die alte Tabelle mcp_server
     -- übernimmt und löscht server/mcp/uebernahme-aus-datenbank.ts beim Start.
 
-    -- Regeln des Tool-Gateways je Agent, Server (Name aus mcp.json bzw. "adt") und Tool.
-    -- tool = '*' ist die Standardregel des Servers. Bleiben stehen, wenn ein Server aus mcp.json verschwindet.
-    CREATE TABLE IF NOT EXISTS tool_regeln (
-      agent_id  TEXT NOT NULL,
-      server    TEXT NOT NULL,
-      tool      TEXT NOT NULL,
-      regel     TEXT NOT NULL,
-      PRIMARY KEY (agent_id, server, tool)
-    );
-
     -- Postfach: Vorschläge, die auf Freigabe warten, Meldungen über ausgeführte Aufrufe und
     -- Rückfragen des Agenten. Weitere Spalten werden unten nachgerüstet.
     CREATE TABLE IF NOT EXISTS postfach (
@@ -64,20 +53,6 @@ export function oeffneDatenbank(datenOrdner: string): Datenbank {
       erstellt_am  TEXT NOT NULL
     );
 
-    -- Agenten (seit Schritt 4). mcp_server (Namen der Server), instructions und skills sind JSON-Listen.
-    -- Die Regeln je Tool stehen in tool_regeln (agent_id).
-    CREATE TABLE IF NOT EXISTS agenten (
-      id           TEXT PRIMARY KEY,
-      name         TEXT NOT NULL,
-      auftrag      TEXT NOT NULL,
-      modell       TEXT NOT NULL,
-      denkaufwand  TEXT NOT NULL,
-      kontext      TEXT NOT NULL,
-      mcp_server   TEXT NOT NULL,
-      instructions TEXT NOT NULL,
-      skills       TEXT NOT NULL,
-      erstellt_am  TEXT NOT NULL
-    );
 
     -- Verbrauch je Modellaufruf (seit Schritt 4). lauf fasst die Aufrufe einer Nachricht zusammen.
     -- Bleibt stehen, wenn ein Chat gelöscht wird: Verbraucht ist verbraucht.
@@ -212,8 +187,6 @@ export function oeffneDatenbank(datenOrdner: string): Datenbank {
   ergaenzeSpalte(db, "aufgaben", "hinweis_fuer_agent", "TEXT NOT NULL DEFAULT ''");
   // Seit Phase 4: Aufgaben eines Workflow-Laufs (Aufgabe des Laufs und KI-Schritte) tragen seine Nummer.
   ergaenzeSpalte(db, "aufgaben", "workflow_lauf", "INTEGER");
-  // Workflows, die ein Agent starten darf (JSON-Liste der Kennungen)
-  ergaenzeSpalte(db, "agenten", "workflows", "TEXT NOT NULL DEFAULT '[]'");
   // Seit dem Workflow-Builder: je Schritt Fehlerart, Roh-Ergebnis (Antworten der KI) und Anzahl Versuche.
   // (Datenbanken aus dem Builder mit Tool-Bausteinen haben noch test_angaben und iteration – unbenutzt, harmlos.)
   ergaenzeSpalte(db, "workflow_schritte", "fehler_art", "TEXT");
@@ -221,15 +194,12 @@ export function oeffneDatenbank(datenOrdner: string): Datenbank {
   ergaenzeSpalte(db, "workflow_schritte", "versuche", "INTEGER NOT NULL DEFAULT 0");
   // Probelauf: jedes verändernde Tool braucht eine Freigabe (seit 2026-12-03)
   ergaenzeSpalte(db, "workflow_laeufe", "probelauf", "INTEGER NOT NULL DEFAULT 0");
-  // Agenten, die ein Agent beauftragen darf (Orchestrator), und wie viele Aufträge höchstens (seit 2026-12-03)
-  ergaenzeSpalte(db, "agenten", "beauftragt", "TEXT NOT NULL DEFAULT '[]'");
-  ergaenzeSpalte(db, "agenten", "max_auftraege", "INTEGER NOT NULL DEFAULT 12");
+  // Agenten und ihre Regeln je Tool stehen seit 2026-12-13 als Dateien im Instructions-Ordner (E-145);
+  // die Tabellen agenten und tool_regeln übernimmt agenten/aus-datenbank.ts einmal und löscht sie.
   // Aufgaben mit Herkunft "auftrag": ein Agent, den ein Orchestrator im Chat beauftragt hat – hier der Chat
   ergaenzeSpalte(db, "aufgaben", "eltern_aufgabe", "TEXT");
   // Chat in einem Projekt (seit 2026-12-10). Leer = normaler Chat. Unter-Chats gehören über eltern_aufgabe dazu.
   ergaenzeSpalte(db, "aufgaben", "projekt_id", "TEXT");
-  // Projekt-Werkzeuge, die der Agent in Projekt-Chats bekommt (JSON-Liste). Bestehende Agenten: alle.
-  ergaenzeSpalte(db, "agenten", "projekt_tools", `TEXT NOT NULL DEFAULT '${JSON.stringify(alleProjektWerkzeuge)}'`);
 
   return db;
 }

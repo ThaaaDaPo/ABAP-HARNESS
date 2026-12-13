@@ -10,10 +10,10 @@ import path from "node:path";
 import { test } from "node:test";
 import { leererWorkflow, normalisiere, pruefeWorkflow } from "../../gemeinsam/workflow/pruefen.ts";
 import type { AgentKonfiguration, ErgebnisAbschnitt, Kante, Knoten, OrchestratorKonfiguration, OutputKonfiguration, SchemaFeld, WorkflowDefinition } from "../../gemeinsam/workflow/typen.ts";
-import { aendereAgent, holeAgent, legeAgentAn } from "../datenbank/agenten.ts";
+import { aendereAgent, holeAgent, legeAgentAn } from "../agenten/agenten-ordner.ts";
 import { holeServer, merkeTools } from "../mcp/server-liste.ts";
 import { holeEintraegeDesLaufs } from "../datenbank/postfach.ts";
-import { setzeRegel, standardTool } from "../datenbank/tool-regeln.ts";
+import { setzeRegel, standardTool } from "../agenten/tool-regeln.ts";
 import { holeLauf, holeSchritte } from "../datenbank/workflow-laeufe.ts";
 import type { SitzungsEinstellungen } from "../laufzeit/laufzeit.ts";
 import { aufbauen, warteBis, type Verhalten } from "../testhilfe.ts";
@@ -37,9 +37,7 @@ async function mitWorkflows(verhalten?: Verhalten, ordner?: string) {
   const schritte = (nr: number) => holeSchritte(umgebung.db, nr);
   /** `beauftragt` nicht leer: ein Orchestrator-Agent */
   const agentAnlegen = (id: string, name = id, beauftragt: string[] = [], maxAuftraege = 12) =>
-    legeAgentAn(
-      umgebung.db,
-      { name, auftrag: `Ich bin ${name}.`, modellWahl: { modell: "", denkaufwand: "", kontext: "standard" }, mcpServer: ["jira"], instructions: [], skills: [], workflows: [], beauftragt, maxAuftraege, projektTools: [] },
+    legeAgentAn({ name, beschreibung: "", auftrag: `Ich bin ${name}.`, modellWahl: { modell: "", denkaufwand: "", kontext: "standard" }, mcpServer: ["jira"], instructions: [], skills: [], workflows: [], beauftragt, maxAuftraege, projektTools: [] },
       id,
     );
   return { ...umgebung, workflowOrdner, dienst, lege, starte, lauf, schritte, agentAnlegen };
@@ -657,7 +655,7 @@ test("Start durch einen Agenten: workflow_starten mit Eingaben, das Ergebnis kom
     knoten: [start({ durchAgent: true }), input({ name: "thema" }), agent("schreiben", "Schreib."), output("Bericht", "schreiben")],
     kanten: kette("start", "input", "schreiben", "Bericht"),
   });
-  aendereAgent(db, "standard", { ...holeAgent(db, "standard")!, workflows: ["bericht"] });
+  aendereAgent("standard", { ...holeAgent("standard")!, workflows: ["bericht"] });
   const { id } = await chat.neueAufgabe();
   chat.nimmNachrichtAn(id, "Starte den Bericht");
   await warteBis(() => status(id) === "bereit" && toolErgebnis !== "");
@@ -830,7 +828,7 @@ test("Probelauf: Was sonst erlaubt ist, braucht eine Freigabe – außer Tools, 
     entschieden.push(`lesen ${lesen.ausfuehren}, anlegen ${anlegen.ausfuehren}`);
     antworte(m, "ok");
   });
-  setzeRegel(db, "standard", "jira", standardTool, "erlauben");
+  setzeRegel("standard", "jira", standardTool, "erlauben");
   merkeTools(holeServer("jira")!, [
     { name: "ticket_lesen", beschreibung: "", nurLesend: true },
     { name: "seite_anlegen", beschreibung: "", nurLesend: false },

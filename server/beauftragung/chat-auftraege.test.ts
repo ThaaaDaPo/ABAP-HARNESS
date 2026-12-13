@@ -4,12 +4,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AgentDaten } from "../../gemeinsam/typen.ts";
-import { legeAgentAn } from "../datenbank/agenten.ts";
+import { legeAgentAn } from "../agenten/agenten-ordner.ts";
 import { holeAuftraegeDesChats, holeChats, holeChatsMitUnterChats } from "../datenbank/aufgaben.ts";
 import { holeEreignisse } from "../datenbank/ereignisse.ts";
 import { summeDerAufgabe } from "../datenbank/verbrauch.ts";
 import { holeEintraegeDerAufgabe, holeWorkflowEintraege } from "../datenbank/postfach.ts";
-import { setzeRegel, standardTool } from "../datenbank/tool-regeln.ts";
+import { setzeRegel, standardTool } from "../agenten/tool-regeln.ts";
 import { aufbauen, warteBis, type Verhalten } from "../testhilfe.ts";
 import { ablaufDesChats } from "../ablauf/chat-ablauf.ts";
 import { ChatAuftraege } from "./chat-auftraege.ts";
@@ -17,17 +17,17 @@ import { ChatAuftraege } from "./chat-auftraege.ts";
 const seite = { server: "jira", tool: "seite_anlegen" };
 
 function agent(name: string, mehr: Partial<AgentDaten> = {}): AgentDaten {
-  return { name, auftrag: `Ich bin ${name}.`, modellWahl: { modell: "", denkaufwand: "", kontext: "standard" }, mcpServer: ["jira"], instructions: [], skills: [], workflows: [], beauftragt: [], maxAuftraege: 12, projektTools: [], ...mehr };
+  return { name, beschreibung: "", auftrag: `Ich bin ${name}.`, modellWahl: { modell: "", denkaufwand: "", kontext: "standard" }, mcpServer: ["jira"], instructions: [], skills: [], workflows: [], beauftragt: [], maxAuftraege: 12, projektTools: [], ...mehr };
 }
 
 function mitOrchestrator(verhalten: Verhalten) {
   const umgebung = aufbauen(verhalten);
   new ChatAuftraege(umgebung.db, umgebung.chat);
-  legeAgentAn(umgebung.db, agent("Entwickler"), "entwickler");
-  legeAgentAn(umgebung.db, agent("Leitung", { mcpServer: [], beauftragt: ["entwickler", "unter"], maxAuftraege: 2 }), "leitung");
+  legeAgentAn(agent("Entwickler"), "entwickler");
+  legeAgentAn(agent("Leitung", { mcpServer: [], beauftragt: ["entwickler", "unter"], maxAuftraege: 2 }), "leitung");
   // Selbst ein Orchestrator – beauftragt weiter (E-117); die Leitung über ihm nicht (Kreis)
-  legeAgentAn(umgebung.db, agent("Unterleitung", { mcpServer: [], beauftragt: ["entwickler", "leitung"] }), "unter");
-  setzeRegel(umgebung.db, "entwickler", "jira", standardTool, "freigabe");
+  legeAgentAn(agent("Unterleitung", { mcpServer: [], beauftragt: ["entwickler", "leitung"] }), "unter");
+  setzeRegel("entwickler", "jira", standardTool, "freigabe");
   const offene = (chatId: string) => holeEintraegeDerAufgabe(umgebung.db, chatId).filter((e) => e.status === "offen");
   return { ...umgebung, offene };
 }
@@ -90,7 +90,7 @@ test("Orchestrator im Chat: beauftragt Agenten, deren Freigaben erscheinen im Ch
 
   // Neue Nachricht: Die Höchstzahl gilt wieder von vorn
   antworten.length = 0;
-  setzeRegel(db, "entwickler", "jira", standardTool, "erlauben");
+  setzeRegel("entwickler", "jira", standardTool, "erlauben");
   chat.nimmNachrichtAn(leitungsChat.id, "Und noch eine Seite.");
   await warteBis(() => antworten.length === 3);
   assert.match(antworten[0], /Auftrag #1/);

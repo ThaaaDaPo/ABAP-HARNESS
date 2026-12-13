@@ -3,29 +3,17 @@
 // Umbenennen und Löschen ziehen die Zuordnung bei den Agenten mit. Dazu die Dateien im Skill (scripts/,
 // references/, assets/ …) sowie Import und Export einzeln.
 import path from "node:path";
-import { Router, type Response } from "express";
+import { Router } from "express";
 import type { InstructionsUebersicht } from "../../gemeinsam/typen.ts";
 import type { ChatDienst } from "../chat/chat-dienst.ts";
-import { ersetzeZuordnung, holeAlleAgenten } from "../datenbank/agenten.ts";
-import type { Datenbank } from "../datenbank/datenbank.ts";
+import { ersetzeZuordnung, holeAlleAgenten } from "../agenten/agenten-ordner.ts";
 import { Fehler } from "../fehler.ts";
 import { exportiereSkill, importiere } from "../instructions/austausch.ts";
 import * as ordner from "../instructions/instructions-ordner.ts";
 import * as skillDateien from "../instructions/skill-dateien.ts";
+import { base64, sendeDatei } from "./herunterladen.ts";
 
-/** Datei zum Herunterladen; der Name auch mit Umlauten (RFC 5987) */
-function sendeDatei(antwort: Response, dateiname: string, daten: Buffer | string, typ: string): void {
-  antwort.setHeader("Content-Type", typ);
-  antwort.setHeader("Content-Disposition", `attachment; filename="${dateiname.replace(/[^\x20-\x7e]|"/g, "_")}"; filename*=UTF-8''${encodeURIComponent(dateiname)}`);
-  antwort.send(daten);
-}
-
-function base64(wert: unknown): Buffer {
-  if (typeof wert !== "string") throw new Fehler(400, "Inhalt der Datei fehlt.");
-  return Buffer.from(wert, "base64");
-}
-
-export function routenInstructions(db: Datenbank, chat: ChatDienst, instructionsOrdner: string): Router {
+export function routenInstructions(chat: ChatDienst, instructionsOrdner: string): Router {
   const router = Router();
 
   function uebersicht(): InstructionsUebersicht {
@@ -35,7 +23,7 @@ export function routenInstructions(db: Datenbank, chat: ChatDienst, instructions
     } catch (fehler) {
       return { ordner: instructionsOrdner, fehler: (fehler as Error).message, instructions: [], skills: [] };
     }
-    const agenten = holeAlleAgenten(db);
+    const agenten = holeAlleAgenten();
     const namen = (liste: (a: (typeof agenten)[number]) => string[], pfad: string) =>
       agenten.filter((a) => liste(a).includes(pfad)).map((a) => a.name);
     return {
@@ -82,7 +70,7 @@ export function routenInstructions(db: Datenbank, chat: ChatDienst, instructions
     const name = String(anfrage.body?.name ?? "").trim();
     const skill = anfrage.body?.art === "skill";
     const neu = skill ? ordner.benenneSkillUm(instructionsOrdner, pfad, name) : ordner.benenneInstructionUm(instructionsOrdner, pfad, name);
-    ersetzeZuordnung(db, skill ? "skills" : "instructions", pfad, neu);
+    ersetzeZuordnung(skill ? "skills" : "instructions", pfad, neu);
     await chat.konfigurationGeaendert();
     antwort.json({ pfad: skill ? `${neu}/SKILL.md` : neu, uebersicht: uebersicht() });
   });
@@ -92,7 +80,7 @@ export function routenInstructions(db: Datenbank, chat: ChatDienst, instructions
     const skill = anfrage.body?.art === "skill";
     if (skill) ordner.loescheSkill(instructionsOrdner, pfad);
     else ordner.loescheInstruction(instructionsOrdner, pfad);
-    ersetzeZuordnung(db, skill ? "skills" : "instructions", pfad, null);
+    ersetzeZuordnung(skill ? "skills" : "instructions", pfad, null);
     await chat.konfigurationGeaendert();
     antwort.json(uebersicht());
   });

@@ -56,6 +56,11 @@ Runden 1–3 und die Freigabe sind erledigt (E-06 bis E-39).
   pausiert nach dem Lauf (V-68), Orchestratoren dürfen im Lauf beauftragen (V-72). Klärt sich mit der
   Abnahme ([16-geplante-aufgaben](16-geplante-aufgaben.md)).
 
+- **A1 – Agenten als Dateien, Vorschläge V-90 bis V-98** (06-entscheidungen) bestätigen oder ändern. Dazu am
+  Firmenrechner: Liest Copilot in Eclipse eine hier exportierte `.agent.md` (unter `.github/agents/` im
+  Projekt)? Erkennt es `model:` mit der Modell-ID, oder braucht es den Anzeigenamen (V-92)? Stören die
+  zusätzlichen Schlüssel dieser App? Klärt sich mit der Abnahme ([18-agenten-als-dateien](18-agenten-als-dateien.md)).
+
 ## Zurückgestellt
 
 - Transporte und Arbeiten außerhalb `$TMP`: nach Abstimmung im Unternehmen (E-13, E-28); vorerst

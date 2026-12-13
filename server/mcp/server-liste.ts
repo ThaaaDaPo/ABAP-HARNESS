@@ -7,7 +7,7 @@ import fs from "node:fs";
 import type { McpServerDaten, McpTool } from "../../gemeinsam/typen.ts";
 import { leseDateiText, werteAus } from "./mcp-datei.ts";
 
-/** Ein Server, wie die App ihn kennt – ohne Regeln (die stehen je Agent in der Datenbank). */
+/** Ein Server, wie die App ihn kennt – ohne Regeln (die stehen in der Datei des Agenten, E-146). */
 export interface EingetragenerServer extends McpServerDaten {
   tools: McpTool[];
   toolsGelesenAm: string | null;

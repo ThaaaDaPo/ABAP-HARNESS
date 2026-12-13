@@ -3,7 +3,7 @@
 // ist (.js/.mjs mit Node, .ps1 mit PowerShell).
 //
 // Es gilt eine Regel wie bei MCP-Tools (Agenten-Seite → Regeln, voreingestellt „Freigabe nötig“). Sie steht
-// in tool_regeln unter dem Server-Schlüssel „skills“ – den darf kein eigener MCP-Server tragen. Die
+// in der Agenten-Datei unter dem Server-Schlüssel „skills“ (regeln: skills/skript_ausfuehren) – den darf kein eigener MCP-Server tragen. Die
 // Freigabe-Karte zeigt Skill, Skript, Argumente und den Quelltext; ausgeführt wird nur genau dieser
 // Quelltext – hat sich das Skript seitdem geändert, läuft es nicht.
 import fs from "node:fs";

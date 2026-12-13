@@ -5,7 +5,7 @@
 // echten Jira-Stellvertreter-Prozess. Läuft ohne Copilot: npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { setzeRegel } from "../datenbank/tool-regeln.ts";
+import { setzeRegel } from "../agenten/tool-regeln.ts";
 import * as warteschlange from "../datenbank/warteschlange.ts";
 import { leseFragen } from "./plattform-tools.ts";
 import { aufbauen, warteBis, type Verhalten } from "../testhilfe.ts";
@@ -174,7 +174,7 @@ test("Freigabe wird abgelehnt, wenn das Tool inzwischen verboten ist", async () 
   const { id } = await chat.neueAufgabe();
   chat.nimmNachrichtAn(id, "Lege die Seite an");
   await warteBis(() => status(id) === "wartet");
-  setzeRegel(db, "standard", "jira", "seite_anlegen", "verbieten");
+  setzeRegel("standard", "jira", "seite_anlegen", "verbieten");
   await assert.rejects(postfach.freigeben(1), /inzwischen verboten/);
   assert.equal(postfach.alle()[0].status, "offen");
 });
@@ -209,7 +209,7 @@ test("Chat-Einträge gehören nicht ins Postfach, Meldungen aus Chats gelten als
   const { db, chat, postfach, status } = aufbauen((_text, { gateway }) => {
     gateway.nachAufruf({ server: "jira", tool: "ticket_verschieben" }, {}, "verschoben");
   });
-  setzeRegel(db, "standard", "jira", "ticket_verschieben", "melden");
+  setzeRegel("standard", "jira", "ticket_verschieben", "melden");
   const { id } = await chat.neueAufgabe();
   chat.nimmNachrichtAn(id, "los");
   await warteBis(() => status(id) === "bereit");

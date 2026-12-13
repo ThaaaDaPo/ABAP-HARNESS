@@ -20,7 +20,7 @@
 // wie immer unter der Antwort und in den Aufträgen.
 import { randomUUID } from "node:crypto";
 import type { ChatDienst, ChatErgaenzung, SitzungsVorgaben } from "../chat/chat-dienst.ts";
-import { holeAgent } from "../datenbank/agenten.ts";
+import { holeAgent } from "../agenten/agenten-ordner.ts";
 import { holeAufgabe, holeAuftraegeDesChats, legeAuftragAn, type AufgabeIntern } from "../datenbank/aufgaben.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import type { PlattformTool } from "../postfach/plattform-tools.ts";
@@ -111,7 +111,7 @@ export class ChatAuftraege implements ChatErgaenzung {
     if (this.chat.istBeschaeftigt(chatId)) {
       throw new Error("Der Agent des Chats arbeitet gerade. Warte, bis er fertig ist (du bekommst eine Meldung), oder gib es ihm mit an_agent_geben.");
     }
-    const sprache = holeAgent(this.db, "sprache");
+    const sprache = holeAgent("sprache");
     this.chat.melde(chatId, { art: "nutzer_nachricht", text: `Auftrag an ${agent.name}: ${auftrag}`, quelle: "sprache" });
     return this.erledige({ chatId, aufgabeId: chatId, name: sprache?.name ?? "Sprachassistent", kette: ["sprache"] }, agent, auftrag, nr);
   }
@@ -119,9 +119,9 @@ export class ChatAuftraege implements ChatErgaenzung {
   private orchestratorDes(aufgabe: AufgabeIntern): { name: string; max: number; agenten: BeauftragbarerAgent[] } | null {
     // Auch im Lauf einer geplanten Aufgabe: Ein Prompt kann so mehrere Agenten organisieren
     if (aufgabe.herkunft !== "chat" && aufgabe.herkunft !== "auftrag" && aufgabe.herkunft !== "geplant") return null;
-    const agent = holeAgent(this.db, aufgabe.agentId);
+    const agent = holeAgent(aufgabe.agentId);
     if (!agent || !istOrchestrator(agent)) return null;
-    const agenten = beauftragbareAgenten(this.db, agent);
+    const agenten = beauftragbareAgenten(agent);
     return agenten.length > 0 ? { name: agent.name, max: agent.maxAuftraege, agenten } : null;
   }
 

@@ -2,9 +2,8 @@
 import path from "node:path";
 import type { McpServerDaten, McpUebersicht, ToolRegel } from "../../gemeinsam/typen.ts";
 import { setzeWorkspaceEin } from "../arbeitsordner/arbeitsordner.ts";
-import { holeAlleAgenten } from "../datenbank/agenten.ts";
-import type { Datenbank } from "../datenbank/datenbank.ts";
-import * as regeln from "../datenbank/tool-regeln.ts";
+import { holeAlleAgenten } from "../agenten/agenten-ordner.ts";
+import * as regeln from "../agenten/tool-regeln.ts";
 import { projektOrdner } from "../einstellungen.ts";
 import { Fehler } from "../fehler.ts";
 import { skriptServer } from "../instructions/skript-werkzeug.ts";
@@ -13,8 +12,8 @@ import { McpVerbindung, type StartAngaben } from "./mcp-verbindung.ts";
 import * as liste from "./server-liste.ts";
 
 /** Alles, was die MCP-Seite zeigt: die Datei und alle Server mit den Agenten, die sie benutzen. */
-export function holeUebersicht(db: Datenbank): McpUebersicht {
-  const alleAgenten = holeAlleAgenten(db);
+export function holeUebersicht(): McpUebersicht {
+  const alleAgenten = holeAlleAgenten();
   return {
     datei: liste.mcpDatei(),
     text: leseDateiText(liste.mcpDatei()),
@@ -81,13 +80,13 @@ export async function leseTools(schluessel: string, workspaceOrdner: string): Pr
 }
 
 /** Setzt die Regel eines Agenten für ein Tool oder (tool = "*") die Standardregel. "standard" entfernt die eigene Regel. */
-export function setzeRegel(db: Datenbank, agentId: string, server: string, tool: string, regel: ToolRegel | "standard"): void {
+export function setzeRegel(agentId: string, server: string, tool: string, regel: ToolRegel | "standard"): void {
   // „skills“ ist kein MCP-Server, sondern die Regel für skript_ausfuehren
   if (!liste.holeServer(server) && server !== skriptServer) throw new Fehler(404, "Server nicht gefunden");
   if (regel === "standard") {
     if (tool === regeln.standardTool) throw new Fehler(400, "Die Standardregel braucht einen Wert.");
-    regeln.entferneRegel(db, agentId, server, tool);
+    regeln.entferneRegel(agentId, server, tool);
   } else {
-    regeln.setzeRegel(db, agentId, server, tool, regel);
+    regeln.setzeRegel(agentId, server, tool, regel);
   }
 }

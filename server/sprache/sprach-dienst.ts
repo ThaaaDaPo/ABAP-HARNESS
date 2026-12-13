@@ -9,7 +9,7 @@ import path from "node:path";
 import type { AufgabenStatus, Ereignis, Pruefung, SprachAgentInfo, SprachEreignis, SprachStatus } from "../../gemeinsam/typen.ts";
 import type { ChatAuftraege } from "../beauftragung/chat-auftraege.ts";
 import type { ChatDienst } from "../chat/chat-dienst.ts";
-import { aendereAgent, holeAgent } from "../datenbank/agenten.ts";
+import { aendereAgent, holeAgent } from "../agenten/agenten-ordner.ts";
 import * as aufgaben from "../datenbank/aufgaben.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import { speichereVerbrauch } from "../datenbank/verbrauch.ts";
@@ -101,7 +101,7 @@ export class SprachDienst {
       bereit: modelle.every((m) => m.zustand === "vorhanden") && !this.ladeFehler,
       fehler: this.ladeFehler,
       modellOrdner: this.modellOrdner,
-      agent: holeAgent(this.db, sprachAgentId)!,
+      agent: holeAgent(sprachAgentId)!,
     };
   }
 
@@ -258,9 +258,9 @@ export class SprachDienst {
   private async schlageModellVor(): Promise<string | null> {
     const bekannt = this.db.prepare(`SELECT 1 FROM app_einstellungen WHERE schluessel = ?`).get(modellVorgeschlagen);
     if (bekannt) return null;
-    const agent = holeAgent(this.db, sprachAgentId)!;
+    const agent = holeAgent(sprachAgentId)!;
     const wahl = agent.modellWahl.modell ? null : schnellesModell(await this.laufzeit.modelle().catch(() => []));
-    if (wahl) aendereAgent(this.db, agent.id, { ...agent, modellWahl: wahl });
+    if (wahl) aendereAgent(agent.id, { ...agent, modellWahl: wahl });
     this.db.prepare(`INSERT INTO app_einstellungen (schluessel, wert) VALUES (?, 'true')`).run(modellVorgeschlagen);
     return wahl?.modell ?? null;
   }
@@ -309,11 +309,11 @@ export class SprachDienst {
   }
 
   private sitzungsEinstellungen(id: string, eintrag: GespraechsEintrag): SitzungsEinstellungen {
-    const agent = holeAgent(this.db, sprachAgentId)!;
+    const agent = holeAgent(sprachAgentId)!;
     const wahl = agent.modellWahl;
     const kontext = { db: this.db, agentId: agent.id, aufgabeId: `sprache-${id}`, melde: () => {} };
     const chat = aufgaben.holeAufgabe(this.db, eintrag.aufgabeId);
-    const chatAgent = chat ? holeAgent(this.db, chat.agentId) : null;
+    const chatAgent = chat ? holeAgent(chat.agentId) : null;
     const werkzeuge = erstelleSprachWerkzeuge({
       db: this.db,
       chat: this.chat,

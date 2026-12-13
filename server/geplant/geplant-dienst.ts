@@ -15,7 +15,7 @@ import type { AufgabenStatus, ModellWahl } from "../../gemeinsam/typen.ts";
 import { AufbauFehler, normalisiereZeitplan } from "../../gemeinsam/workflow/pruefen.ts";
 import type { ChatDienst, ChatErgaenzung, VorNachricht } from "../chat/chat-dienst.ts";
 import { meldeUebersicht } from "../chat/live-verteiler.ts";
-import { holeAgent } from "../datenbank/agenten.ts";
+import { holeAgent } from "../agenten/agenten-ordner.ts";
 import { holeAufgabe, legeGeplantenLaufAn, setzeProjekt, type AufgabeIntern } from "../datenbank/aufgaben.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import { holeEreignisse } from "../datenbank/ereignisse.ts";
@@ -139,7 +139,7 @@ export class GeplantDienst implements ChatErgaenzung {
     if (geplante.hatOffenenLauf(this.db, id)) {
       throw new Fehler(409, "Der letzte Lauf arbeitet noch oder wartet auf eine Freigabe im Postfach.");
     }
-    if (!holeAgent(this.db, g.agentId)) throw new Fehler(409, `Den Agenten „${g.agentId}“ gibt es nicht mehr. Bitte die Aufgabe bearbeiten.`);
+    if (!holeAgent(g.agentId)) throw new Fehler(409, `Den Agenten „${g.agentId}“ gibt es nicht mehr. Bitte die Aufgabe bearbeiten.`);
 
     const zeit = new Date().toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
     const lauf = legeGeplantenLaufAn(this.db, `${g.name} · ${zeit}`, g.agentId, g.modellWahl);
@@ -245,7 +245,7 @@ export class GeplantDienst implements ChatErgaenzung {
     if (name.length > 80) throw new Fehler(400, "Der Name ist zu lang (höchstens 80 Zeichen).");
     if (!prompt) throw new Fehler(400, "Bitte den Prompt angeben – was der Agent tun soll.");
     // Der Sprachassistent redet nur und hat keine Tools – für Aufgaben ohne Gespräch taugt er nicht
-    if (!holeAgent(this.db, agentId) || agentId === sprachAgentId) throw new Fehler(400, "Bitte einen Agenten wählen.");
+    if (!holeAgent(agentId) || agentId === sprachAgentId) throw new Fehler(400, "Bitte einen Agenten wählen.");
 
     const modellWahl: ModellWahl = {
       modell: String(r.modellWahl?.modell ?? ""),

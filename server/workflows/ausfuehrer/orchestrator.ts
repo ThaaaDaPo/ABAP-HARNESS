@@ -32,7 +32,7 @@ import {
   orchestratorText,
   type BeauftragbarerAgent,
 } from "../../beauftragung/beauftragung.ts";
-import { holeAgent } from "../../datenbank/agenten.ts";
+import { holeAgent } from "../../agenten/agenten-ordner.ts";
 import * as laeufe from "../../datenbank/workflow-laeufe.ts";
 import { ergebnisAnweisung, fuehreAufgabeAus } from "./aufgabe.ts";
 import { alsDaten, bilderIn, datenAbschnitt, datenHinweis, KnotenFehler, LaufAbbruch, type DatenTeil, type SchrittKontext, type StapelElement } from "./gemeinsam.ts";
@@ -61,7 +61,7 @@ export function orchestratorNachricht(
 export async function orchestratorAusfuehren(knoten: KnotenVon<"orchestrator">, k: SchrittKontext, daten: DatenTeil[], element?: StapelElement): Promise<unknown> {
   const c = knoten.konfiguration;
   const { db } = k.umgebung;
-  const orchestrator = holeAgent(db, c.agentId);
+  const orchestrator = holeAgent(c.agentId);
   if (!orchestrator) throw new KnotenFehler("technisch", `Den Agenten „${c.agentId}“ gibt es nicht.`);
   if (!istOrchestrator(orchestrator)) throw new KnotenFehler("technisch", `„${orchestrator.name}“ darf keine anderen Agenten beauftragen (Agenten-Seite).`);
   const oben = beauftragung(orchestrator, k.schluessel, element ? 2 : 1, [orchestrator.id]);
@@ -86,8 +86,8 @@ export async function orchestratorAusfuehren(knoten: KnotenVon<"orchestrator">, 
    * von oben bis zu ihm – sie stehen nicht zur Wahl.
    */
   function beauftragung(auftraggeber: Agent, basis: string, ebene: number, kette: string[]) {
-    const agenten = beauftragbareAgenten(db, auftraggeber, kette);
-    const nameVon = (id: string) => agenten.find((a) => a.id === id)?.name ?? holeAgent(db, id)?.name ?? id;
+    const agenten = beauftragbareAgenten(auftraggeber, kette);
+    const nameVon = (id: string) => agenten.find((a) => a.id === id)?.name ?? holeAgent(id)?.name ?? id;
 
     /** Führt einen Auftrag aus (neu oder fortgesetzt) und liefert den Text für den Auftraggeber. */
     async function erledige(zeile: { schluessel: string; nr: number; agentId: string; auftrag: string }, vorher: LaufSchritt | null): Promise<string> {
@@ -107,7 +107,7 @@ export async function orchestratorAusfuehren(knoten: KnotenVon<"orchestrator">, 
       const frueher = laeufe.holeAuftraege(db, k.lauf.nr, basis).filter((a) => a.schluessel !== zeile.schluessel && (a.eingabe as { agent?: string })?.agent === zeile.agentId && a.aufgabeId);
       const weiterIn = frueher.map((a) => a.aufgabeId!).findLast((id) => !k.umgebung.chat.istBeschaeftigt(id));
       // Ist der Beauftragte selbst Orchestrator, beauftragt er weiter – eine Ebene tiefer
-      const beauftragter = holeAgent(db, zeile.agentId);
+      const beauftragter = holeAgent(zeile.agentId);
       const unter = beauftragter && istOrchestrator(beauftragter) ? beauftragung(beauftragter, zeile.schluessel, ebene + 1, [...kette, beauftragter.id]) : null;
       const mitUnter = unter && unter.agenten.length > 0 ? unter : null;
       try {

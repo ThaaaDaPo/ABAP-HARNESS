@@ -4,17 +4,17 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { aendereAgent, holeAgent, standardAgentId } from "../datenbank/agenten.ts";
+import { aendereAgent, holeAgent, standardAgentId } from "../agenten/agenten-ordner.ts";
 import { holeAufgabe } from "../datenbank/aufgaben.ts";
 import { holeEreignisse } from "../datenbank/ereignisse.ts";
-import { regelFuer, setzeRegel } from "../datenbank/tool-regeln.ts";
+import { regelFuer, setzeRegel } from "../agenten/tool-regeln.ts";
 import { summeDerAufgabe, verbrauchsUebersicht } from "../datenbank/verbrauch.ts";
 import { aufbauen, warteBis } from "../testhilfe.ts";
 import { kopiere, legeNeuenAn, loesche, pruefeEingabe } from "./agenten-dienst.ts";
 
 test("Agent im laufenden Chat wechseln: nächste Nachricht mit Auftrag und Servern des neuen Agenten, Modell des Chats", async () => {
   const { db, chat, sitzungsStarts, status } = aufbauen();
-  const anderer = legeNeuenAn(db, {
+  const anderer = legeNeuenAn({
     name: "Doku-Agent",
     auftrag: "Du schreibst Doku.",
     modellWahl: { modell: "gross", denkaufwand: "high", kontext: "standard" },
@@ -47,7 +47,7 @@ test("Agent im laufenden Chat wechseln: nächste Nachricht mit Auftrag und Serve
 
 test("Modell (E-115): im Chat die Wahl des Chats, vom Sprachassistenten übergeben das Modell des Agenten – sichtbar im Verlauf", async () => {
   const { db, chat, sitzungsStarts, status } = aufbauen();
-  const agent = legeNeuenAn(db, { modellWahl: { modell: "gross", denkaufwand: "high", kontext: "lang" } });
+  const agent = legeNeuenAn({ modellWahl: { modell: "gross", denkaufwand: "high", kontext: "lang" } });
   const { id } = await chat.neueAufgabe(agent.id);
   await chat.setzeModellWahl(id, { modell: "klein", denkaufwand: "", kontext: "standard" });
   chat.nimmNachrichtAn(id, "hallo");
@@ -71,7 +71,7 @@ test("Modell (E-115): im Chat die Wahl des Chats, vom Sprachassistenten übergeb
 test("Modell (E-115): neue Chats übernehmen die zuletzt gewählte Einstellung", async () => {
   const { db, chat } = aufbauen();
   // Noch nie gewählt: die des Standard-Agenten (bisheriges Verhalten)
-  aendereAgent(db, standardAgentId, { ...holeAgent(db, standardAgentId)!, modellWahl: { modell: "klein", denkaufwand: "", kontext: "standard" } });
+  aendereAgent(standardAgentId, { ...holeAgent(standardAgentId)!, modellWahl: { modell: "klein", denkaufwand: "", kontext: "standard" } });
   assert.equal((await chat.neueAufgabe()).modellWahl.modell, "klein");
 
   const erster = await chat.neueAufgabe();
@@ -92,7 +92,7 @@ test("Zugeordnete Instructions hängen am Auftrag, nicht zugeordnete Skills sind
     fs.mkdirSync(path.join(ordner, "skills", skill), { recursive: true });
     fs.writeFileSync(path.join(ordner, "skills", skill, "SKILL.md"), `---\nname: ${skill}-skill\n---\n`);
   }
-  const agent = legeNeuenAn(db, { auftrag: "Auftrag.", instructions: ["abap.instructions.md"], skills: ["skills/review"] });
+  const agent = legeNeuenAn({ auftrag: "Auftrag.", instructions: ["abap.instructions.md"], skills: ["skills/review"] });
 
   const { id } = await chat.neueAufgabe(agent.id);
   chat.nimmNachrichtAn(id, "hallo");
@@ -106,19 +106,19 @@ test("Zugeordnete Instructions hängen am Auftrag, nicht zugeordnete Skills sind
 
 test("Kopieren übernimmt Einstellungen und Regeln; Löschen gibt die Chats an den Standard-Agenten", async () => {
   const { db, chat } = aufbauen();
-  const vorlage = legeNeuenAn(db, { name: "Reviewer", auftrag: "Prüfe." });
-  setzeRegel(db, vorlage.id, "jira", "ticket_lesen", "erlauben");
+  const vorlage = legeNeuenAn({ name: "Reviewer", auftrag: "Prüfe." });
+  setzeRegel(vorlage.id, "jira", "ticket_lesen", "erlauben");
 
-  const kopie = kopiere(db, vorlage.id);
+  const kopie = kopiere(vorlage.id);
   assert.equal(kopie.name, "Reviewer (Kopie)");
   assert.equal(kopie.auftrag, "Prüfe.");
-  assert.equal(regelFuer(db, kopie.id, "jira", "ticket_lesen"), "erlauben");
+  assert.equal(regelFuer(kopie.id, "jira", "ticket_lesen"), "erlauben");
   // Neuer Agent ohne eigene Regeln: Freigabe nötig
-  assert.equal(regelFuer(db, kopie.id, "jira", "seite_anlegen"), "freigabe");
+  assert.equal(regelFuer(kopie.id, "jira", "seite_anlegen"), "freigabe");
 
   const { id } = await chat.neueAufgabe(kopie.id);
   loesche(db, kopie.id);
-  assert.equal(holeAgent(db, kopie.id), null);
+  assert.equal(holeAgent(kopie.id), null);
   assert.equal(holeAufgabe(db, id)?.agentId, standardAgentId);
   assert.throws(() => loesche(db, standardAgentId), /lässt sich nicht löschen/);
 });
@@ -162,17 +162,17 @@ test("Abbrechen hinterlässt einen Hinweis im Verlauf", async () => {
 
 test("Darf beauftragen: nur vorhandene Agenten, nie sich selbst, Höchstzahl 1 bis 50; Löschen nimmt den Agenten aus den Listen", () => {
   const { db } = aufbauen();
-  const helfer = legeNeuenAn(db, { name: "Helfer" });
-  const leitung = legeNeuenAn(db, { name: "Leitung" });
+  const helfer = legeNeuenAn({ name: "Helfer" });
+  const leitung = legeNeuenAn({ name: "Leitung" });
   const eingabe = (mehr: object) => ({ name: "Leitung", auftrag: "", mcpServer: [], ...mehr });
-  const daten = pruefeEingabe(db, eingabe({ beauftragt: [helfer.id, leitung.id, helfer.id], maxAuftraege: "5" }), leitung.id);
+  const daten = pruefeEingabe(eingabe({ beauftragt: [helfer.id, leitung.id, helfer.id], maxAuftraege: "5" }), leitung.id);
   assert.deepEqual(daten.beauftragt, [helfer.id], "ohne sich selbst und ohne Doppelte");
   assert.equal(daten.maxAuftraege, 5);
-  assert.equal(pruefeEingabe(db, eingabe({}), leitung.id).maxAuftraege, 12, "Vorgabe");
-  assert.throws(() => pruefeEingabe(db, eingabe({ beauftragt: ["gibtsnicht"] })), /Unbekannte Agenten: gibtsnicht/);
-  assert.throws(() => pruefeEingabe(db, eingabe({ maxAuftraege: 51 })), /1 bis 50/);
+  assert.equal(pruefeEingabe(eingabe({}), leitung.id).maxAuftraege, 12, "Vorgabe");
+  assert.throws(() => pruefeEingabe(eingabe({ beauftragt: ["gibtsnicht"] })), /Unbekannte Agenten: gibtsnicht/);
+  assert.throws(() => pruefeEingabe(eingabe({ maxAuftraege: 51 })), /1 bis 50/);
 
-  aendereAgent(db, leitung.id, daten);
+  aendereAgent(leitung.id, daten);
   loesche(db, helfer.id);
-  assert.deepEqual(holeAgent(db, leitung.id)?.beauftragt, []);
+  assert.deepEqual(holeAgent(leitung.id)?.beauftragt, []);
 });
