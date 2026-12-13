@@ -27,6 +27,7 @@ interface PostfachZeile {
   erstellt_am: string;
   erledigt_am: string | null;
   workflow_lauf: number | null;
+  geplant_id: string | null;
 }
 
 /** Diese Status heißen: David muss noch etwas tun. */
@@ -49,18 +50,22 @@ function ausZeile(zeile: PostfachZeile): PostfachEintrag {
     erstelltAm: zeile.erstellt_am,
     erledigtAm: zeile.erledigt_am,
     workflowLauf: zeile.workflow_lauf,
+    geplantId: zeile.geplant_id,
   };
 }
 
-const auswahl = `SELECT p.*, a.titel AS aufgabe_titel, a.workflow_lauf FROM postfach p JOIN aufgaben a ON a.id = p.aufgabe_id`;
+// geplant_id: Eintrag aus dem Lauf einer geplanten Aufgabe bzw. von einem Agenten, der darin beauftragt wurde
+const auswahl = `SELECT p.*, a.titel AS aufgabe_titel, a.workflow_lauf, g.geplant_id FROM postfach p JOIN aufgaben a ON a.id = p.aufgabe_id
+  LEFT JOIN geplante_laeufe g ON g.aufgabe_id IN (a.id, a.eltern_aufgabe)`;
 
 /**
  * Wo David einen Eintrag erledigt (E-52, E-68): Einträge aus Chats im Chat, ebenso die der Agenten, die
  * ein Orchestrator im Chat beauftragt hat, und die aus Workflows, die ein Agent im Chat gestartet hat.
- * Alles andere aus Workflows im Postfach.
+ * Alles andere aus Workflows und alles aus geplanten Aufgaben (dort ist David nicht dabei) im Postfach.
  */
-const imChatSql = `(a.herkunft IN ('chat', 'auftrag') OR EXISTS (
-    SELECT 1 FROM workflow_laeufe l JOIN aufgaben c ON c.id = l.chat_aufgabe_id WHERE l.nr = a.workflow_lauf))`;
+const imChatSql = `(a.herkunft = 'chat'
+  OR (a.herkunft = 'auftrag' AND NOT EXISTS (SELECT 1 FROM aufgaben e WHERE e.id = a.eltern_aufgabe AND e.herkunft = 'geplant'))
+  OR EXISTS (SELECT 1 FROM workflow_laeufe l JOIN aufgaben c ON c.id = l.chat_aufgabe_id WHERE l.nr = a.workflow_lauf AND c.herkunft != 'geplant'))`;
 
 /** Legt den Eintrag ab und gibt seine Nummer zurück. */
 export function legeAb(db: Datenbank, eintrag: NeuerEintrag): number {
@@ -95,7 +100,7 @@ export function holeAlleEintraege(db: Datenbank): PostfachEintrag[] {
   return (db.prepare(`${auswahl} ${reihenfolge}`).all() as unknown as PostfachZeile[]).map(ausZeile);
 }
 
-/** Was ins Postfach gehört: Einträge aus Workflows, die nicht aus einem Chat gestartet wurden (E-52, E-68). */
+/** Was ins Postfach gehört: Einträge aus Workflows, die nicht aus einem Chat gestartet wurden (E-52, E-68), und aus geplanten Aufgaben. */
 export function holeWorkflowEintraege(db: Datenbank): PostfachEintrag[] {
   return (db.prepare(`${auswahl} WHERE NOT ${imChatSql} ${reihenfolge}`).all() as unknown as PostfachZeile[]).map(ausZeile);
 }
@@ -116,6 +121,15 @@ export function holeEintraegeDerAufgabe(db: Datenbank, aufgabeId: string): Postf
 /** Alle Einträge eines Workflow-Laufs (seiner Agenten und Orchestratoren) – für die Lauf-Ansicht. */
 export function holeEintraegeDesLaufs(db: Datenbank, laufNr: number): PostfachEintrag[] {
   return (db.prepare(`${auswahl} WHERE a.workflow_lauf = ? ORDER BY p.nr`).all(laufNr) as unknown as PostfachZeile[]).map(ausZeile);
+}
+
+/** Offene Freigaben und Rückfragen eines Laufs einer geplanten Aufgabe, samt der darin beauftragten Agenten */
+export function zaehleOffeneDesLaufs(db: Datenbank, aufgabeId: string): number {
+  return (
+    db
+      .prepare(`SELECT COUNT(*) AS anzahl FROM postfach p JOIN aufgaben a ON a.id = p.aufgabe_id WHERE (a.id = ? OR a.eltern_aufgabe = ?) AND p.art != 'meldung' AND p.${offenSql}`)
+      .get(aufgabeId, aufgabeId) as { anzahl: number }
+  ).anzahl;
 }
 
 /** Offene Rückfragen der Aufgabe. Im Chat beantwortet David sie im normalen Eingabefeld. */

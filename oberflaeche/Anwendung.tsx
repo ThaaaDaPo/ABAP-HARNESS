@@ -6,11 +6,12 @@ import type { Projekt } from "../gemeinsam/projekt.ts";
 import type { Aufgabe, StatusAntwort } from "../gemeinsam/typen.ts";
 import * as api from "./api.ts";
 import { Navigation, type ListenBereich, type SeitenName } from "./komponenten/Navigation.tsx";
-import { benachrichtige } from "./live/benachrichtigung.ts";
+import { benachrichtige, benachrichtigeGeplant } from "./live/benachrichtigung.ts";
 import { useUebersicht } from "./live/useUebersicht.ts";
 import { AgentenSeite } from "./seiten/AgentenSeite.tsx";
 import { ChatSeite } from "./seiten/ChatSeite.tsx";
 import { EinrichtungSeite } from "./seiten/EinrichtungSeite.tsx";
+import { GeplantSeite } from "./seiten/GeplantSeite.tsx";
 import { InstructionsSeite } from "./seiten/InstructionsSeite.tsx";
 import { McpSeite } from "./seiten/McpSeite.tsx";
 import { PostfachSeite } from "./seiten/PostfachSeite.tsx";
@@ -37,6 +38,9 @@ export function Anwendung() {
   const [projekte, setProjekte] = useState<Projekt[]>([]);
   /** Die offene Projektseite; null auf der Seite „projekt“ = neues Projekt anlegen */
   const [projektId, setProjektId] = useState<string | null>(null);
+  /** Gewählte geplante Aufgabe und der darin geöffnete Lauf – hier, damit Postfach und Benachrichtigung hinspringen können */
+  const [geplantId, setGeplantId] = useState<string | null>(null);
+  const [geplanterLauf, setGeplanterLauf] = useState<string | null>(null);
 
   function waehleBereich(neu: ListenBereich) {
     setBereich(neu);
@@ -75,6 +79,10 @@ export function Anwendung() {
     zaehleLaeufe();
     if (ereignis) benachrichtige(ereignis, zeigeLauf);
   });
+  // Läufe geplanter Aufgaben: Benachrichtigung, wenn einer wartet oder fertig ist
+  useUebersicht("geplant_status", (ereignis) => {
+    if (ereignis) benachrichtigeGeplant(ereignis, zeigeGeplant);
+  });
 
   function zeigeChat(id: string | null) {
     setChatId(id);
@@ -93,6 +101,12 @@ export function Anwendung() {
   function zeigeLauf(nr: number) {
     setLaufNr(nr);
     setSeite("workflows");
+  }
+
+  function zeigeGeplant(id: string | null, lauf: string | null = null) {
+    setGeplantId(id);
+    setGeplanterLauf(lauf);
+    setSeite("geplant");
   }
 
   async function neuerChat() {
@@ -215,12 +229,23 @@ export function Anwendung() {
           />
         )}
         {seite === "workflows" && <WorkflowsSeite laufNr={laufNr} waehleLauf={setLaufNr} zeigeChat={zeigeChat} />}
+        {seite === "geplant" && (
+          <GeplantSeite
+            geplantId={geplantId}
+            laufId={geplanterLauf}
+            waehle={zeigeGeplant}
+            projekte={projekte}
+            zeigeProjekt={zeigeProjekt}
+            zeigeLauf={zeigeLauf}
+            zeigePostfach={() => setSeite("postfach")}
+          />
+        )}
         {seite === "agenten" && <AgentenSeite />}
         {seite === "instructions" && <InstructionsSeite />}
         {seite === "mcp" && <McpSeite />}
         {seite === "verbrauch" && <VerbrauchSeite />}
         {seite === "einrichtung" && <EinrichtungSeite />}
-        {seite === "postfach" && <PostfachSeite zeigeChat={zeigeChat} zeigeLauf={zeigeLauf} />}
+        {seite === "postfach" && <PostfachSeite zeigeChat={zeigeChat} zeigeLauf={zeigeLauf} zeigeGeplant={zeigeGeplant} />}
       </main>
     </div>
   );

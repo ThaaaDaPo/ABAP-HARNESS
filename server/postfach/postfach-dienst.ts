@@ -14,7 +14,7 @@ import { meldeUebersicht } from "../chat/live-verteiler.ts";
 import { standardAgentId } from "../datenbank/agenten.ts";
 import { holeAufgabe } from "../datenbank/aufgaben.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
-import { holeServer } from "../datenbank/mcp-server.ts";
+import { holeServer } from "../mcp/server-liste.ts";
 import * as postfach from "../datenbank/postfach.ts";
 import { laufStatus } from "../datenbank/workflow-laeufe.ts";
 import { Fehler } from "../fehler.ts";
@@ -57,7 +57,7 @@ export class PostfachDienst {
     const eintrag = this.holeOffenen(nr, ["freigabe"]);
     if (this.inAusfuehrung.has(nr)) throw new Fehler(409, `Vorschlag #${nr} wird schon ausgeführt.`);
 
-    const server = holeServer(this.db, eintrag.server);
+    const server = holeServer(eintrag.server);
     if (!server) throw new Fehler(409, `Der Server ${eintrag.server} ist nicht mehr eingetragen.`);
     // Hat David das Tool inzwischen verboten, gilt das auch für alte Vorschläge – nach den Regeln
     // des Agenten, der die Aufgabe gerade bearbeitet.
@@ -102,13 +102,28 @@ export class PostfachDienst {
     );
   }
 
-  /** Nicht ausführen und die Aufgabe abbrechen – ohne KI. */
+  /**
+   * Nicht ausführen und die Aufgabe abbrechen – ohne KI. Bei Läufen geplanter Aufgaben bricht nichts ab:
+   * Der Agent erfährt die Ablehnung und macht ohne diesen Schritt weiter – auch wenn er nach einem Neustart
+   * nicht mehr im Aufruf wartet.
+   */
   verwerfen(nr: number): void {
     const eintrag = this.holeOffenen(nr, ["freigabe", "rueckfrage"]);
     if (this.chat.entscheide(nr, { art: "verworfen" })) return;
     this.pruefeWorkflowWartet(eintrag);
     postfach.schliesseAb(this.db, nr, { status: "verworfen" });
     const was = eintrag.art === "freigabe" ? "Vorschlag" : "Rückfrage";
+    if (eintrag.geplantId !== null) {
+      this.hinweis(eintrag, `${was} #${nr} abgelehnt. Der Agent macht ohne diesen Schritt weiter, sobald er frei ist.`);
+      this.chat.setzeFortAusPostfach(
+        eintrag.aufgabeId,
+        eintrag.art === "freigabe"
+          ? `Vorschlag #${nr} (${laufzeitName(eintrag)}) wurde abgelehnt und NICHT ausgeführt. Wiederhole ihn nicht und suche keinen anderen Weg dafür. ` +
+              "Mach ohne diesen Schritt weiter und sage in deinem Ergebnis deutlich, dass er abgelehnt wurde."
+          : `Deine Rückfrage #${nr} wurde nicht beantwortet. Mach ohne Antwort weiter, soweit das sinnvoll ist, und nenne im Ergebnis, was offen bleibt.`,
+      );
+      return;
+    }
     this.hinweis(eintrag, `${was} #${nr} verworfen. Aufgabe abgebrochen.`);
     this.chat.aktualisiereStatus(eintrag.aufgabeId, "abgebrochen");
   }

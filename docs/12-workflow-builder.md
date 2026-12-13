@@ -230,7 +230,7 @@ server/workflows/
   agenten-werkzeuge.ts     workflow_starten / workflow_stand für Agenten
   workflow-ordner.ts       Dateien im Workflow-Ordner, alte Formate nie überschreiben
   beispiel.ts              die drei Beispiel-Workflows
-  zeitsteuerung.ts         Zeitplan (unverändert)
+  (zeitsteuerung.ts)       Zeitplan – seit 2026-12-13 unter server/zeitsteuerung/ (V-64)
 
 server/beauftragung/       Orchestrator als Fähigkeit von Agenten (Chat und Workflow)
   beauftragung.ts          wen er beauftragen darf, Tool agent_beauftragen, Texte

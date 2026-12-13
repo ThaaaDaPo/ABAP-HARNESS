@@ -13,8 +13,7 @@ import type {
   EinrichtungsBericht,
   HochgeladeneDatei,
   InstructionsUebersicht,
-  McpServer,
-  McpServerDaten,
+  McpUebersicht,
   ModellInfo,
   ModellWahl,
   PostfachEintrag,
@@ -36,6 +35,7 @@ import type {
 } from "../gemeinsam/workflow/typen.ts";
 
 import type { Projekt, ProjektAnsicht, ProjektDaten, WerkzeugBeschreibung } from "../gemeinsam/projekt.ts";
+import type { GeplanteAufgabe, GeplanteAufgabeDaten, GeplanterLauf } from "../gemeinsam/geplant.ts";
 
 async function anfrage<T>(pfad: string, optionen: RequestInit = {}): Promise<T> {
   const antwort = await fetch(`/api${pfad}`, {
@@ -81,19 +81,16 @@ export const brecheAb = (id: string) => anfrage(`/aufgaben/${id}/abbrechen`, { m
 /** Adresse für die Live-Ereignisse einer Aufgabe */
 export const liveAdresse = (id: string) => `/api/aufgaben/${id}/live`;
 
-// MCP-Server und Regeln. Jede Änderung liefert die vollständige, aktuelle Liste zurück.
+// MCP-Server: eingetragen in mcp.json. Jede Änderung liefert den vollständigen, aktuellen Stand zurück.
 
-export const holeMcpServer = () => anfrage<McpServer[]>("/mcp");
+export const holeMcpUebersicht = () => anfrage<McpUebersicht>("/mcp");
 
-export const legeMcpServerAn = (daten: McpServerDaten) =>
-  anfrage<McpServer[]>("/mcp", { method: "POST", body: JSON.stringify(daten) });
+/** Speichert den Text aus dem Editor als mcp.json – nur, wenn alles stimmt (sonst Fehler mit den Meldungen). */
+export const speichereMcpDatei = (text: string) => anfrage<McpUebersicht>("/mcp/datei", { method: "PUT", body: JSON.stringify({ text }) });
 
-export const aendereMcpServer = (daten: McpServerDaten) =>
-  anfrage<McpServer[]>(`/mcp/${daten.schluessel}`, { method: "PUT", body: JSON.stringify(daten) });
+export const leseMcpDateiNeu = () => anfrage<McpUebersicht>("/mcp/neu-einlesen", { method: "POST" });
 
-export const loescheMcpServer = (schluessel: string) => anfrage<McpServer[]>(`/mcp/${schluessel}`, { method: "DELETE" });
-
-export const leseMcpTools = (schluessel: string) => anfrage<McpServer[]>(`/mcp/${schluessel}/tools-lesen`, { method: "POST" });
+export const leseMcpTools = (schluessel: string) => anfrage<McpUebersicht>(`/mcp/${schluessel}/tools-lesen`, { method: "POST" });
 
 // ADT-MCP: Konfiguration und SSO-Anmeldung
 
@@ -307,3 +304,24 @@ export const loescheProjektDatei = (id: string, pfad: string) => anfrage(`/proje
 
 export const ladeQuellenHoch = (id: string, dateien: HochgeladeneDatei[]) =>
   anfrage(`/projekte/${id}/quellen`, { method: "POST", body: JSON.stringify({ dateien }) });
+
+// Geplante Aufgaben. Ein Lauf ist eine Aufgabe: Verlauf, Nachrichten, Abbrechen wie beim Chat.
+
+export const holeGeplante = () => anfrage<GeplanteAufgabe[]>("/geplant");
+
+export const legeGeplanteAn = (daten: GeplanteAufgabeDaten) => anfrage<GeplanteAufgabe>("/geplant", { method: "POST", body: JSON.stringify(daten) });
+
+export const aendereGeplante = (id: string, daten: GeplanteAufgabeDaten) =>
+  anfrage<GeplanteAufgabe>(`/geplant/${id}`, { method: "PUT", body: JSON.stringify(daten) });
+
+export const setzeGeplanteAktiv = (id: string, aktiv: boolean) =>
+  anfrage<GeplanteAufgabe>(`/geplant/${id}/aktiv`, { method: "PUT", body: JSON.stringify({ aktiv }) });
+
+export const loescheGeplante = (id: string) => anfrage(`/geplant/${id}`, { method: "DELETE" });
+
+/** „Jetzt ausführen“ – liefert die Aufgabe des neuen Laufs */
+export const fuehreGeplanteAus = (id: string) => anfrage<{ aufgabeId: string }>(`/geplant/${id}/ausfuehren`, { method: "POST" });
+
+export const holeGeplanteLaeufe = (id: string, anzahl?: number) => anfrage<GeplanterLauf[]>(`/geplant/${id}/laeufe${anzahl ? `?anzahl=${anzahl}` : ""}`);
+
+export const loescheGeplantenLauf = (aufgabeId: string) => anfrage(`/geplant/laeufe/${aufgabeId}`, { method: "DELETE" });

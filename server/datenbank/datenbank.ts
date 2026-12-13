@@ -27,21 +27,11 @@ export function oeffneDatenbank(datenOrdner: string): Datenbank {
 
     CREATE INDEX IF NOT EXISTS ereignisse_nach_aufgabe ON ereignisse(aufgabe_id, nr);
 
-    -- Eingetragene MCP-Server. argumente, umgebung und tools sind JSON.
-    CREATE TABLE IF NOT EXISTS mcp_server (
-      schluessel      TEXT PRIMARY KEY,
-      name            TEXT NOT NULL,
-      befehl          TEXT NOT NULL,
-      argumente       TEXT NOT NULL,
-      umgebung        TEXT NOT NULL,
-      arbeitsordner   TEXT NOT NULL,
-      tools           TEXT NOT NULL,
-      tools_gelesen_am TEXT,
-      lese_fehler     TEXT,
-      erstellt_am     TEXT NOT NULL
-    );
+    -- MCP-Server stehen seit 2026-12-13 in mcp.json, nicht mehr hier (E-139). Die alte Tabelle mcp_server
+    -- übernimmt und löscht server/mcp/uebernahme-aus-datenbank.ts beim Start.
 
-    -- Regeln des Tool-Gateways je Agent, Server und Tool. tool = '*' ist die Standardregel des Servers.
+    -- Regeln des Tool-Gateways je Agent, Server (Name aus mcp.json bzw. "adt") und Tool.
+    -- tool = '*' ist die Standardregel des Servers. Bleiben stehen, wenn ein Server aus mcp.json verschwindet.
     CREATE TABLE IF NOT EXISTS tool_regeln (
       agent_id  TEXT NOT NULL,
       server    TEXT NOT NULL,
@@ -74,7 +64,7 @@ export function oeffneDatenbank(datenOrdner: string): Datenbank {
       erstellt_am  TEXT NOT NULL
     );
 
-    -- Agenten (seit Schritt 4). mcp_server, instructions und skills sind JSON-Listen.
+    -- Agenten (seit Schritt 4). mcp_server (Namen der Server), instructions und skills sind JSON-Listen.
     -- Die Regeln je Tool stehen in tool_regeln (agent_id).
     CREATE TABLE IF NOT EXISTS agenten (
       id           TEXT PRIMARY KEY,
@@ -171,13 +161,35 @@ export function oeffneDatenbank(datenOrdner: string): Datenbank {
 
     -- Links je Projekt gab es nur einen Tag lang (E-127, ausgebaut mit E-131)
     DROP TABLE IF EXISTS projekt_links;
+
+    -- Geplante Aufgaben (seit 2026-12-13): ein Prompt, den ein Agent nach Zeitplan ausführt.
+    -- zeitplan ist JSON (GeplanterZeitplan); projekt_id leer = ohne Projekt.
+    CREATE TABLE IF NOT EXISTS geplante_aufgaben (
+      id          TEXT PRIMARY KEY,
+      name        TEXT NOT NULL,
+      prompt      TEXT NOT NULL,
+      agent_id    TEXT NOT NULL,
+      modell      TEXT NOT NULL,
+      denkaufwand TEXT NOT NULL,
+      kontext     TEXT NOT NULL,
+      projekt_id  TEXT,
+      zeitplan    TEXT NOT NULL,
+      aktiv       INTEGER NOT NULL,
+      hinweis     TEXT NOT NULL DEFAULT '',
+      erstellt_am TEXT NOT NULL
+    );
+
+    -- Je Ausführung einer geplanten Aufgabe eine Zeile. Der Lauf selbst ist eine Aufgabe mit Herkunft "geplant".
+    CREATE TABLE IF NOT EXISTS geplante_laeufe (
+      aufgabe_id   TEXT PRIMARY KEY,
+      geplant_id   TEXT NOT NULL,
+      ausloeser    TEXT NOT NULL,
+      gestartet_am TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS geplante_laeufe_nach_aufgabe ON geplante_laeufe(geplant_id, gestartet_am);
   `);
 
   // Seit Schritt 3. Bestehende Datenbanken (Firmenrechner) bekommen die Spalten nachgerüstet.
-  // MCP-Server über HTTP oder SSE (seit 2026-12-07); bisherige Server sind stdio
-  ergaenzeSpalte(db, "mcp_server", "art", "TEXT NOT NULL DEFAULT 'stdio'");
-  ergaenzeSpalte(db, "mcp_server", "url", "TEXT NOT NULL DEFAULT ''");
-  ergaenzeSpalte(db, "mcp_server", "kopfzeilen", "TEXT NOT NULL DEFAULT '{}'");
   // Bilder, die mit einer eingereihten Nachricht ans Modell gehen (seit 2026-12-07, JSON-Liste absoluter Pfade)
   ergaenzeSpalte(db, "warteschlange", "bilder", "TEXT NOT NULL DEFAULT '[]'");
   // Woher die Nachricht kommt: '' = von David im Chat, 'sprache' = vom Sprachassistenten (bestimmt das Modell, E-115)
@@ -195,8 +207,6 @@ export function oeffneDatenbank(datenOrdner: string): Datenbank {
   ergaenzeSpalte(db, "aufgaben", "herkunft", "TEXT NOT NULL DEFAULT 'chat'");
   // Agent je Chat (seit Schritt 4). Bestehende Chats gehören dem Agenten, der aus einstellungen.json entsteht.
   ergaenzeSpalte(db, "aufgaben", "agent_id", "TEXT NOT NULL DEFAULT 'standard'");
-  // Eingebaute MCP-Server (ADT): Startbefehl setzt die App, eingestellt wird über ein eigenes Formular.
-  ergaenzeSpalte(db, "mcp_server", "eingebaut", "INTEGER NOT NULL DEFAULT 0");
   // Was der Agent mit der nächsten Nachricht erfahren soll, z. B. dass David eine ADT-Änderung
   // rückgängig gemacht hat (seit Phase 3). Leer = nichts.
   ergaenzeSpalte(db, "aufgaben", "hinweis_fuer_agent", "TEXT NOT NULL DEFAULT ''");

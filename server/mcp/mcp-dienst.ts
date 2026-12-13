@@ -1,28 +1,28 @@
-// Verwaltung der MCP-Server: eintragen, ändern, Tools auslesen, Regeln setzen.
+// Verwaltung der MCP-Server: mcp.json speichern und einlesen, Tools auslesen, Regeln setzen.
 import path from "node:path";
-import type { McpArt, McpServer, McpServerDaten, ToolRegel } from "../../gemeinsam/typen.ts";
+import type { McpServerDaten, McpUebersicht, ToolRegel } from "../../gemeinsam/typen.ts";
 import { setzeWorkspaceEin } from "../arbeitsordner/arbeitsordner.ts";
 import { holeAlleAgenten } from "../datenbank/agenten.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
-import * as gespeichert from "../datenbank/mcp-server.ts";
 import * as regeln from "../datenbank/tool-regeln.ts";
 import { projektOrdner } from "../einstellungen.ts";
 import { Fehler } from "../fehler.ts";
+import { leseDateiText, speichereDatei } from "./mcp-datei.ts";
 import { McpVerbindung, type StartAngaben } from "./mcp-verbindung.ts";
+import * as liste from "./server-liste.ts";
 
-/**
- * Kein Bindestrich erlaubt: Copilot nennt die Tools "<schlüssel>-<tool>", und das Gateway
- * trennt am ersten Bindestrich. Kurz und klein, weil der Schlüssel in jedem Tool-Namen steht.
- */
-const schluesselMuster = /^[a-z][a-z0-9_]{0,29}$/;
-
-/** Alle Server mit den Agenten, die sie benutzen – so, wie die MCP-Seite sie braucht. */
-export function holeServerUebersicht(db: Datenbank): McpServer[] {
+/** Alles, was die MCP-Seite zeigt: die Datei und alle Server mit den Agenten, die sie benutzen. */
+export function holeUebersicht(db: Datenbank): McpUebersicht {
   const alleAgenten = holeAlleAgenten(db);
-  return gespeichert.holeAlleServer(db).map((server) => ({
-    ...server,
-    agenten: alleAgenten.filter((a) => a.mcpServer.includes(server.schluessel)).map((a) => a.name),
-  }));
+  return {
+    datei: liste.mcpDatei(),
+    text: leseDateiText(liste.mcpDatei()),
+    meldungen: liste.holeDateiMeldungen(),
+    server: liste.holeAlleServer().map((server) => ({
+      ...server,
+      agenten: alleAgenten.filter((a) => a.mcpServer.includes(server.schluessel)).map((a) => a.name),
+    })),
+  };
 }
 
 /**
@@ -42,68 +42,38 @@ export function startAngaben(server: McpServerDaten, workspaceOrdner: string): S
   };
 }
 
-const arten: McpArt[] = ["stdio", "http", "sse"];
-
-/** "NAME=wert"-Paare aus dem Formular als saubere Liste */
-const alsTexte = (roh: unknown): Record<string, string> => Object.fromEntries(Object.entries(roh ?? {}).map(([k, v]) => [String(k).trim(), String(v)]));
-
-/** Prüft, was aus dem Formular kommt, und macht daraus saubere Serverdaten. */
-export function pruefeEingabe(roh: any): McpServerDaten {
-  const art: McpArt = arten.includes(roh?.art) ? roh.art : "stdio";
-  const daten: McpServerDaten = {
-    schluessel: String(roh?.schluessel ?? "").trim(),
-    name: String(roh?.name ?? "").trim(),
-    art,
-    befehl: art === "stdio" ? String(roh?.befehl ?? "").trim() : "",
-    argumente: art === "stdio" && Array.isArray(roh?.argumente) ? roh.argumente.map(String) : [],
-    umgebung: art === "stdio" ? alsTexte(roh?.umgebung) : {},
-    arbeitsordner: art === "stdio" ? String(roh?.arbeitsordner ?? "").trim() : "",
-    url: art === "stdio" ? "" : String(roh?.url ?? "").trim(),
-    kopfzeilen: art === "stdio" ? {} : alsTexte(roh?.kopfzeilen),
-  };
-  if (!schluesselMuster.test(daten.schluessel)) {
-    throw new Fehler(400, "Der Schlüssel muss mit einem Kleinbuchstaben beginnen und darf nur Kleinbuchstaben, Ziffern und _ enthalten (kein Bindestrich), z. B. jira.");
-  }
-  if (!daten.name) throw new Fehler(400, "Bitte einen Namen angeben.");
-  if (art === "stdio" && !daten.befehl) throw new Fehler(400, "Bitte den Startbefehl angeben, z. B. node oder npx.");
-  if (art !== "stdio") {
-    let adresse: URL;
-    try {
-      adresse = new URL(daten.url!);
-    } catch {
-      throw new Fehler(400, "Bitte die vollständige Adresse des Servers angeben, z. B. https://mcp.firma.de/mcp");
-    }
-    if (adresse.protocol !== "https:" && adresse.protocol !== "http:") throw new Fehler(400, "Die Adresse muss mit https:// oder http:// beginnen.");
-  }
-  return daten;
+/** Text aus dem Editor der MCP-Seite speichern, einlesen und die Tools geänderter Server auslesen. */
+export async function speichere(text: string, workspaceOrdner: string): Promise<void> {
+  speichereDatei(liste.mcpDatei(), text);
+  await ladeNeu(workspaceOrdner);
 }
 
-export function legeAn(db: Datenbank, daten: McpServerDaten): void {
-  if (gespeichert.holeServer(db, daten.schluessel)) {
-    throw new Fehler(409, `Es gibt schon einen Server mit dem Schlüssel ${daten.schluessel}.`);
-  }
-  gespeichert.legeServerAn(db, daten);
+/** mcp.json neu einlesen (auch nach Änderungen außerhalb der App) und neue oder geänderte Server auslesen. */
+export async function ladeNeu(workspaceOrdner: string): Promise<void> {
+  liste.ladeDatei();
+  await leseVeralteteTools(workspaceOrdner);
 }
 
-export function aendere(db: Datenbank, daten: McpServerDaten): void {
-  if (!gespeichert.holeServer(db, daten.schluessel)) throw new Fehler(404, "Server nicht gefunden");
-  gespeichert.aendereServer(db, daten);
+/** Beim Start und nach Änderungen: Tools aller Server auslesen, die noch keinen aktuellen Stand haben. */
+export async function leseVeralteteTools(workspaceOrdner: string): Promise<void> {
+  const veraltet = liste.holeAlleServer().filter((s) => liste.toolsVeraltet(s));
+  await Promise.all(veraltet.map((s) => leseTools(s.schluessel, workspaceOrdner)));
 }
 
 /**
- * Startet den Server kurz (bzw. verbindet sich), liest seine Tools und speichert sie. Fehler werden am
+ * Startet den Server kurz (bzw. verbindet sich), liest seine Tools und merkt sie sich. Fehler werden am
  * Server vermerkt. `workspaceOrdner`: Ersatz für {workspace} – beim Auslesen der gemeinsame Workspace.
  */
-export async function leseTools(db: Datenbank, schluessel: string, workspaceOrdner: string): Promise<void> {
-  const server = gespeichert.holeServer(db, schluessel);
+export async function leseTools(schluessel: string, workspaceOrdner: string): Promise<void> {
+  const server = liste.holeServer(schluessel);
   if (!server) throw new Fehler(404, "Server nicht gefunden");
 
   let verbindung: McpVerbindung | null = null;
   try {
     verbindung = await McpVerbindung.oeffne(startAngaben(server, workspaceOrdner));
-    gespeichert.speichereTools(db, schluessel, await verbindung.listeTools());
+    liste.merkeTools(server, await verbindung.listeTools());
   } catch (fehler) {
-    gespeichert.speichereLeseFehler(db, schluessel, (fehler as Error).message);
+    liste.merkeLeseFehler(server, (fehler as Error).message);
   } finally {
     verbindung?.schliesse();
   }
@@ -111,7 +81,7 @@ export async function leseTools(db: Datenbank, schluessel: string, workspaceOrdn
 
 /** Setzt die Regel eines Agenten für ein Tool oder (tool = "*") die Standardregel. "standard" entfernt die eigene Regel. */
 export function setzeRegel(db: Datenbank, agentId: string, server: string, tool: string, regel: ToolRegel | "standard"): void {
-  if (!gespeichert.holeServer(db, server)) throw new Fehler(404, "Server nicht gefunden");
+  if (!liste.holeServer(server)) throw new Fehler(404, "Server nicht gefunden");
   if (regel === "standard") {
     if (tool === regeln.standardTool) throw new Fehler(400, "Die Standardregel braucht einen Wert.");
     regeln.entferneRegel(db, agentId, server, tool);

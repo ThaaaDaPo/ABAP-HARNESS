@@ -243,7 +243,8 @@ function normalisiereKnoten(roh: unknown, i: number): Knoten {
   } as Knoten;
 }
 
-function normalisiereZeitplan(roh: unknown): Zeitplan | null {
+/** Prüft einen Zeitplan aus einer Datei oder dem Browser. Wirft AufbauFehler mit lesbarer Meldung; kein Zeitplan → null. */
+export function normalisiereZeitplan(roh: unknown): Zeitplan | null {
   if (!istObjekt(roh)) return null;
   if (roh.art === "intervall") {
     const minuten = Math.round(Number(roh.minuten));

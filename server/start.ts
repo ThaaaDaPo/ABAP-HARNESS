@@ -12,25 +12,36 @@ import { ladeEinstellungen } from "./einstellungen.ts";
 import { erstelleHttpServer } from "./http/http-server.ts";
 import { erstelleLaufzeit } from "./laufzeit/laufzeit.ts";
 import { McpAufrufer } from "./mcp/mcp-aufrufer.ts";
+import { leseVeralteteTools } from "./mcp/mcp-dienst.ts";
+import { richteMcpEin } from "./mcp/server-liste.ts";
 import { richteStellvertreterEin } from "./mcp/stellvertreter.ts";
+import { uebernimmServerAusDatenbank } from "./mcp/uebernahme-aus-datenbank.ts";
 import { PostfachDienst } from "./postfach/postfach-dienst.ts";
 import { WorkflowDienst } from "./workflows/workflow-dienst.ts";
 import { beispiele } from "./workflows/beispiel.ts";
 import { richteOrdnerEin } from "./workflows/workflow-ordner.ts";
 import { SprachDienst } from "./sprache/sprach-dienst.ts";
 import { richteSprachAgentenEin } from "./sprache/sprach-agent.ts";
-import { Zeitsteuerung } from "./workflows/zeitsteuerung.ts";
+import { Zeitsteuerung } from "./zeitsteuerung/zeitsteuerung.ts";
 import { ProjektDienst } from "./projekte/projekt-dienst.ts";
+import { GeplantDienst } from "./geplant/geplant-dienst.ts";
 
 const einstellungen = ladeEinstellungen();
 const db = oeffneDatenbank(einstellungen.datenOrdner);
-await richteStellvertreterEin(db, einstellungen.workspaceOrdner);
+// Eigene MCP-Server stehen in mcp.json (Format wie bei GitHub Copilot). Bis 2026-12-13 standen sie in der
+// Datenbank: einmal übernehmen. Beim allerersten Start kommen die Stellvertreter hinein.
+const mcpDatei = path.join(einstellungen.datenOrdner, "mcp.json");
+uebernimmServerAusDatenbank(db, mcpDatei);
+richteStellvertreterEin(db, mcpDatei);
+richteMcpEin(mcpDatei);
 // Danach, damit der Standard-Agent beim allerersten Start auch die Stellvertreter bekommt.
 richteStandardAgentenEin(db, einstellungen);
 // Der Voice Agent wird immer mitgeliefert (Sprechen im Chat).
 richteSprachAgentenEin(db);
 // ADT-MCP (mcp/adt/) als eingebauter Server; er bekommt keinen Agenten automatisch.
-const adtSchluessel = await richteAdtEin(db, einstellungen);
+const adtSchluessel = await richteAdtEin(einstellungen);
+// Tools der Server aus mcp.json im Hintergrund auslesen – ein langsamer Server hält den Start nicht auf.
+void leseVeralteteTools(einstellungen.workspaceOrdner);
 // Die SSO-Anmeldung am SAP-System gibt es einmal für alle ADT-MCP-Prozesse.
 const sso = new SsoAnmeldung(() => ladeKonfiguration(db), path.join(adtOrdner(einstellungen), "edge-profil"));
 // Ruft MCP-Tools ohne Agent auf: in der Simulation und beim Freigeben im Postfach
@@ -52,6 +63,8 @@ const sprache = new SprachDienst(db, laufzeit, einstellungen, chat, postfach, au
 sprache.ladeModelleImHintergrund();
 // Projekte: Gedächtnis je Thema über Chats hinweg
 const projekte = new ProjektDienst(db, einstellungen.workspaceOrdner, chat);
+// Geplante Aufgaben: ein Prompt nach Zeitplan, jeder Lauf ein eigener Chat (eigene Zeitsteuerung)
+const geplant = new GeplantDienst(db, chat);
 const { app, vite } = await erstelleHttpServer(
   einstellungen,
   db,
@@ -62,6 +75,7 @@ const { app, vite } = await erstelleHttpServer(
   workflows,
   sprache,
   projekte,
+  geplant,
 );
 
 // Nur auf diesem Rechner erreichbar (127.0.0.1), nicht im Netzwerk.
@@ -73,6 +87,7 @@ const server = app.listen(einstellungen.port, "127.0.0.1", () => {
   workflows.raeumeNachNeustartAuf();
   chat.starte();
   zeitsteuerung.starte();
+  geplant.starteZeitsteuerung();
 });
 // Verbindungen länger offen halten als Nodes Standard (5 s): Die ADT-MCP-Prozesse rufen die App in
 // Abständen von einigen Sekunden auf und gerieten sonst an eine gerade geschlossene Verbindung
@@ -84,6 +99,7 @@ async function herunterfahren() {
   console.log("\nFahre herunter …");
   server.close();
   zeitsteuerung.beende();
+  geplant.beende();
   await sprache.beendeAlle();
   await chat.beenden();
   await aufrufer.schliesseAlle();

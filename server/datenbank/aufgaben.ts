@@ -23,8 +23,9 @@ interface AufgabenZeile {
  * - chat:     David ist dabei
  * - workflow: Teil eines Workflow-Laufs (Agent, Orchestrator oder beauftragter Agent darin)
  * - auftrag:  ein Agent, den ein Orchestrator im Chat beauftragt hat; gehört zu diesem Chat
+ * - geplant:  Lauf einer geplanten Aufgabe – ein Chat, der nur auf deren Seite steht; Freigaben im Postfach
  */
-export type Herkunft = "chat" | "workflow" | "auftrag";
+export type Herkunft = "chat" | "workflow" | "auftrag" | "geplant";
 
 export interface AufgabeIntern extends Aufgabe {
   /** Id der Agenten-Sitzung, damit sie nach einem Neustart fortgesetzt werden kann. */
@@ -64,6 +65,16 @@ export function legeAufgabeAn(db: Datenbank, titel: string, agentId: string, wor
   db.prepare(
     `INSERT INTO aufgaben (id, titel, status, sitzung_id, erstellt_am, agent_id, herkunft, workflow_lauf) VALUES (?, ?, 'bereit', NULL, ?, ?, ?, ?)`,
   ).run(id, titel, new Date().toISOString(), agentId, workflowLauf === null ? "chat" : "workflow", workflowLauf);
+  return holeAufgabe(db, id)!;
+}
+
+/** Lauf einer geplanten Aufgabe. Er erscheint nicht in der Chat-Liste, nur auf der Seite „Geplante Aufgaben“. */
+export function legeGeplantenLaufAn(db: Datenbank, titel: string, agentId: string, wahl: ModellWahl): AufgabeIntern {
+  const id = randomUUID();
+  db.prepare(
+    `INSERT INTO aufgaben (id, titel, status, sitzung_id, erstellt_am, agent_id, herkunft, modell, denkaufwand, kontext)
+     VALUES (?, ?, 'bereit', NULL, ?, ?, 'geplant', ?, ?, ?)`,
+  ).run(id, titel, new Date().toISOString(), agentId, wahl.modell, wahl.denkaufwand, wahl.kontext);
   return holeAufgabe(db, id)!;
 }
 
@@ -144,7 +155,11 @@ export function holeChatsMitUnterChats(db: Datenbank): Aufgabe[] {
   const auftraggeber = new Map<string, string>();
   for (const z of zeilen) if (!auftraggeber.has(z.kind)) auftraggeber.set(z.kind, z.eltern);
 
-  const alle = holeAlleAufgaben(db).filter((a) => a.herkunft === "chat" || a.herkunft === "auftrag");
+  // Ohne Läufe geplanter Aufgaben und die Agenten, die darin beauftragt wurden – die zeigt deren Seite
+  const herkunft = new Map(holeAlleAufgaben(db).map((a) => [a.id, a.herkunft]));
+  const alle = holeAlleAufgaben(db).filter(
+    (a) => a.herkunft === "chat" || (a.herkunft === "auftrag" && herkunft.get(a.elternAufgabe ?? "") !== "geplant"),
+  );
   const ids = new Set(alle.map((a) => a.id));
   const projektVon = new Map(alle.map((a) => [a.id, a.projektId]));
   return alle.map((a) => {

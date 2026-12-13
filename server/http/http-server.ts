@@ -27,6 +27,8 @@ import { routenSprache } from "./routen-sprache.ts";
 import type { SprachDienst } from "../sprache/sprach-dienst.ts";
 import type { ProjektDienst } from "../projekte/projekt-dienst.ts";
 import { routenProjekte } from "./routen-projekte.ts";
+import type { GeplantDienst } from "../geplant/geplant-dienst.ts";
+import { routenGeplant } from "./routen-geplant.ts";
 
 export async function erstelleHttpServer(
   einstellungen: Einstellungen,
@@ -38,6 +40,7 @@ export async function erstelleHttpServer(
   workflows: WorkflowDienst,
   sprache: SprachDienst,
   projekte: ProjektDienst,
+  geplant: GeplantDienst,
 ) {
   const app = express();
   // Groß genug für angehängte Dateien als Base64 (zusammen höchstens 60 MB, siehe dateien/ablage.ts)
@@ -64,6 +67,7 @@ export async function erstelleHttpServer(
   app.use("/api/sprache", routenSprache(sprache));
   app.use("/api/arbeitsordner", routenArbeitsordner(db, einstellungen.workspaceOrdner));
   app.use("/api/projekte", routenProjekte(projekte));
+  app.use("/api/geplant", routenGeplant(geplant));
 
   app.get("/api/verbrauch", (_anfrage, antwort) => {
     antwort.json(verbrauchsUebersicht(db));

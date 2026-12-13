@@ -95,8 +95,9 @@ verständlicher Fehler bei falschem Startbefehl, keine Restprozesse nach dem Bee
 
 ### Festlegungen in Schritt 2 (Vorschlag)
 
-- MCP-Server werden in der App eingetragen und in der Datenbank gespeichert, nicht in
-  `einstellungen.json` – Windows-Pfade lassen sich so ohne JSON-Schreibweise eintragen.
+- ~~MCP-Server werden in der App eingetragen und in der Datenbank gespeichert, nicht in
+  `einstellungen.json` – Windows-Pfade lassen sich so ohne JSON-Schreibweise eintragen.~~
+  **Ersetzt durch E-139** (2026-12-13): eigene Server stehen in `daten/mcp.json` im Format von GitHub Copilot.
 - Server-Schlüssel ohne Bindestrich (nur `a-z`, `0-9`, `_`): Copilot nennt die Tools
   `<schlüssel>-<tool>`, das Gateway trennt am ersten Bindestrich.
 - Neuer Server: Standardregel *Freigabe* – erst fragen, dann schrittweise freigeben.

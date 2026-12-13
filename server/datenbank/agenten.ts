@@ -104,13 +104,6 @@ export function hatServer(db: Datenbank, agentId: string, server: string): boole
   return holeAgent(db, agentId)?.mcpServer.includes(server) ?? false;
 }
 
-/** Ein gelöschter MCP-Server verschwindet aus allen Agenten. */
-export function entferneServerUeberall(db: Datenbank, server: string): void {
-  for (const agent of holeAlleAgenten(db)) {
-    if (agent.mcpServer.includes(server)) aendereAgent(db, agent.id, { ...agent, mcpServer: agent.mcpServer.filter((s) => s !== server) });
-  }
-}
-
 /**
  * Eine Instruction bzw. ein Skill wurde umbenannt (`neu`) oder gelöscht (null): Die Zuordnung bei allen
  * Agenten zieht mit, damit nichts ins Leere zeigt.

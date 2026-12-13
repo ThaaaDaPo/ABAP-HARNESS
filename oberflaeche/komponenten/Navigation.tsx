@@ -14,13 +14,15 @@ import { ChatListe } from "./ChatListe.tsx";
 import { ProjektListe } from "./ProjektListe.tsx";
 import { Zeichen, type ZeichenName } from "./Zeichen.tsx";
 
-export type SeitenName = "chat" | "projekt" | "workflows" | "postfach" | "agenten" | "instructions" | "mcp" | "verbrauch" | "einrichtung";
+export type SeitenName = "chat" | "projekt" | "workflows" | "geplant" | "postfach" | "agenten" | "instructions" | "mcp" | "verbrauch" | "einrichtung";
 
 /** Was die Liste in der Seitenleiste zeigt */
 export type ListenBereich = "chats" | "projekte";
 
 const eintraege: { name: Exclude<SeitenName, "chat" | "projekt">; titel: string; zeichen: ZeichenName }[] = [
   { name: "workflows", titel: "Workflows", zeichen: "workflow" },
+  // Ein Prompt nach Zeitplan; ihre Läufe stehen nur dort, nicht bei den Chats
+  { name: "geplant", titel: "Geplante Aufgaben", zeichen: "uhr" },
   // Das Postfach ist für Workflows, die ohne David laufen (E-52, E-68). Freigaben aus Chats gibt er im Chat.
   { name: "postfach", titel: "Postfach", zeichen: "postfach" },
   { name: "agenten", titel: "Agenten", zeichen: "agent" },
@@ -114,7 +116,7 @@ export function Navigation(e: Eigenschaften) {
 
       <div className="nav-fuss">
         {benachrichtigung === "aus" && (
-          <button className="nav-hinweis" onClick={() => void frageErlaubnis().then(setBenachrichtigung)} title="Meldung, wenn ein Workflow auf dich wartet oder fertig ist">
+          <button className="nav-hinweis" onClick={() => void frageErlaubnis().then(setBenachrichtigung)} title="Meldung, wenn ein Workflow oder eine geplante Aufgabe auf dich wartet oder fertig ist">
             Benachrichtigungen einschalten
           </button>
         )}

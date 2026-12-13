@@ -85,6 +85,17 @@ Agenten; vier Projekt-Werkzeuge (je Agent schaltbar, schreiben ohne Freigabe); K
 in `sap-objekte.md` ein (E-130); Links nur in der Beschreibung, eigene Link-Liste ausgebaut (E-131); „Stand sichern“ im Chat (`server/projekte/`,
 `oberflaeche/seiten/ProjektSeite.tsx`). Vorschläge V-58 bis V-63, Frage P1. Stand und Abnahme in
 [docs/15-projekte.md](docs/15-projekte.md).
+**Geplante Aufgaben (2026-12-13, E-132 bis E-138)**: ein Prompt mit Agent, Modell, optional Projekt und
+Zeitplan (einmalig, Uhrzeit an Wochentagen, Intervall); nur solange die App läuft, ohne Nachholen. Jeder
+Lauf ist ein eigener Chat (Herkunft `geplant`), der nicht bei den Chats steht, nur auf der Seite „Geplante
+Aufgaben“ (Liste links, Feed der Ausgaben rechts, „Öffnen“ zum Weiterschreiben). Freigaben warten im
+Postfach, Ablehnen lässt den Agenten weitermachen (`server/geplant/`, Zeitsteuerung jetzt
+`server/zeitsteuerung/`). Vorschläge V-64 bis V-75, Frage G1. Stand und Abnahme in
+[docs/16-geplante-aufgaben.md](docs/16-geplante-aufgaben.md).
+**MCP-Server in `mcp.json` (2026-12-13, E-139)**: eigene Server stehen in `daten/mcp.json` im Format von
+GitHub Copilot (`"servers": { … }`), Editor auf der Seite MCP-Server; nicht mehr in der Datenbank (Tabelle
+`mcp_server` wird beim ersten Start übernommen und gelöscht). ADT bleibt eingebaut, Tools nur im Speicher
+(`server/mcp/server-liste.ts`, `mcp-datei.ts`). Vorschläge V-76 bis V-81 offen.
 Stand, Erkenntnisse und bekannte Lücken in
 [docs/08-phase-1.md](docs/08-phase-1.md).
 Aufbau des Codes: [README.md](README.md).
@@ -110,7 +121,7 @@ Zuerst diese Dateien lesen, in dieser Reihenfolge:
    Stand je Phase: [08-phase-1](docs/08-phase-1.md), [09-phase-3](docs/09-phase-3.md), [10-phase-4](docs/10-phase-4.md),
    [11-sprechen](docs/11-sprechen.md), [12-workflow-builder](docs/12-workflow-builder.md),
    [13-luecken-geschlossen](docs/13-luecken-geschlossen.md), [14-oberflaeche-neu](docs/14-oberflaeche-neu.md),
-   [15-projekte](docs/15-projekte.md)
+   [15-projekte](docs/15-projekte.md), [16-geplante-aufgaben](docs/16-geplante-aufgaben.md)
 
 ## Referenzcode
 

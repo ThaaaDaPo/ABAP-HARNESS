@@ -253,6 +253,8 @@ export interface PostfachEintrag {
   erledigtAm: string | null;
   /** Gehört zu diesem Workflow-Lauf (Agent oder Orchestrator darin). Null bei Chats. */
   workflowLauf: number | null;
+  /** Gehört zum Lauf dieser geplanten Aufgabe (oder einem darin beauftragten Agenten). Sonst null. */
+  geplantId: string | null;
 }
 
 /**
@@ -269,7 +271,11 @@ export type UebersichtsEreignis =
   | { bereich: "ablauf"; lauf?: number; chat?: string }
   /** Ein Modellaufruf hat etwas verbraucht (Seite Verbrauch lädt neu) */
   | { bereich: "verbrauch" }
-  | { bereich: "projekte"; id?: string };
+  | { bereich: "projekte"; id?: string }
+  /** Geplante Aufgaben oder ihre Läufe haben sich geändert (Seite lädt neu) */
+  | { bereich: "geplant"; id?: string }
+  /** Ein Lauf einer geplanten Aufgabe ist fertig, wartet auf das Postfach oder ist abgebrochen – für Benachrichtigungen */
+  | { bereich: "geplant_status"; geplantId: string; aufgabeId: string; name: string; stand: "wartet" | "fertig" | "fehler" | "abgebrochen" };
 
 /** Ein Tool, wie der MCP-Server es beim Auslesen beschreibt. */
 export interface McpTool {
@@ -279,14 +285,17 @@ export interface McpTool {
   nurLesend: boolean;
 }
 
-/** Ein eingetragener MCP-Server (Start als Unterprozess über stdio). */
 /** stdio: die App bzw. Copilot startet den Server als Prozess; http/sse: er läuft schon und ist über eine Adresse erreichbar */
 export type McpArt = "stdio" | "http" | "sse";
 
+/**
+ * Ein MCP-Server: aus mcp.json (Format wie GitHub Copilot, server/mcp/mcp-datei.ts) oder eingebaut (ADT).
+ * Die Felder heißen in der Datei wie bei Copilot: type, command, args, env, cwd, url, headers.
+ */
 export interface McpServerDaten {
-  /** Kurzname, z. B. "jira". Copilot nennt die Tools dann "jira-ticket_lesen". */
+  /** Name in mcp.json, z. B. "jira". Copilot nennt die Tools dann "jira-ticket_lesen". */
   schluessel: string;
-  /** Anzeigename */
+  /** Anzeigename – bei Servern aus mcp.json derselbe wie der Schlüssel */
   name: string;
   /** Fehlt = stdio (so waren alle Server vor HTTP) */
   art?: McpArt;
@@ -297,7 +306,7 @@ export interface McpServerDaten {
   befehl: string;
   argumente: string[];
   umgebung: Record<string, string>;
-  /** Leer = Projektordner */
+  /** cwd. Leer = Projektordner */
   arbeitsordner: string;
   /** Nur http/sse: Adresse des Servers, z. B. https://mcp.firma.de/mcp */
   url?: string;
@@ -314,8 +323,19 @@ export interface McpServer extends McpServerDaten {
   leseFehler: string | null;
   /** Namen der Agenten, die den Server benutzen dürfen */
   agenten: string[];
-  /** Von der App mitgebracht (ADT): eigenes Formular statt Startbefehl, nicht löschbar */
+  /** Von der App mitgebracht (ADT): eigenes Formular, steht nicht in mcp.json */
   eingebaut: boolean;
+}
+
+/** Die MCP-Seite: Datei mcp.json zum Bearbeiten und alle Server, die die App kennt. */
+export interface McpUebersicht {
+  /** Voller Pfad der Datei */
+  datei: string;
+  /** Inhalt, wie er in der Datei steht (leer, wenn es sie noch nicht gibt) */
+  text: string;
+  /** Was an der Datei nicht stimmt; betroffene Einträge benutzt die App nicht */
+  meldungen: string[];
+  server: McpServer[];
 }
 
 /** Die Regeln eines Agenten für einen Server – für die Tabelle auf der Agenten-Seite. */

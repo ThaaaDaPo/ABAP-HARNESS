@@ -14,7 +14,7 @@ import type { ChatDienst } from "../chat/chat-dienst.ts";
 import { meldeUebersicht } from "../chat/live-verteiler.ts";
 import * as aufgaben from "../datenbank/aufgaben.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
-import { holeServer } from "../datenbank/mcp-server.ts";
+import { holeServer } from "../mcp/server-liste.ts";
 import type { Einstellungen } from "../einstellungen.ts";
 import { Fehler } from "../fehler.ts";
 import type { McpAufrufer } from "../mcp/mcp-aufrufer.ts";
@@ -157,7 +157,7 @@ export class AenderungenDienst {
 
   /** Der eingebaute ADT-MCP, aber mit --app (eigener Prozess, eigene Tools) */
   private appServer(): McpServerDaten {
-    const server = holeServer(this.db, adtSchluessel);
+    const server = holeServer(adtSchluessel);
     if (!server?.eingebaut) throw new Fehler(500, "Der eingebaute ADT-MCP ist nicht eingetragen.");
     return { ...server, argumente: [...server.argumente, "--app"] };
   }

@@ -17,7 +17,7 @@ import path from "node:path";
 import type { ErgebnisForm } from "../../../gemeinsam/workflow/typen.ts";
 import type { SitzungsVorgaben } from "../../chat/chat-dienst.ts";
 import { holeAufgabe, legeAufgabeAn } from "../../datenbank/aufgaben.ts";
-import { holeServer } from "../../datenbank/mcp-server.ts";
+import { holeServer } from "../../mcp/server-liste.ts";
 import { holeEintraegeDerAufgabe, offeneStatus, schliesseAb } from "../../datenbank/postfach.ts";
 import { aktualisiereWartestatus, holeSchritt } from "../../datenbank/workflow-laeufe.ts";
 import { laufzeitName } from "../../gateway/gateway.ts";
@@ -210,7 +210,7 @@ async function fuehreFreigabeAus(
   arbeitsordner: string,
 ): Promise<string> {
   const name = laufzeitName({ server: serverSchluessel, tool });
-  const server = holeServer(k.umgebung.db, serverSchluessel);
+  const server = holeServer(serverSchluessel);
   let text: string;
   let fehlgeschlagen: boolean;
   if (!server) {

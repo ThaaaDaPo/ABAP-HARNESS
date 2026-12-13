@@ -24,7 +24,7 @@ import { chatDesLaufs, istProbelauf } from "../datenbank/workflow-laeufe.ts";
 import * as aufgaben from "../datenbank/aufgaben.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import { holeEreignisse, sollGespeichertWerden, speichereEreignis } from "../datenbank/ereignisse.ts";
-import { holeAlleServer } from "../datenbank/mcp-server.ts";
+import { holeAlleServer } from "../mcp/server-liste.ts";
 import { holeProjekt } from "../datenbank/projekte.ts";
 import { hatOffeneFreigabeOderRueckfrage, holeEintrag, offeneRueckfragen, schliesseAb } from "../datenbank/postfach.ts";
 import { speichereVerbrauch, summeDesLaufs } from "../datenbank/verbrauch.ts";
@@ -84,9 +84,12 @@ export interface SitzungsVorgaben {
   ersetzeAuftrag: boolean;
 }
 
-/** Workflow oder Auftrag eines Orchestrators: Eine Ablehnung beendet nicht die Aufgabe, der Agent reagiert selbst. */
+/**
+ * Workflow, Auftrag eines Orchestrators oder Lauf einer geplanten Aufgabe: Eine Ablehnung beendet nicht die
+ * Aufgabe, der Agent reagiert selbst.
+ */
 function reagiertSelbst(aufgabe: aufgaben.AufgabeIntern | null): boolean {
-  return !!aufgabe && (aufgabe.workflowLauf !== null || aufgabe.herkunft === "auftrag");
+  return !!aufgabe && (aufgabe.workflowLauf !== null || aufgabe.herkunft === "auftrag" || aufgabe.herkunft === "geplant");
 }
 
 /** Ergebnis eines Laufs für einen Workflow-Schritt */
@@ -326,6 +329,8 @@ export class ChatDienst {
     const offen = offeneRueckfragen(this.db, aufgabeId);
     if (offen.length === 0) return text;
     for (const nr of offen) schliesseAb(this.db, nr, { status: "beantwortet", antwort: text });
+    // Läufe geplanter Aufgaben zählen im Postfach mit
+    meldeUebersicht({ bereich: "postfach" });
     const nummern = offen.map((nr) => `#${nr}`).join(", ");
     return `Antwort auf deine Rückfrage ${nummern}:\n${text}`;
   }
@@ -435,12 +440,12 @@ export class ChatDienst {
   /**
    * Copilot hat dem Gespräch einen Titel gegeben (wie in Eclipse). Er ersetzt den vorläufigen aus dem
    * Anfang der ersten Nachricht. Unter-Chats behalten vorn den Namen des Agenten; Aufgaben von Workflows
-   * behalten ihren Namen (Lauf-Ansicht).
+   * (Lauf-Ansicht) und Läufe geplanter Aufgaben (Name und Zeitpunkt) behalten ihren Namen.
    */
   private uebernimmTitel(aufgabeId: string, roh: string): void {
     const aufgabe = aufgaben.holeAufgabe(this.db, aufgabeId);
     const titel = roh.replace(/\s+/g, " ").trim().slice(0, 80);
-    if (!aufgabe || !titel || aufgabe.workflowLauf !== null) return;
+    if (!aufgabe || !titel || aufgabe.workflowLauf !== null || aufgabe.herkunft === "geplant") return;
     const agent = aufgabe.herkunft === "auftrag" ? holeAgent(this.db, aufgabe.agentId) : null;
     const neu = agent ? `${agent.name} · ${titel}` : titel;
     if (neu === aufgabe.titel) return;
@@ -687,7 +692,7 @@ export class ChatDienst {
       kontext: wahl.kontext,
       // Jede Aufgabe für sich – gleichzeitig arbeitende Chats und Agenten teilen keine Dateien
       workspaceOrdner: this.arbeitsordner(aufgabeId),
-      mcpServer: holeAlleServer(this.db).filter((s) => agent.mcpServer.includes(s.schluessel)),
+      mcpServer: holeAlleServer().filter((s) => agent.mcpServer.includes(s.schluessel)),
       gateway: new ToolGateway({ ...kontext, agentId: agent.id, ...(probelauf ? { probelauf } : {}) }),
       plattformTools: [...erstellePlattformTools(kontext), ...zusatz],
       skillOrdner: skills.ordner,

@@ -50,6 +50,9 @@ function artText(eintrag: PostfachEintrag): string {
 
 /** Was Freigeben und Verwerfen bzw. Ablehnen bewirken – je nachdem, wer wartet */
 function freigabeHinweis(eintrag: PostfachEintrag, imChat: boolean): string {
+  if (eintrag.geplantId !== null) {
+    return "Der Lauf einer geplanten Aufgabe wartet: Freigeben führt den Aufruf aus, der Agent macht mit dem Ergebnis weiter. Ablehnen: Der Aufruf unterbleibt, der Agent macht ohne diesen Schritt weiter. Einen Änderungswunsch schreibst du darunter.";
+  }
   if (eintrag.workflowLauf !== null) {
     return "Nur dieser Agent im Workflow wartet: Freigeben führt den Aufruf aus, er macht mit dem Ergebnis weiter. Ablehnen: Der Aufruf unterbleibt, der Agent erfährt es und reagiert darauf – der Lauf geht weiter. Einen Änderungswunsch schreibst du darunter.";
   }
@@ -61,6 +64,8 @@ function freigabeHinweis(eintrag: PostfachEintrag, imChat: boolean): string {
 
 export function PostfachKarte({ eintrag, aktionen, beschaeftigt, imChat = false, ausfuehrung }: Eigenschaften) {
   const offen = eintrag.status === "offen" || eintrag.status === "fehlgeschlagen";
+  // Workflow und geplante Aufgabe: Ablehnen beendet nichts, der Agent reagiert selbst
+  const reagiertSelbst = eintrag.workflowLauf !== null || eintrag.geplantId !== null;
   const [antwortOffen, setAntwortOffen] = useState(false);
   const [text, setText] = useState("");
 
@@ -72,8 +77,9 @@ export function PostfachKarte({ eintrag, aktionen, beschaeftigt, imChat = false,
   }
 
   function verwirf() {
-    if (eintrag.workflowLauf !== null) {
-      if (confirm(`Eintrag #${eintrag.nr} ablehnen? Der Agent erfährt es und reagiert darauf; der Workflow läuft weiter.`)) aktionen.verwerfen();
+    if (reagiertSelbst) {
+      const weiter = eintrag.workflowLauf !== null ? "der Workflow läuft weiter" : "der Lauf geht weiter";
+      if (confirm(`Eintrag #${eintrag.nr} ablehnen? Der Agent erfährt es und reagiert darauf; ${weiter}.`)) aktionen.verwerfen();
       return;
     }
     if (confirm(`Eintrag #${eintrag.nr} verwerfen? Die Aufgabe „${eintrag.aufgabeTitel}“ wird damit abgebrochen.`)) aktionen.verwerfen();
@@ -107,7 +113,7 @@ export function PostfachKarte({ eintrag, aktionen, beschaeftigt, imChat = false,
             {beschaeftigt ? "Wird ausgeführt …" : eintrag.status === "fehlgeschlagen" ? "Erneut freigeben" : "Freigeben"}
           </button>
           <button className="knopf" onClick={verwirf} disabled={beschaeftigt}>
-            {eintrag.workflowLauf !== null ? "Ablehnen" : "Verwerfen"}
+            {reagiertSelbst ? "Ablehnen" : "Verwerfen"}
           </button>
           <input
             className="freigabe-wunsch"
@@ -181,7 +187,7 @@ export function PostfachKarte({ eintrag, aktionen, beschaeftigt, imChat = false,
               {beschaeftigt ? "Wird ausgeführt …" : eintrag.status === "fehlgeschlagen" ? "Erneut freigeben" : "Freigeben"}
             </button>
             <button className="knopf" onClick={verwirf} disabled={beschaeftigt}>
-              {eintrag.workflowLauf !== null ? "Ablehnen" : "Verwerfen"}
+              {reagiertSelbst ? "Ablehnen" : "Verwerfen"}
             </button>
           </div>
           <p className="hinweis">{freigabeHinweis(eintrag, imChat)}</p>
@@ -190,7 +196,7 @@ export function PostfachKarte({ eintrag, aktionen, beschaeftigt, imChat = false,
       {offen && eintrag.art === "rueckfrage" && (
         <div className="knopfreihe">
           <button className="knopf" onClick={verwirf} disabled={beschaeftigt}>
-            {eintrag.workflowLauf !== null ? "Nicht beantworten" : "Verwerfen (Aufgabe abbrechen)"}
+            {reagiertSelbst ? "Nicht beantworten" : "Verwerfen (Aufgabe abbrechen)"}
           </button>
         </div>
       )}

@@ -51,6 +51,11 @@ Runden 1–3 und die Freigabe sind erledigt (E-06 bis E-39).
   entfallen). Klärt sich mit der Abnahme ([15-projekte](15-projekte.md)). Die beiden Fragen dazu sind
   beantwortet: Keep trägt selbst ein (E-130), Links sind ausgebaut (E-131).
 
+- **G1 – Geplante Aufgaben, Vorschläge V-64 bis V-75** (06-entscheidungen) bestätigen oder ändern – vor
+  allem: Ein noch laufender oder wartender Lauf lässt den nächsten Start ausfallen (V-67), „einmalig“
+  pausiert nach dem Lauf (V-68), Orchestratoren dürfen im Lauf beauftragen (V-72). Klärt sich mit der
+  Abnahme ([16-geplante-aufgaben](16-geplante-aufgaben.md)).
+
 ## Zurückgestellt
 
 - Transporte und Arbeiten außerhalb `$TMP`: nach Abstimmung im Unternehmen (E-13, E-28); vorerst

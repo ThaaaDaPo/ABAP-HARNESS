@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { EinrichtungsBericht, Pruefung } from "../../gemeinsam/typen.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
-import { holeAlleServer } from "../datenbank/mcp-server.ts";
+import { type EingetragenerServer, holeAlleServer, holeDateiMeldungen, mcpDatei } from "../mcp/server-liste.ts";
 import { einstellungsDatei, type Einstellungen } from "../einstellungen.ts";
 import { durchsuche } from "../instructions/instructions-ordner.ts";
 import type { AgentenLaufzeit } from "../laufzeit/laufzeit.ts";
@@ -37,7 +37,8 @@ export async function pruefeEinrichtung(
     pruefeInstructions(einstellungen.instructionsOrdner),
     pruefeOrdner("Workflow-Ordner", einstellungen.workflowOrdner, "workflowOrdner"),
     ...pruefeAdt(ladeKonfiguration(db), sso),
-    ...(mcpStarten ? await starteMcpServer(db, einstellungen.workspaceOrdner) : letzterMcpStand(db)),
+    ...mcpDateiStand(),
+    ...(mcpStarten ? await starteMcpServer(einstellungen.workspaceOrdner) : letzterMcpStand()),
   ];
   return {
     pruefungen,
@@ -155,13 +156,26 @@ function pruefeAdt(konfiguration: AdtKonfiguration, sso: SsoAnmeldung): Pruefung
   ];
 }
 
+/** Was an mcp.json nicht stimmt; ohne Meldungen keine Zeile. */
+function mcpDateiStand(): Pruefung[] {
+  const meldungen = holeDateiMeldungen();
+  if (meldungen.length === 0) return [];
+  return [{ titel: "mcp.json", ok: false, text: meldungen.join(" · "), hinweis: `Auf der Seite MCP-Server korrigieren (${mcpDatei()}).` }];
+}
+
+function wasPruefen(server: EingetragenerServer): string {
+  if (server.eingebaut) return "Einstellungen auf der Seite MCP-Server → ADT prüfen.";
+  const felder = server.art === "http" || server.art === "sse" ? "url und headers" : "command und args";
+  return `${felder} von „${server.schluessel}“ in mcp.json prüfen (Seite MCP-Server).`;
+}
+
 /** Ohne Starten: was beim letzten Auslesen der Tools herauskam. */
-function letzterMcpStand(db: Datenbank): Pruefung[] {
-  const server = holeAlleServer(db);
+function letzterMcpStand(): Pruefung[] {
+  const server = holeAlleServer();
   if (server.length === 0) return [{ titel: "MCP-Server", ok: null, text: "Keine Server eingetragen." }];
   return server.map((server) => {
     const titel = `MCP-Server ${server.name}`;
-    if (server.leseFehler) return { titel, ok: false, text: `Zuletzt fehlgeschlagen: ${server.leseFehler}`, hinweis: "Startbefehl auf der Seite MCP-Server prüfen." };
+    if (server.leseFehler) return { titel, ok: false, text: `Zuletzt fehlgeschlagen: ${server.leseFehler}`, hinweis: wasPruefen(server) };
     if (!server.toolsGelesenAm) return { titel, ok: null, text: "Noch nie ausgelesen." };
     return {
       titel,
@@ -172,9 +186,9 @@ function letzterMcpStand(db: Datenbank): Pruefung[] {
 }
 
 /** Startet jeden Server kurz und liest seine Tools – ohne etwas zu speichern. */
-async function starteMcpServer(db: Datenbank, workspaceOrdner: string): Promise<Pruefung[]> {
+async function starteMcpServer(workspaceOrdner: string): Promise<Pruefung[]> {
   const ergebnisse: Pruefung[] = [];
-  for (const server of holeAlleServer(db)) {
+  for (const server of holeAlleServer()) {
     const titel = `MCP-Server ${server.name}`;
     let verbindung: McpVerbindung | null = null;
     try {
@@ -182,7 +196,7 @@ async function starteMcpServer(db: Datenbank, workspaceOrdner: string): Promise<
       const tools = await verbindung.listeTools();
       ergebnisse.push({ titel, ok: true, text: `Erreichbar, ${tools.length} Tools.` });
     } catch (fehler) {
-      ergebnisse.push({ titel, ok: false, text: (fehler as Error).message, hinweis: server.art === "http" || server.art === "sse" ? "Adresse und Kopfzeilen auf der Seite MCP-Server prüfen." : "Startbefehl auf der Seite MCP-Server prüfen." });
+      ergebnisse.push({ titel, ok: false, text: (fehler as Error).message, hinweis: wasPruefen(server) });
     } finally {
       verbindung?.schliesse();
     }

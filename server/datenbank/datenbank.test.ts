@@ -10,7 +10,7 @@ import type { Einstellungen } from "../einstellungen.ts";
 import { holeAgent, standardAgentId } from "./agenten.ts";
 import { holeAufgabe } from "./aufgaben.ts";
 import { oeffneDatenbank } from "./datenbank.ts";
-import { legeServerAn } from "./mcp-server.ts";
+import { richteTestMcpEin } from "../testhilfe.ts";
 
 test("Postfach aus Schritt 2 wird nachgerüstet, alte Einträge bleiben", () => {
   const ordner = fs.mkdtempSync(path.join(os.tmpdir(), "harness-db-"));
@@ -38,8 +38,8 @@ test("Datenbank aus Schritt 3: Chats gehören dem Standard-Agenten, der alle Ser
   // Stand Schritt 3: Chat und Server, aber noch keine Agenten
   alt.exec(`DELETE FROM agenten`);
   alt.prepare(`INSERT INTO aufgaben (id, titel, status, erstellt_am) VALUES ('a1', 'Alt', 'bereit', '')`).run();
-  legeServerAn(alt, { schluessel: "atlassian", name: "Atlassian", befehl: "node", argumente: [], umgebung: {}, arbeitsordner: "" });
   alt.close();
+  richteTestMcpEin(ordner, [{ schluessel: "atlassian", name: "atlassian", befehl: "node", argumente: [], umgebung: {}, arbeitsordner: "" }]);
 
   const db = oeffneDatenbank(ordner);
   const einstellungen = { agent: { name: "Assistent", auftrag: "Hilf." }, modell: "gpt-x" } as Einstellungen;

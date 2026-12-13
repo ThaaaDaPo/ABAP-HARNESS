@@ -1,6 +1,7 @@
 // Welches Modell ein Lauf benutzt (E-115):
 // - Im Chat gilt die Wahl unter dem Eingabefeld (Modell, Thinking Effort, Context Window). Die zuletzt
-//   gewählte wird zur Vorgabe für neue Chats – bis David sie wieder ändert.
+//   gewählte wird zur Vorgabe für neue Chats – bis David sie wieder ändert. Läufe geplanter Aufgaben
+//   haben die Wahl der geplanten Aufgabe als ihre eigene; sie gilt wie die eines Chats.
 // - Das Modell des Agenten gilt nur, wenn er beauftragt wird: von einem anderen Agenten (Orchestrator
 //   im Chat oder Workflow, Sprachassistent) oder von einem Workflow.
 import type { Agent, ModellWahl } from "../../gemeinsam/typen.ts";
@@ -28,7 +29,8 @@ export function merkeChatWahl(db: Datenbank, wahl: ModellWahl): void {
 
 /** Wird der Agent hier beauftragt (statt dass David direkt mit ihm chattet)? */
 export function istBeauftragt(aufgabe: AufgabeIntern, quelle: LaufQuelle): boolean {
-  return aufgabe.herkunft !== "chat" || aufgabe.workflowLauf !== null || quelle === "sprache";
+  const eigeneWahl = aufgabe.herkunft === "chat" || aufgabe.herkunft === "geplant";
+  return !eigeneWahl || aufgabe.workflowLauf !== null || quelle === "sprache";
 }
 
 /** Die Wahl für diesen Lauf und ob sie vom Agenten stammt (steht dann sichtbar unter der Antwort). */

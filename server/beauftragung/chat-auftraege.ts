@@ -117,7 +117,8 @@ export class ChatAuftraege implements ChatErgaenzung {
   }
 
   private orchestratorDes(aufgabe: AufgabeIntern): { name: string; max: number; agenten: BeauftragbarerAgent[] } | null {
-    if (aufgabe.herkunft !== "chat" && aufgabe.herkunft !== "auftrag") return null;
+    // Auch im Lauf einer geplanten Aufgabe: Ein Prompt kann so mehrere Agenten organisieren
+    if (aufgabe.herkunft !== "chat" && aufgabe.herkunft !== "auftrag" && aufgabe.herkunft !== "geplant") return null;
     const agent = holeAgent(this.db, aufgabe.agentId);
     if (!agent || !istOrchestrator(agent)) return null;
     const agenten = beauftragbareAgenten(this.db, agent);

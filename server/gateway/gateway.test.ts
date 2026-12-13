@@ -7,17 +7,19 @@ import { test } from "node:test";
 import type { Ereignis } from "../../gemeinsam/typen.ts";
 import { legeAgentAn } from "../datenbank/agenten.ts";
 import { oeffneDatenbank } from "../datenbank/datenbank.ts";
-import { legeServerAn, speichereTools } from "../datenbank/mcp-server.ts";
 import { setzeRegel, standardTool } from "../datenbank/tool-regeln.ts";
+import { holeServer, merkeTools } from "../mcp/server-liste.ts";
+import { richteTestMcpEin } from "../testhilfe.ts";
 import type { NutzerEntscheidung } from "../postfach/entscheidungen.ts";
 import { ToolGateway } from "./gateway.ts";
 
 /** Frische Datenbank mit einem Server "jira" und einer leeren Aufgabe. */
 function aufbauen() {
-  const db = oeffneDatenbank(fs.mkdtempSync(path.join(os.tmpdir(), "harness-gateway-")));
+  const ordner = fs.mkdtempSync(path.join(os.tmpdir(), "harness-gateway-"));
+  const db = oeffneDatenbank(ordner);
   db.prepare(`INSERT INTO aufgaben (id, titel, status, erstellt_am) VALUES ('a1', 'Test', 'bereit', '')`).run();
-  legeServerAn(db, { schluessel: "jira", name: "Jira", befehl: "node", argumente: [], umgebung: {}, arbeitsordner: "" });
-  speichereTools(db, "jira", [
+  richteTestMcpEin(ordner, [{ schluessel: "jira", name: "jira", befehl: "node", argumente: [], umgebung: {}, arbeitsordner: "" }]);
+  merkeTools(holeServer("jira")!, [
     { name: "ticket_lesen", beschreibung: "", nurLesend: true },
     { name: "ticket_loeschen", beschreibung: "", nurLesend: false },
   ]);

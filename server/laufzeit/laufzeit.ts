@@ -1,7 +1,7 @@
 // Die Agenten-Laufzeit ist austauschbar: echtes Copilot oder Simulation (Drehbuch).
 // Der Rest der App kennt nur diese Schnittstelle und weiß nicht, welche gerade läuft.
 import type { Ereignis, ModellInfo, ModellWahl } from "../../gemeinsam/typen.ts";
-import type { GespeicherterServer } from "../datenbank/mcp-server.ts";
+import type { EingetragenerServer } from "../mcp/server-liste.ts";
 import type { Einstellungen } from "../einstellungen.ts";
 import type { ToolGateway } from "../gateway/gateway.ts";
 import type { McpAufrufer } from "../mcp/mcp-aufrufer.ts";
@@ -19,7 +19,7 @@ export interface SitzungsEinstellungen {
   kontext: ModellWahl["kontext"];
   workspaceOrdner: string;
   /** Die MCP-Server, die der Agent benutzen kann. */
-  mcpServer: GespeicherterServer[];
+  mcpServer: EingetragenerServer[];
   /** Entscheidet bei jedem MCP-Aufruf nach den eingestellten Regeln. Muss jede Laufzeit fragen. */
   gateway: ToolGateway;
   /** Eigene Tools der App (Rückfrage stellen, auf Freigabe warten). */

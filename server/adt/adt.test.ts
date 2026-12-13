@@ -6,9 +6,9 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { oeffneDatenbank } from "../datenbank/datenbank.ts";
-import { holeServer } from "../datenbank/mcp-server.ts";
 import type { Einstellungen } from "../einstellungen.ts";
 import { startAngaben } from "../mcp/mcp-dienst.ts";
+import { holeDateiMeldungen, holeServer, richteMcpEin } from "../mcp/server-liste.ts";
 import { aufbauen } from "../testhilfe.ts";
 import { AenderungenDienst } from "./aenderungen-dienst.ts";
 import { adtSchluessel, richteAdtEin } from "./adt-einrichten.ts";
@@ -62,10 +62,13 @@ test("SSO im Übungssystem: keine Anmeldung nötig, kein Cookie", async () => {
 
 test("Der ADT-MCP wird als eingebauter Server eingetragen und liefert seine Tools", async () => {
   const ordner = fs.mkdtempSync(path.join(os.tmpdir(), "harness-adt-"));
-  const db = oeffneDatenbank(ordner);
+  // In mcp.json steht ein Server, der auch "adt" heißt: Der eingebaute gilt, die Datei bekommt eine Meldung.
+  const datei = path.join(ordner, "mcp.json");
+  fs.writeFileSync(datei, JSON.stringify({ servers: { adt: { command: "node" } } }));
+  richteMcpEin(datei);
   const einstellungen = { datenOrdner: ordner, port: 4799, workspaceOrdner: path.join(ordner, "workspace") } as Einstellungen;
-  const schluessel = await richteAdtEin(db, einstellungen);
-  const server = holeServer(db, adtSchluessel)!;
+  const schluessel = await richteAdtEin(einstellungen);
+  const server = holeServer(adtSchluessel)!;
   assert.equal(server.eingebaut, true);
   assert.equal(server.leseFehler, null);
   assert.deepEqual(server.tools.map((t) => t.name), ["auschecken", "pruefen", "speichern", "aktivieren", "anlegen", "unit_tests", "atc_pruefen"]);
@@ -78,9 +81,10 @@ test("Der ADT-MCP wird als eingebauter Server eingetragen und liefert seine Tool
   assert.ok(start.art === "stdio" && start.argumente.at(-1) === path.join(ordner, "workspace", "aufgaben", "a1"));
 
   // Beim nächsten Start: neuer Schlüssel, derselbe Eintrag
-  const zweiter = await richteAdtEin(db, einstellungen);
+  const zweiter = await richteAdtEin(einstellungen);
   assert.notEqual(zweiter, schluessel);
-  assert.equal(holeServer(db, adtSchluessel)!.eingebaut, true);
+  assert.equal(holeServer(adtSchluessel)!.eingebaut, true);
+  assert.match(holeDateiMeldungen().join(), /adt: Den Namen hat schon ein eingebauter Server/);
 });
 
 test("Rückgängig findet den Änderungssatz im Arbeitsordner jeder Aufgabe und im alten gemeinsamen Workspace", async () => {

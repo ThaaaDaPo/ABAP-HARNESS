@@ -135,6 +135,14 @@
 | E-129 | 2026-12-10 | **Instructions je Projekt**, die für **alle Agenten** gelten, die im Projekt arbeiten (hinter ihren eigenen). Kein fester Agent je Projekt | Antwort 5 |
 | E-130 | 2026-12-10 | **Keep trägt das Objekt selbst in `sap-objekte.md` ein**: Behält David im Projekt-Chat (oder einem seiner Unter-Chats) eine ADT-Änderung, schreibt die App Name, Art und Paket aus dem Änderungssatz als Zeile in die Tabelle – ohne KI, nur wenn das Objekt noch nicht drinsteht. Die Rolle im Projekt bleibt „noch offen“ und ergänzt der Agent oder David. Der Satz dazu steht in der Keep-Meldung im Chat und geht als Hinweis an den Agenten (E-114). Grundsatz: **Wo es keine KI braucht, keine KI einsetzen** | Antwort P1 („da wo man keine KI braucht auch keine KI einsetzten“) |
 | E-131 | 2026-12-10 | **Links komplett ausgebaut** (Liste im Projekt, Werkzeug `projekt_link_lesen`, Lesen über Edge, „In Edge anmelden“). Links zu Confluence oder Jira schreibt David in die **Beschreibung**; was der Agent dort findet, hält er im Gedächtnis fest. Ersetzt E-127; V-61 entfällt, Frage P1 (Jira über REST) damit erledigt. Lesen kann der Agent einen Link nur mit einem passenden MCP-Server (Jira/Confluence) – eigener Internetzugriff bleibt gesperrt | Auftrag David („links pake ich einfach in die beschreibung … nach dem ersten lesen sollte das ja eh in der .md landen“) |
+| E-132 | 2026-12-13 | **Geplante Aufgaben**: ein Prompt, ein Agent, ein Zeitplan – für kleine Abläufe, die keinen Workflow brauchen (wie in ChatGPT und Claude). Sie laufen **nur, solange die App läuft**; Verpasstes wird **nicht nachgeholt** (wie E-70). Stand: [16-geplante-aufgaben](16-geplante-aufgaben.md) | Auftrag David („Workflows sind aktuell noch sehr experimentell …“) |
+| E-133 | 2026-12-13 | **Neuer Chat je Lauf**, der **nicht** bei den normalen Chats steht (auch seine Unter-Chats nicht), sondern nur unter „Geplante Aufgaben“ | Antwort David |
+| E-134 | 2026-12-13 | **Anlegen und Ändern nur über die eigene Seite**, nicht im Chat und nicht durch einen Agenten | Antwort David |
+| E-135 | 2026-12-13 | **Freigaben und Rückfragen eines Laufs warten im Postfach**; der Agent wartet im Tool-Aufruf (E-54) | Antwort David („eine geplante aufgabe soll auf freigebe im Postfach warten“) |
+| E-136 | 2026-12-13 | **Zeitpläne**: einmalig (Datum und Uhrzeit), Uhrzeit an gewählten Wochentagen, Intervall | Antwort David |
+| E-137 | 2026-12-13 | **Eigene Seite** „Geplante Aufgaben“ in der Navigation: links die Liste mit „Neue Aufgabe“, rechts die gewählte Aufgabe mit **allen Ausgaben als Feed** – neueste oben, Antwort groß, Ablauf aufklappbar; **Öffnen** zeigt den Lauf als Chat zum Weiterschreiben | Antworten David |
+| E-138 | 2026-12-13 | **Ablehnen im Postfach beendet den Lauf nicht** – der Agent erfährt es und reagiert selbst (wie bei Workflows) | Antwort David |
+| E-139 | 2026-12-13 | **Eigene MCP-Server stehen in einer JSON-Datei `mcp.json`** im Datenordner, im **Format von GitHub Copilot** (Eclipse, VS Code): `"servers": { "<name>": { type, command, args, env, cwd \| url, headers } }`, auch `"mcpServers"`. Bearbeitet wird sie im Editor der Seite MCP-Server oder von Hand; **nicht mehr in der Datenbank** – die Tabelle `mcp_server` wird beim ersten Start übernommen und gelöscht. Der **eingebaute ADT-MCP** steht nicht in der Datei, die App setzt ihn selbst. Tools liest die App beim Start und nach Änderungen aus und hält sie nur im Speicher. Regeln je Tool und Zuordnung zu Agenten bleiben in der Datenbank (am Namen). Ersetzt die Festlegung aus Schritt 2 („in der App eingetragen und in der Datenbank gespeichert“, 08-phase-1.md) | Vorgabe David („über eine JSON eingetragen werden wie beim GitHub Copilot in Eclipse … Lösche die Datenbank dann auch dementsprechend“) |
 
 ## Erkenntnisse aus Phase 0 (Privatrechner, 2026-11-13)
 
@@ -258,3 +266,36 @@ Von Claude am 2026-12-10 beim Bau von E-125 bis E-129 so festgelegt; bitte best�
 | V-61 | ~~**Links lesen über ein eigenes Edge-Profil** (`daten/links/edge-profil`), unsichtbar, mit „In Edge anmelden“~~ | **entfallen (E-131)** |
 | V-62 | **„Stand sichern“** im Kopf eines Projekt-Chats schickt eine feste, sichtbare Nachricht: Entscheidungen, Offenes, SAP-Objekte und Stand eintragen, sodass ein neuer Chat weitermachen kann. **Projekt löschen** nimmt Chats, Gedächtnis und Quellen mit | Kurze Chats statt langer – der Weg, Credits zu sparen |
 | V-63 | **Unter-Chats und Workflows**, die aus einem Projekt-Chat heraus beauftragt bzw. gestartet werden, arbeiten im Projekt dieses Chats (Kontext und Werkzeuge) | Sonst wüssten beauftragte Agenten nichts vom Projekt |
+
+## Vorschläge zu geplanten Aufgaben (offen)
+
+Von Claude am 2026-12-13 beim Bau von E-132 bis E-138 so festgelegt; bitte bestätigen oder ändern. Details in
+[16-geplante-aufgaben](16-geplante-aufgaben.md).
+
+| Nr. | Vorschlag | Grund |
+|---|---|---|
+| V-64 | **Eine Zeitsteuerung für beide** unter `server/zeitsteuerung/` (vorher `server/workflows/`), je Art eine eigene Instanz; „einmalig“ gibt es nur bei geplanten Aufgaben | Gleiche Regeln (30 s Takt, 5 min Toleranz, kein Nachholen), ein Ort |
+| V-65 | **Ergebnis im Feed = letzte Antwort des Laufs**; solange er arbeitet oder wartet, steht keins da. Hat David im Lauf weitergeschrieben, zeigt die Karte das | Ein Zwischentext vor einer Freigabe ist kein Ergebnis |
+| V-66 | **Hinweis an den Agenten** mit der ersten Nachricht: niemand sieht zu, Freigaben im Postfach, Abgelehntes nicht wiederholen, am Ende das ganze Ergebnis. Sichtbar als „mitgeschickt“ und im Formular (E-114) | Ohne ihn würde der Agent auf eine Antwort im Chat warten oder einen abgelehnten Schritt anders versuchen |
+| V-67 | **Läuft oder wartet der letzte Lauf noch, entfällt der nächste Start**, mit Hinweis „… ausgelassen“ an der Aufgabe; „Jetzt ausführen“ ist dann gesperrt | Keine Stapel unbeantworteter Läufe, keine doppelten Credits |
+| V-68 | **Einmalig pausiert nach dem Lauf**; ein Zeitpunkt in der Vergangenheit lässt sich nicht aktiv speichern | Die Aufgabe bleibt mit ihren Ausgaben erhalten und lässt sich neu terminieren |
+| V-69 | **Projekt wählbar**: der Lauf arbeitet im Projekt (Kontext, Werkzeuge); ist das Projekt gelöscht, ohne Projekt und mit Hinweis | Wiederkehrende Arbeit gehört oft zu einem Thema |
+| V-70 | **Freigaben auch im geöffneten Lauf** erledigen – sie stehen dort wie im Chat, zusätzlich zum Postfach | Wer den Lauf offen hat, soll nicht wechseln müssen |
+| V-71 | **Modell je Aufgabe** (Modell, Thinking Effort, Context Window wie im Chat), nicht das „Modell bei Aufträgen“ des Agenten | Die Aufgabe ist Davids eigener Auftrag, kein Auftrag eines Agenten (E-115) |
+| V-72 | **Orchestratoren beauftragen auch im Lauf**; die Beauftragten hängen als Unter-Chats am Lauf | Sonst wären Orchestratoren für geplante Aufgaben nutzlos |
+| V-73 | **Der Sprachassistent ist nicht wählbar** | Er redet nur und hat ohne Gespräch nichts zu tun |
+| V-74 | **Der Feed lädt 30 Läufe**, „Ältere zeigen“ lädt weitere | Schnelle Seite auch bei Intervallen |
+| V-75 | **Nach einem Neustart** (niemand wartet mehr im Tool-Aufruf) setzt Ablehnen im Postfach den Lauf mit der Ablehnung als Nachricht fort, statt ihn abzubrechen | Sonst gälte E-138 nach einem Neustart nicht |
+
+## Vorschläge zu mcp.json (offen)
+
+Von Claude am 2026-12-13 beim Bau von E-139 so festgelegt; bitte bestätigen oder ändern.
+
+| Nr. | Vorschlag | Grund |
+|---|---|---|
+| V-76 | **Ort fest `<datenOrdner>/mcp.json`** (Standard `daten/mcp.json`), nicht in `einstellungen.json` einstellbar | Ein Ort weniger zum Suchen; `daten/` geht nicht ins ZIP, Tokens in `headers`/`env` bleiben auf dem Rechner |
+| V-77 | **Der Name des Eintrags ist der Schlüssel** – nur `a-z`, `0-9`, `_`, kein Bindestrich (wie bisher). Namen aus Eclipse wie `github-mcp` meldet die App mit Vorschlag (`github_mcp`) statt sie still umzubenennen; einen eigenen Anzeigenamen gibt es nicht | Copilot nennt die Tools `<name>-<tool>`, das Gateway trennt am ersten Bindestrich; Umbenennen im Hintergrund wäre versteckt (E-114) |
+| V-78 | **Speichern im Editor nur, wenn alles stimmt**; Fehler in einer von Hand geänderten Datei zeigt die Seite (und die Einrichtung) – betroffene Einträge benutzt die App nicht, die übrigen schon | Tippfehler fallen sofort auf, nicht erst beim nächsten Start |
+| V-79 | **Änderungen von außen** übernimmt die App, sobald die Seite MCP-Server geöffnet wird oder über „Neu einlesen“ – nicht durch Beobachten der Datei | Einfach; kein Prozess, der im Hintergrund Server startet |
+| V-80 | **Verschwindet ein Server aus der Datei, bleiben seine Regeln und die Haken bei den Agenten** in der Datenbank; kommt er unter demselben Namen zurück, gelten sie wieder | Ein versehentlich gelöschter Eintrag kostet nicht alle Regeln |
+| V-81 | **Nicht unterstützt**: `inputs` und `${input:…}` aus VS Code; `type: "local"` (Copilot CLI) gilt als `stdio`. Platzhalter bleibt `{workspace}` | Die App fragt keine Eingaben ab; Geheimnisse direkt in `env`/`headers` |

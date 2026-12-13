@@ -34,7 +34,7 @@ import type { AblaufUmgebung, AufgabenVorbereitung } from "./ausfuehrer/gemeinsa
 import { ergebnisAlsText } from "./ausfuehrer/output.ts";
 import { Motor } from "./motor.ts";
 import { leseWorkflow, listeWorkflows } from "./workflow-ordner.ts";
-import type { ZeitsteuerungsQuelle } from "./zeitsteuerung.ts";
+import type { ZeitsteuerungsQuelle } from "../zeitsteuerung/zeitsteuerung.ts";
 
 /** Wie tief Workflows einander über Agenten starten dürfen – gegen Endlosschleifen (A startet B startet A …) */
 const maxTiefe = 5;

@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { leererWorkflow, normalisiere, pruefeWorkflow } from "../../gemeinsam/workflow/pruefen.ts";
 import type { AgentKonfiguration, ErgebnisAbschnitt, Kante, Knoten, OrchestratorKonfiguration, OutputKonfiguration, SchemaFeld, WorkflowDefinition } from "../../gemeinsam/workflow/typen.ts";
 import { aendereAgent, holeAgent, legeAgentAn } from "../datenbank/agenten.ts";
-import { speichereTools } from "../datenbank/mcp-server.ts";
+import { holeServer, merkeTools } from "../mcp/server-liste.ts";
 import { holeEintraegeDesLaufs } from "../datenbank/postfach.ts";
 import { setzeRegel, standardTool } from "../datenbank/tool-regeln.ts";
 import { holeLauf, holeSchritte } from "../datenbank/workflow-laeufe.ts";
@@ -831,7 +831,7 @@ test("Probelauf: Was sonst erlaubt ist, braucht eine Freigabe – außer Tools, 
     antworte(m, "ok");
   });
   setzeRegel(db, "standard", "jira", standardTool, "erlauben");
-  speichereTools(db, "jira", [
+  merkeTools(holeServer("jira")!, [
     { name: "ticket_lesen", beschreibung: "", nurLesend: true },
     { name: "seite_anlegen", beschreibung: "", nurLesend: false },
   ]);

@@ -15,7 +15,7 @@
 import type { Ereignis, ToolRegel } from "../../gemeinsam/typen.ts";
 import { hatServer } from "../datenbank/agenten.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
-import { holeServer } from "../datenbank/mcp-server.ts";
+import { holeServer } from "../mcp/server-liste.ts";
 import { legeAb, schliesseAb } from "../datenbank/postfach.ts";
 import { regelFuer } from "../datenbank/tool-regeln.ts";
 import type { NutzerEntscheidung } from "../postfach/entscheidungen.ts";
@@ -70,13 +70,13 @@ export class ToolGateway {
     const trenner = toolName.indexOf("-");
     if (trenner <= 0) return null;
     const server = toolName.slice(0, trenner);
-    if (!holeServer(this.kontext.db, server)) return null;
+    if (!holeServer(server)) return null;
     return { server, tool: toolName.slice(trenner + 1) };
   }
 
   regel(adresse: ToolAdresse): ToolRegel {
     // Ein Server, der nicht (mehr) eingetragen ist, hat keine Regeln – also gesperrt.
-    const server = holeServer(this.kontext.db, adresse.server);
+    const server = holeServer(adresse.server);
     if (!server) return "verbieten";
     // Ebenso ein Server, den der Agent nicht benutzen darf (Agenten-Seite).
     if (!hatServer(this.kontext.db, this.kontext.agentId, adresse.server)) return "verbieten";

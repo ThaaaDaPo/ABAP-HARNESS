@@ -3,7 +3,7 @@ import { alleProjektWerkzeuge } from "../../gemeinsam/projekt.ts";
 import type { Agent, AgentDaten, ServerRegeln } from "../../gemeinsam/typen.ts";
 import * as agenten from "../datenbank/agenten.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
-import { holeAlleServer } from "../datenbank/mcp-server.ts";
+import { holeAlleServer } from "../mcp/server-liste.ts";
 import { holeRegeln } from "../datenbank/tool-regeln.ts";
 import type { Einstellungen } from "../einstellungen.ts";
 import { Fehler } from "../fehler.ts";
@@ -22,7 +22,7 @@ export function richteStandardAgentenEin(db: Datenbank, einstellungen: Einstellu
       name: einstellungen.agent.name,
       auftrag: einstellungen.agent.auftrag,
       modellWahl: { modell: einstellungen.modell, denkaufwand: "", kontext: "standard" },
-      mcpServer: holeAlleServer(db).map((s) => s.schluessel),
+      mcpServer: holeAlleServer().map((s) => s.schluessel),
       instructions: [],
       skills: [],
       workflows: [],
@@ -67,7 +67,10 @@ export function pruefeEingabe(db: Datenbank, roh: any, id?: string): AgentDaten 
   if (!(daten.maxAuftraege >= 1 && daten.maxAuftraege <= maxAuftraegeGrenze)) throw new Fehler(400, `Höchstzahl der Aufträge: 1 bis ${maxAuftraegeGrenze}.`);
   const unbekannteAgenten = daten.beauftragt.filter((a) => !agenten.holeAgent(db, a));
   if (unbekannteAgenten.length > 0) throw new Fehler(400, `Unbekannte Agenten: ${unbekannteAgenten.join(", ")}`);
-  const vorhanden = new Set(holeAlleServer(db).map((s) => s.schluessel));
+  // Was der Agent schon hatte, bleibt erlaubt: Ein Server, der gerade nicht in mcp.json steht (oder dort
+  // einen Fehler hat), soll die Zuordnung nicht verlieren – steht er wieder drin, gilt sie wieder.
+  const bisher = id ? (agenten.holeAgent(db, id)?.mcpServer ?? []) : [];
+  const vorhanden = new Set([...holeAlleServer().map((s) => s.schluessel), ...bisher]);
   const unbekannt = daten.mcpServer.filter((s) => !vorhanden.has(s));
   if (unbekannt.length > 0) throw new Fehler(400, `Unbekannte MCP-Server: ${unbekannt.join(", ")}`);
   return daten;
@@ -79,7 +82,7 @@ export function legeNeuenAn(db: Datenbank, daten: Partial<AgentDaten> = {}): Age
     name: daten.name ?? "Neuer Agent",
     auftrag: daten.auftrag ?? "",
     modellWahl: daten.modellWahl ?? { modell: "", denkaufwand: "", kontext: "standard" },
-    mcpServer: daten.mcpServer ?? holeAlleServer(db).map((s) => s.schluessel),
+    mcpServer: daten.mcpServer ?? holeAlleServer().map((s) => s.schluessel),
     instructions: daten.instructions ?? [],
     skills: daten.skills ?? [],
     workflows: daten.workflows ?? [],
@@ -113,7 +116,7 @@ export function holeVorhandenen(db: Datenbank, id: string): Agent {
 
 /** Alle eingetragenen Server mit den Regeln dieses Agenten – auch die, die er (noch) nicht benutzt. */
 export function regelnDesAgenten(db: Datenbank, agentId: string): ServerRegeln[] {
-  return holeAlleServer(db).map((server) => ({
+  return holeAlleServer().map((server) => ({
     schluessel: server.schluessel,
     name: server.name,
     tools: server.tools,

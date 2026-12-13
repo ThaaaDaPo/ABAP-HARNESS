@@ -25,7 +25,7 @@ export function AgentenSeite() {
       })
       .catch((e) => setFehler(e.message));
     api.holeModelle().then(setModelle).catch((e) => setFehler(`Modelle: ${e.message}`));
-    api.holeMcpServer().then(setServer).catch((e) => setFehler(e.message));
+    api.holeMcpUebersicht().then((u) => setServer(u.server)).catch((e) => setFehler(e.message));
     api.holeInstructions().then(setInstructions).catch((e) => setFehler(e.message));
     api.holeWorkflows().then((antwort) => setWorkflows(antwort.workflows)).catch((e) => setFehler(e.message));
     api.holeSprachAgentInfo().then(setSprachInfo).catch((e) => setFehler(`Sprachassistent: ${e.message}`));

@@ -1,5 +1,5 @@
-// Postfach-Seite: Freigaben, Rückfragen und Meldungen aus Workflows, die ohne David laufen (E-52),
-// offene zuerst. Freigaben aus Chats erledigt David im Chat – ebenso die von Workflows, die ein Agent
+// Postfach-Seite: Freigaben, Rückfragen und Meldungen aus Workflows und geplanten Aufgaben, die ohne
+// David laufen (E-52), offene zuerst. Freigaben aus Chats erledigt David im Chat – ebenso die von Workflows, die ein Agent
 // im Chat gestartet hat (E-68). Oben filtern nach Stand und Art und suchen (Nummer, Tool, Lauf,
 // Argumente, Ergebnis, Antwort) – alles in der Oberfläche, die Liste ist ohnehin geladen.
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -19,7 +19,14 @@ function suchText(e: PostfachEintrag): string {
     .toLowerCase();
 }
 
-export function PostfachSeite({ zeigeChat, zeigeLauf }: { zeigeChat: (aufgabeId: string) => void; zeigeLauf: (nr: number) => void }) {
+interface Eigenschaften {
+  zeigeChat: (aufgabeId: string) => void;
+  zeigeLauf: (nr: number) => void;
+  /** Zum Lauf einer geplanten Aufgabe (bzw. dem darin beauftragten Agenten) */
+  zeigeGeplant: (geplantId: string, aufgabeId: string) => void;
+}
+
+export function PostfachSeite({ zeigeChat, zeigeLauf, zeigeGeplant }: Eigenschaften) {
   const [eintraege, setEintraege] = useState<PostfachEintrag[]>([]);
   const [beschaeftigt, setBeschaeftigt] = useState<number | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -62,7 +69,7 @@ export function PostfachSeite({ zeigeChat, zeigeLauf }: { zeigeChat: (aufgabeId:
     <div className="detail postfach-seite">
       <h2>Postfach</h2>
       <p className="hinweis">
-        {anzahlOffen === 0 ? "Nichts offen." : `${anzahlOffen} offen.`} Freigaben, Rückfragen und Meldungen aus Workflows.
+        {anzahlOffen === 0 ? "Nichts offen." : `${anzahlOffen} offen.`} Freigaben, Rückfragen und Meldungen aus Workflows und geplanten Aufgaben.
         Was in einem Chat entsteht, erledigst du direkt im Chat.
       </p>
       {fehler && <div className="fehlerleiste">{fehler}</div>}
@@ -97,7 +104,9 @@ export function PostfachSeite({ zeigeChat, zeigeLauf }: { zeigeChat: (aufgabeId:
             antworten: (text) => handle(eintrag.nr, () => api.antworten(eintrag.nr, text)),
             ...(eintrag.workflowLauf !== null
               ? { zeigeLauf: () => zeigeLauf(eintrag.workflowLauf!) }
-              : { zeigeChat: () => zeigeChat(eintrag.aufgabeId) }),
+              : eintrag.geplantId !== null
+                ? { zeigeChat: () => zeigeGeplant(eintrag.geplantId!, eintrag.aufgabeId) }
+                : { zeigeChat: () => zeigeChat(eintrag.aufgabeId) }),
           }}
         />
       ))}

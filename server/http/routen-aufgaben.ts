@@ -59,7 +59,8 @@ export function routenAufgaben(db: Datenbank, chat: ChatDienst, postfach: Postfa
       return;
     }
     const ergebnis: AufgabeMitVerlauf = {
-      aufgabe: aufgaben.oeffentlich(aufgabe),
+      // Unter-Chats nennen ihren Chat – Läufe geplanter Aufgaben öffnen sie außerhalb der Chat-Liste
+      aufgabe: { ...aufgaben.oeffentlich(aufgabe), ...(aufgabe.herkunft === "auftrag" && aufgabe.elternAufgabe ? { auftraggeberId: aufgabe.elternAufgabe } : {}) },
       ereignisse: holeEreignisse(db, aufgabe.id),
       postfach: postfach.fuerAufgabe(aufgabe.id),
       verbrauch: summeDerAufgabe(db, aufgabe.id),

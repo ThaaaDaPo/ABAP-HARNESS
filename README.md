@@ -20,6 +20,8 @@ Seit 2026-12-10: **Unter-Chats** der beauftragten Agenten in der Seitenleiste, C
 sichtbar weiter, **roter Punkt**, wo ein Agent auf dich wartet, Agent-Auswahl unten, **Titel von Copilot**.
 Seit dem Abend: **Projekte** – ein Thema mit eigenen Chats und einem Gedächtnis aus Markdown-Dateien, das
 jeder Chat des Projekts kennt (siehe unten und [docs/15-projekte.md](docs/15-projekte.md)).
+Seit 2026-12-13: **Geplante Aufgaben** – ein Prompt, der nach Zeitplan als eigener Chat läuft (siehe unten
+und [docs/16-geplante-aufgaben.md](docs/16-geplante-aufgaben.md)).
 Planung und Entscheidungen stehen in [docs/](docs/).
 
 ## Starten
@@ -78,11 +80,27 @@ Chat wissen muss. Danach lieber einen neuen, kurzen Chat anfangen, das spart Cre
 
 ### Agenten, MCP-Server und Regeln
 
-Auf der Seite **MCP-Server** werden Server mit ihrem Startbefehl eingetragen – oder, wenn sie schon
-laufen, mit Adresse (HTTP oder das ältere SSE) und Kopfzeilen; die App liest deren Tools aus.
-`{workspace}` in Argumenten, Umgebung oder Arbeitsordner wird durch den Arbeitsordner der Aufgabe
-ersetzt. Auf der Seite **Agenten** bekommt jeder Agent seine Server (anhaken) und je Tool
-eine Regel:
+Eigene MCP-Server stehen in **`daten/mcp.json`**, im selben Format wie bei GitHub Copilot in Eclipse oder
+VS Code – bearbeitet auf der Seite **MCP-Server** („mcp.json bearbeiten“) oder von Hand:
+
+```json
+{
+  "servers": {
+    "jira":   { "type": "stdio", "command": "npx", "args": ["-y", "mein-jira-mcp"], "env": { "JIRA_TOKEN": "…" } },
+    "github": { "type": "http", "url": "https://api.githubcopilot.com/mcp/", "headers": { "Authorization": "Bearer …" } }
+  }
+}
+```
+
+Statt `"servers"` geht auch `"mcpServers"`; ohne `type` gilt: mit `url` http, sonst stdio. Der Name ist zugleich
+der Schlüssel in den Tool-Namen (`jira-ticket_lesen`) und darf nur Kleinbuchstaben, Ziffern und `_` enthalten –
+**kein Bindestrich**. `{workspace}` in `args`, `env` oder `cwd` wird durch den Arbeitsordner der Aufgabe
+ersetzt; ohne `cwd` startet der Server im Projektordner. Die App liest die Tools beim Start und nach jeder
+Änderung aus; von Hand Geändertes übernimmt sie beim Öffnen der Seite oder über „Neu einlesen“. Der
+eingebaute ADT-MCP steht nicht in der Datei. (Bis 2026-12-13 standen die Server in der Datenbank; der erste
+Start danach schreibt sie in `mcp.json` und löscht die Tabelle.)
+
+Auf der Seite **Agenten** bekommt jeder Agent seine Server (anhaken) und je Tool eine Regel:
 
 | Regel | Wirkung |
 |---|---|
@@ -133,6 +151,17 @@ Lauf oder ist er fertig, gibt es eine Windows-Benachrichtigung (einmal unten lin
 aus früheren Versionen erscheinen als „nicht kompatibel“. Beim ersten Start entstehen drei Beispiele.
 Details: [docs/12-workflow-builder.md](docs/12-workflow-builder.md).
 
+### Geplante Aufgaben
+
+Für kleine Abläufe ohne Builder: Auf der Seite **Geplante Aufgaben** → **Neue Aufgabe** legt man Name,
+Prompt, Agent, Modell, optional ein Projekt und den Zeitplan fest (einmalig, Uhrzeit an Wochentagen oder
+Intervall). Jeder Lauf ist ein eigener Chat mit dem Prompt als erster Nachricht. Er steht nicht bei den
+Chats, sondern nur im **Feed** der Aufgabe (neueste oben, Antwort groß, Ablauf aufklappbar). **Öffnen**
+zeigt ihn als Chat zum Weiterschreiben. Freigaben und Rückfragen warten im **Postfach**. Lehnt man dort ab,
+macht der Agent ohne den Schritt weiter. Wie Workflows läuft nur, was fällig wird, während die App läuft,
+und nichts wird nachgeholt. Läuft oder wartet der letzte Lauf noch, entfällt der nächste Start (mit Hinweis
+an der Aufgabe). Details: [docs/16-geplante-aufgaben.md](docs/16-geplante-aufgaben.md).
+
 ### Sprechen (Voice Agent)
 
 Das **Mikrofon** unter dem Eingabefeld eines Chats startet ein Gespräch mit dem mitgelieferten
@@ -155,7 +184,7 @@ werden.
 |---|---|
 | `npm start` | App starten |
 | `npm run entwickeln` | wie `start`, startet bei Änderungen am Server neu |
-| `npm test` | prüft Tool-Gateway, MCP-Client (stdio, HTTP, SSE), Berechtigungsregeln, Postfach, Warteschlange, Übergabenotiz, angehängte Dateien, Agenten, Instructions, Verbrauch, den ADT-MCP samt Rückgängig, Keep und Entwürfen, die Workflows (Ablauf, Stapel, Freigaben, Fortsetzen, Wiederholen, Probelauf, Orchestrator, Beispiele), den Orchestrator im Chat, Fragedialog und das Sprechen samt Weitergeben (ohne Modelle) |
+| `npm test` | prüft Tool-Gateway, mcp.json (Format, Fehler, Übernahme aus der Datenbank), MCP-Client (stdio, HTTP, SSE), Berechtigungsregeln, Postfach, Warteschlange, Übergabenotiz, angehängte Dateien, Agenten, Instructions, Verbrauch, den ADT-MCP samt Rückgängig, Keep und Entwürfen, die Workflows (Ablauf, Stapel, Freigaben, Fortsetzen, Wiederholen, Probelauf, Orchestrator, Beispiele), den Orchestrator im Chat, Projekte, geplante Aufgaben samt Zeitsteuerung, Fragedialog und das Sprechen samt Weitergeben (ohne Modelle) |
 | `npm run typpruefung` | TypeScript-Prüfung von Server und Oberfläche |
 
 ## Ordner
@@ -164,7 +193,7 @@ werden.
 server/                 Backend (Node, TypeScript – wird ohne Bau-Schritt direkt ausgeführt)
   start.ts              Einstieg
   einstellungen.ts      liest einstellungen.json
-  datenbank/            SQLite: Aufgaben, Ereignisse, Agenten, MCP-Server, Regeln, Postfach, Warteschlange, Verbrauch, Workflow-Läufe
+  datenbank/            SQLite: Aufgaben, Ereignisse, Agenten, Regeln, Postfach, Warteschlange, Verbrauch, Workflow-Läufe (MCP-Server nicht: mcp.json)
   agenten/              Agenten verwalten: Standard-Agent beim ersten Start, prüfen, kopieren, löschen
   instructions/         Instructions-Ordner lesen und bearbeiten (*.instructions.md, Skills mit SKILL.md)
   einrichtung/          Prüfungen für die Einrichtungsseite
@@ -176,10 +205,13 @@ server/                 Backend (Node, TypeScript – wird ohne Bau-Schritt dire
     copilot/            echtes Copilot SDK, Berechtigungsregeln, Gateway-Hooks
     simulation/         Drehbuch statt Modell
   gateway/              Tool-Gateway: entscheidet je Aufruf nach der Regel des Tools
-  mcp/                  MCP-Server verwalten, eigener kleiner MCP-Client (transport/: stdio, HTTP, SSE), Aufrufe ohne Agent, Stellvertreter
+  mcp/                  MCP-Server: mcp.json lesen und prüfen (mcp-datei.ts), Server-Liste mit Tools im Speicher (server-liste.ts),
+                        eigener kleiner MCP-Client (transport/: stdio, HTTP, SSE), Aufrufe ohne Agent, Stellvertreter, Übernahme aus der alten Tabelle
   postfach/             Aktionen im Postfach (freigeben, verwerfen, antworten), Plattform-Tools des Agenten
   chat/                 Ablauf Nachricht → Warteschlange → Agent → Anzeige, Live-Verteilung, Übergabenotiz
-  workflows/            Workflows: Engine (motor.ts), Ausführer je Baustein, ergebnis_melden, Dateien, Zeitsteuerung
+  workflows/            Workflows: Engine (motor.ts), Ausführer je Baustein, ergebnis_melden, Dateien
+  geplant/              Geplante Aufgaben: anlegen, prüfen, ausführen, Stand und Ergebnis je Lauf
+  zeitsteuerung/        Zeitpläne für Workflows und geplante Aufgaben (nur solange die App läuft, ohne Nachholen)
   beauftragung/         Orchestrator als Fähigkeit von Agenten: agent_beauftragen im Chat und im Workflow
   ablauf/               Ablauf-Baum: wer in einem Lauf bzw. bei Aufträgen im Chat was getan hat (aus dem Gespeicherten)
   sprache/              Voice Agent: Modelle laden, Erkennung/Stimme/VAD (sherpa-onnx), Gesprächsablauf, Werkzeuge zum Weitergeben an den Chat
