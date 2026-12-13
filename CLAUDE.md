@@ -108,6 +108,11 @@ Format von GitHub Copilot (Eclipse, VS Code) mit Zusatzangaben dieser App; **Reg
 Verweise ziehen mit). Import/Export einzeln (Import behält nur Bekanntes und meldet den Rest), Agenten-Seite mit
 „Formular | Markdown“ und Feld Beschreibung (`server/agenten/`). Vorschläge V-90 bis V-98, Frage A1. Stand und Abnahme in
 [docs/18-agenten-als-dateien.md](docs/18-agenten-als-dateien.md).
+**Outlook-MCP (2026-12-13, E-149 bis E-152)**: zweiter eingebauter Server neben ADT (`mcp/outlook/`, `server/outlook/`),
+klassisches Outlook über COM per Windows-PowerShell-Brücke (`outlook.ps1`, Named Pipe), nur das eigene Postfach; 22 Tools
+für Mails (auch `entwurf_erstellen`, `mail_senden`), Kalender, Einladungen, freie Zeiten, Aufgaben – ohne Regel alle auf
+Freigabe. Übungspostfach als Standard (MCP-Server → Outlook). `outlook.ps1` hier weder ausgeführt noch geparst. Vorschläge
+V-99 bis V-109 offen. Stand und Abnahme in [docs/19-outlook.md](docs/19-outlook.md).
 Stand, Erkenntnisse und bekannte Lücken in
 [docs/08-phase-1.md](docs/08-phase-1.md).
 Aufbau des Codes: [README.md](README.md).
@@ -134,7 +139,8 @@ Zuerst diese Dateien lesen, in dieser Reihenfolge:
    [11-sprechen](docs/11-sprechen.md), [12-workflow-builder](docs/12-workflow-builder.md),
    [13-luecken-geschlossen](docs/13-luecken-geschlossen.md), [14-oberflaeche-neu](docs/14-oberflaeche-neu.md),
    [15-projekte](docs/15-projekte.md), [16-geplante-aufgaben](docs/16-geplante-aufgaben.md),
-   [17-skills-editor](docs/17-skills-editor.md), [18-agenten-als-dateien](docs/18-agenten-als-dateien.md)
+   [17-skills-editor](docs/17-skills-editor.md), [18-agenten-als-dateien](docs/18-agenten-als-dateien.md),
+   [19-outlook](docs/19-outlook.md)
 
 ## Referenzcode
 

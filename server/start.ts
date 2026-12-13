@@ -27,6 +27,7 @@ import { richteSprachAgentenEin } from "./sprache/sprach-agent.ts";
 import { Zeitsteuerung } from "./zeitsteuerung/zeitsteuerung.ts";
 import { ProjektDienst } from "./projekte/projekt-dienst.ts";
 import { GeplantDienst } from "./geplant/geplant-dienst.ts";
+import { richteOutlookEin } from "./outlook/outlook-einrichten.ts";
 
 const einstellungen = ladeEinstellungen();
 const db = oeffneDatenbank(einstellungen.datenOrdner);
@@ -46,6 +47,8 @@ richteStandardAgentenEin(einstellungen, stellvertreterRegeln);
 richteSprachAgentenEin();
 // ADT-MCP (mcp/adt/) als eingebauter Server; er bekommt keinen Agenten automatisch.
 const adtSchluessel = await richteAdtEin(einstellungen);
+// Outlook-MCP (mcp/outlook/): E-Mail, Kalender, Aufgaben über das klassische Outlook; ebenso eingebaut, ohne Agenten.
+const outlookSchluessel = await richteOutlookEin(einstellungen);
 // Tools der Server aus mcp.json im Hintergrund auslesen – ein langsamer Server hält den Start nicht auf.
 void leseVeralteteTools(einstellungen.workspaceOrdner);
 // Die SSO-Anmeldung am SAP-System gibt es einmal für alle ADT-MCP-Prozesse.
@@ -78,6 +81,7 @@ const { app, vite } = await erstelleHttpServer(
   chat,
   postfach,
   { sso, schluessel: adtSchluessel, aenderungen },
+  { schluessel: outlookSchluessel },
   workflows,
   sprache,
   projekte,
@@ -97,7 +101,7 @@ const server = app.listen(einstellungen.port, "127.0.0.1", () => {
 });
 // Verbindungen länger offen halten als Nodes Standard (5 s): Die ADT-MCP-Prozesse rufen die App in
 // Abständen von einigen Sekunden auf und gerieten sonst an eine gerade geschlossene Verbindung
-// (erster ADT-Aufruf scheiterte, siehe mcp/adt/app-zugang.ts). headersTimeout muss darüber liegen.
+// (erster ADT-Aufruf scheiterte, siehe mcp/gemeinsam/app-anfrage.ts). headersTimeout muss darüber liegen.
 server.keepAliveTimeout = 65_000;
 server.headersTimeout = 66_000;
 

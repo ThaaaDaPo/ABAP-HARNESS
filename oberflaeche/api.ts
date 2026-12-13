@@ -16,6 +16,8 @@ import type {
   McpUebersicht,
   ModellInfo,
   ModellWahl,
+  OutlookKonfiguration,
+  OutlookUebersicht,
   PostfachEintrag,
   ServerRegeln,
   SprachAgentInfo,
@@ -105,6 +107,15 @@ export const adtAnmelden = () => anfrage<AdtUebersicht>("/adt/anmelden", { metho
 export const adtAbmelden = () => anfrage<AdtUebersicht>("/adt/abmelden", { method: "POST" });
 
 export const adtVerbindungTesten = () => anfrage<{ text: string; uebersicht: AdtUebersicht }>("/adt/verbindung-testen", { method: "POST" });
+
+// Outlook-MCP: Übungspostfach oder Outlook über COM
+
+export const holeOutlook = () => anfrage<OutlookUebersicht>("/outlook");
+
+export const speichereOutlook = (konfiguration: OutlookKonfiguration) =>
+  anfrage<OutlookUebersicht>("/outlook", { method: "PUT", body: JSON.stringify(konfiguration) });
+
+export const outlookVerbindungTesten = () => anfrage<{ text: string }>("/outlook/verbindung-testen", { method: "POST" });
 
 /** Änderungssatz des ADT-MCP für den Vergleich im Chat */
 export const holeAenderung = (id: string) => anfrage<AdtAenderung>(`/adt/aenderungen/${id}`);

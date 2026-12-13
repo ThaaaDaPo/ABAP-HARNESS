@@ -16,6 +16,8 @@ Seit 2026-12-08: **neue, dunkle Oberfläche** – Seitenleiste mit allen Chats, 
 Prozess-Zeile mit der aktuellen Aktion, Antwort groß darunter), Code-Änderungen mit **Keep/Undo** unter
 der Antwort, **Fragedialog** für Rückfragen, Modell/Thinking Effort/Context Window unter dem
 Eingabefeld und das **Mikrofon im Chat** – siehe [docs/14-oberflaeche-neu.md](docs/14-oberflaeche-neu.md).
+Seit 2026-12-13: eingebauter **Outlook-MCP** (Mails, Kalender, Aufgaben über COM) – siehe
+[docs/19-outlook.md](docs/19-outlook.md).
 Seit 2026-12-10: **Unter-Chats** der beauftragten Agenten in der Seitenleiste, Chats laufen beim Wechseln
 sichtbar weiter, **roter Punkt**, wo ein Agent auf dich wartet, Agent-Auswahl unten, **Titel von Copilot**.
 Seit dem Abend: **Projekte** – ein Thema mit eigenen Chats und einem Gedächtnis aus Markdown-Dateien, das
@@ -101,7 +103,7 @@ der Schlüssel in den Tool-Namen (`jira-ticket_lesen`) und darf nur Kleinbuchsta
 **kein Bindestrich**. `{workspace}` in `args`, `env` oder `cwd` wird durch den Arbeitsordner der Aufgabe
 ersetzt; ohne `cwd` startet der Server im Projektordner. Die App liest die Tools beim Start und nach jeder
 Änderung aus; von Hand Geändertes übernimmt sie beim Öffnen der Seite oder über „Neu einlesen“. Der
-eingebaute ADT-MCP steht nicht in der Datei. (Bis 2026-12-13 standen die Server in der Datenbank; der erste
+eingebauten Server (ADT, Outlook) stehen nicht in der Datei. (Bis 2026-12-13 standen die Server in der Datenbank; der erste
 Start danach schreibt sie in `mcp.json` und löscht die Tabelle.)
 
 Jeder **Agent ist eine Datei** `agents/<id>.agent.md` im Instructions-Ordner (Standard
@@ -161,6 +163,16 @@ Seite **Agenten** den Server ADT anhaken und die Regeln setzen. Speichert der Ag
 zeigt der Chat darunter den Vergleich vorher/nachher nebeneinander mit dem Knopf **Rückgängig**
 (bei neu angelegten Objekten **Objekt löschen**). Details:
 [docs/09-phase-3.md](docs/09-phase-3.md).
+
+### Outlook (E-Mail, Kalender)
+
+Eingebaut ist auch der Server **Outlook (E-Mail, Kalender)** ([mcp/outlook/](mcp/outlook/)). Er steuert das
+**klassische Outlook** des Rechners über COM (Windows PowerShell, keine Anmeldung, nur das eigene Postfach):
+Mails suchen, lesen, Anhänge speichern, Entwürfe, senden, verschieben, markieren; Kalender lesen, Termine und
+Besprechungen, Einladungen beantworten, freie Zeiten finden; Aufgaben. Unter **MCP-Server → Outlook** zwischen
+**Übungspostfach** (Standard, nichts geht hinaus) und **Outlook** umschalten und **Verbindung testen**. Auf der
+Seite **Agenten** den Server anhaken und die Regeln setzen – ohne Regel steht jedes Tool, auch `mail_senden`,
+auf „Freigabe nötig“. Details: [docs/19-outlook.md](docs/19-outlook.md).
 
 ### Workflows
 
@@ -227,7 +239,7 @@ werden.
 |---|---|
 | `npm start` | App starten |
 | `npm run entwickeln` | wie `start`, startet bei Änderungen am Server neu |
-| `npm test` | prüft Tool-Gateway, mcp.json (Format, Fehler, Übernahme aus der Datenbank), MCP-Client (stdio, HTTP, SSE), Berechtigungsregeln, Postfach, Warteschlange, Übergabenotiz, angehängte Dateien, Agenten, Instructions und Skills (Editor-Kern, Dateien, Import/Export, skript_ausfuehren), Verbrauch, den ADT-MCP samt Rückgängig, Keep und Entwürfen, die Workflows (Ablauf, Stapel, Freigaben, Fortsetzen, Wiederholen, Probelauf, Orchestrator, Beispiele), den Orchestrator im Chat, Projekte, geplante Aufgaben samt Zeitsteuerung, Fragedialog und das Sprechen samt Weitergeben (ohne Modelle) |
+| `npm test` | prüft Tool-Gateway, mcp.json (Format, Fehler, Übernahme aus der Datenbank), MCP-Client (stdio, HTTP, SSE), Berechtigungsregeln, Postfach, Warteschlange, Übergabenotiz, angehängte Dateien, Agenten, Instructions und Skills (Editor-Kern, Dateien, Import/Export, skript_ausfuehren), Verbrauch, den ADT-MCP samt Rückgängig, Keep und Entwürfen, den Outlook-MCP (Übungspostfach, Brücke zu PowerShell mit Stellvertreter), die Workflows (Ablauf, Stapel, Freigaben, Fortsetzen, Wiederholen, Probelauf, Orchestrator, Beispiele), den Orchestrator im Chat, Projekte, geplante Aufgaben samt Zeitsteuerung, Fragedialog und das Sprechen samt Weitergeben (ohne Modelle) |
 | `npm run typpruefung` | TypeScript-Prüfung von Server und Oberfläche |
 
 ## Ordner
@@ -242,6 +254,7 @@ server/                 Backend (Node, TypeScript – wird ohne Bau-Schritt dire
   instructions/         Instructions-Ordner: *.instructions.md, Skills mit SKILL.md und ihren Dateien, Import/Export, skript_ausfuehren
   einrichtung/          Prüfungen für die Einrichtungsseite
   adt/                  ADT in der App: Konfiguration, SSO-Anmeldung über Edge (auch im Hintergrund), eingebauter Server, Keep/Undo, Entwürfe
+  outlook/              Outlook in der App: Konfiguration (Übungspostfach | Outlook), eingebauter Server, Verbindung testen
   arbeitsordner/        Arbeitsordner je Aufgabe (<workspace>/aufgaben/<id>), der Platzhalter {workspace}, Löschen und Aufräumen
   dateien/              Angehängte Dateien: ablegen, Art erkennen, Text auslesen (Office über eigenen ZIP-Leser), Text für den Agenten
   laufzeit/             Agenten-Laufzeit, austauschbar
@@ -271,7 +284,7 @@ oberflaeche/            React-Oberfläche
 gemeinsam/              Typen und Logik, die Server und Oberfläche teilen (z. B. lesbare Argumente in Postfach und Tool-Karten)
   markdown/             Kopf (Frontmatter) und Abschnitte einer Markdown-Datei, für Server und Editor
   workflow/             Kern des Workflow-Moduls für beide Seiten: Datenmodell, Bausteinkatalog, Prüfung, Ergebnis-Schemas
-mcp/                    MCP-Server, je einer pro Unterordner (Stellvertreter, ADT)
+mcp/                    MCP-Server, je einer pro Unterordner (Stellvertreter, ADT, Outlook)
 pruefpaket/             Phase 0: Prüfung von Copilot und ADT auf dem Firmenrechner
 docs/                   Planung, Entscheidungen, offene Fragen
 daten/                  Datenbank, Standard-Workspace, Standard-Instructions- und -Workflow-Ordner, Sprachmodelle (wird angelegt, nicht im Repo)
@@ -294,3 +307,4 @@ Neu für den Workflow-Builder (reines JavaScript, keine Plattformpakete): `@xyfl
 `@types/d3-transition` 3.0.9, `@types/d3-zoom` 3.0.9.
 Neu fürs Sprechen: `sherpa-onnx-node` 1.13.8 und unter Windows `sherpa-onnx-win-x64` 1.13.8 (rund
 23 MB, bringt die fertige Bibliothek mit). Bewusst nicht 2.x: Dort fehlt die Aussprache für Piper-Stimmen.
+Der Outlook-MCP braucht keine neuen Pakete (COM über das mitgelieferte Windows PowerShell).

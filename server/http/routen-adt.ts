@@ -17,7 +17,7 @@ import type { Datenbank } from "../datenbank/datenbank.ts";
 import type { Einstellungen } from "../einstellungen.ts";
 import { Fehler } from "../fehler.ts";
 
-/** Muss zu mcp/adt/app-zugang.ts passen */
+/** Muss zu mcp/gemeinsam/app-anfrage.ts passen */
 const schluesselKopf = "x-harness-schluessel";
 
 export function routenAdt(

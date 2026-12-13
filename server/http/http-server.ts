@@ -14,6 +14,7 @@ import type { AgentenLaufzeit } from "../laufzeit/laufzeit.ts";
 import type { AenderungenDienst } from "../adt/aenderungen-dienst.ts";
 import type { SsoAnmeldung } from "../adt/sso-anmeldung.ts";
 import { routenAdt } from "./routen-adt.ts";
+import { routenOutlook } from "./routen-outlook.ts";
 import { routenAgenten } from "./routen-agenten.ts";
 import { routenArbeitsordner } from "./routen-arbeitsordner.ts";
 import { routenAufgaben } from "./routen-aufgaben.ts";
@@ -37,6 +38,7 @@ export async function erstelleHttpServer(
   chat: ChatDienst,
   postfach: PostfachDienst,
   adt: { sso: SsoAnmeldung; schluessel: string; aenderungen: AenderungenDienst },
+  outlook: { schluessel: string },
   workflows: WorkflowDienst,
   sprache: SprachDienst,
   projekte: ProjektDienst,
@@ -61,6 +63,7 @@ export async function erstelleHttpServer(
   app.use("/api/instructions", routenInstructions(chat, einstellungen.instructionsOrdner));
   app.use("/api/mcp", routenMcp(chat, einstellungen.workspaceOrdner));
   app.use("/api/adt", routenAdt(db, einstellungen, chat, adt.sso, adt.schluessel, adt.aenderungen));
+  app.use("/api/outlook", routenOutlook(db, einstellungen, outlook.schluessel));
   app.use("/api/postfach", routenPostfach(postfach));
   app.use("/api/workflows", routenWorkflows(workflows, einstellungen.workflowOrdner, chat, einstellungen.workspaceOrdner));
   app.use("/api/workflow-laeufe", routenLaeufe(workflows, db));

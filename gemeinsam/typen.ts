@@ -589,6 +589,31 @@ export interface AdtEntwurfsVergleich {
   teile: { teil: string; beschreibung: string; datei: string; vorher: string; nachher: string }[];
 }
 
+// ---------------------------------------------------------------------------------------------
+// Outlook: E-Mails, Kalender, Aufgaben über das klassische Outlook (COM), eingebaut wie ADT (E-149).
+// ---------------------------------------------------------------------------------------------
+
+/** Was David in der App für den Outlook-MCP einstellt (Seite MCP-Server → Outlook) */
+export interface OutlookKonfiguration {
+  /** "simulation": Übungspostfach ohne Outlook (Privatrechner). "outlook": das klassische Outlook über COM. */
+  gegenstelle: "simulation" | "outlook";
+}
+
+/** Antwort von GET /api/outlook */
+export interface OutlookUebersicht {
+  konfiguration: OutlookKonfiguration;
+  /** Läuft die App unter Windows? Nur dort gibt es COM. */
+  windows: boolean;
+}
+
+/** Was der Outlook-MCP von der App bekommt (GET /api/outlook/intern/konfiguration) */
+export interface OutlookLaufzeitKonfiguration extends OutlookKonfiguration {
+  /** Arbeitsordner, falls der Server ohne --workspace startet */
+  workspaceOrdner: string;
+  /** Zustand des Übungspostfachs (nur gegenstelle "simulation") */
+  simulationsDatei: string;
+}
+
 /** Eine Frage im Fragedialog des Chats. Ohne Optionen gibt es nur die freie Antwort. */
 export interface DialogFrage {
   frage: string;

@@ -1,11 +1,12 @@
 // MCP-Server-Seite: links die Datei mcp.json und alle Server, rechts der Editor für die Datei bzw. der
 // gewählte Server mit seinen Tools. Eigene Server stehen nur in mcp.json (Format wie bei GitHub Copilot
-// in Eclipse oder VS Code); der eingebaute ADT-MCP hat sein eigenes Formular.
+// in Eclipse oder VS Code); die eingebauten (ADT, Outlook) haben je ein eigenes Formular.
 // Welcher Agent welchen Server benutzen darf und mit welchen Regeln, steht auf der Agenten-Seite.
 import { useEffect, useState } from "react";
 import type { McpServer, McpUebersicht } from "../../gemeinsam/typen.ts";
 import * as api from "../api.ts";
 import { AdtEinstellungen } from "../komponenten/AdtEinstellungen.tsx";
+import { OutlookEinstellungen } from "../komponenten/OutlookEinstellungen.tsx";
 
 /** Links gewählt: die Datei oder ein Server (Schlüssel) */
 const dateiAuswahl = "__datei__";
@@ -159,9 +160,9 @@ function ServerAnsicht({ server, beschaeftigt, liesTools }: { server: McpServer;
   return (
     <>
       <h2>{server.name}</h2>
-      {/* Den eingebauten ADT-MCP startet die App selbst; eingestellt wird er im eigenen Formular. */}
+      {/* Die eingebauten Server startet die App selbst; eingestellt werden sie im eigenen Formular. */}
       {server.eingebaut ? (
-        <AdtEinstellungen />
+        server.schluessel === "outlook" ? <OutlookEinstellungen /> : <AdtEinstellungen />
       ) : (
         <div className="server-kopf">
           <code>

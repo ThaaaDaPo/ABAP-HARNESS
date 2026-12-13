@@ -12,7 +12,9 @@ import { startAngaben } from "../mcp/mcp-dienst.ts";
 import { McpVerbindung } from "../mcp/mcp-verbindung.ts";
 import { ladeKonfiguration } from "../adt/adt-konfiguration.ts";
 import { findeEdge, type SsoAnmeldung } from "../adt/sso-anmeldung.ts";
-import type { AdtKonfiguration } from "../../gemeinsam/typen.ts";
+import type { AdtKonfiguration, OutlookKonfiguration } from "../../gemeinsam/typen.ts";
+import { ladeKonfiguration as ladeOutlook } from "../outlook/outlook-konfiguration.ts";
+import { outlookSchluessel } from "../outlook/outlook-einrichten.ts";
 
 /** Mindestversion: abap-adt-api verlangt 22.15, am Firmenrechner läuft 22.16 (Phase 0). */
 const nodeMindestens = [22, 16];
@@ -37,6 +39,7 @@ export async function pruefeEinrichtung(
     pruefeInstructions(einstellungen.instructionsOrdner),
     pruefeOrdner("Workflow-Ordner", einstellungen.workflowOrdner, "workflowOrdner"),
     ...pruefeAdt(ladeKonfiguration(db), sso),
+    pruefeOutlook(ladeOutlook(db)),
     ...mcpDateiStand(),
     ...(mcpStarten ? await starteMcpServer(einstellungen.workspaceOrdner) : letzterMcpStand()),
   ];
@@ -156,6 +159,22 @@ function pruefeAdt(konfiguration: AdtKonfiguration, sso: SsoAnmeldung): Pruefung
   ];
 }
 
+/** Outlook: Übungspostfach oder COM. Ob Outlook antwortet, zeigt „Verbindung testen“ (startet PowerShell). */
+function pruefeOutlook(konfiguration: OutlookKonfiguration): Pruefung {
+  if (konfiguration.gegenstelle === "simulation") {
+    return { titel: "Outlook", ok: null, text: "Übungspostfach statt Outlook.", hinweis: "Für das echte Outlook unter MCP-Server → Outlook „Outlook“ wählen." };
+  }
+  if (process.platform !== "win32") {
+    return { titel: "Outlook", ok: false, text: "Outlook über COM geht nur unter Windows.", hinweis: "Unter MCP-Server → Outlook das Übungspostfach wählen." };
+  }
+  return {
+    titel: "Outlook",
+    ok: null,
+    text: "Klassisches Outlook über COM.",
+    hinweis: "Unter MCP-Server → Outlook „Verbindung testen“. Das neue Outlook hat keine COM-Schnittstelle.",
+  };
+}
+
 /** Was an mcp.json nicht stimmt; ohne Meldungen keine Zeile. */
 function mcpDateiStand(): Pruefung[] {
   const meldungen = holeDateiMeldungen();
@@ -164,7 +183,7 @@ function mcpDateiStand(): Pruefung[] {
 }
 
 function wasPruefen(server: EingetragenerServer): string {
-  if (server.eingebaut) return "Einstellungen auf der Seite MCP-Server → ADT prüfen.";
+  if (server.eingebaut) return `Einstellungen auf der Seite MCP-Server → ${server.schluessel === outlookSchluessel ? "Outlook" : "ADT"} prüfen.`;
   const felder = server.art === "http" || server.art === "sse" ? "url und headers" : "command und args";
   return `${felder} von „${server.schluessel}“ in mcp.json prüfen (Seite MCP-Server).`;
 }

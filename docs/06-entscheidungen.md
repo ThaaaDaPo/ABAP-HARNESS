@@ -152,6 +152,10 @@
 | E-146 | 2026-12-13 | **Die Regeln je Tool stehen in der Datei des Agenten** (`regeln:`, z. B. `adt/*: freigabe`). Verbotene Tools fehlen unter `tools:`, damit der Agent sie auch in Eclipse nicht bekommt. Ersetzt in E-139 „Regeln je Tool … bleiben in der Datenbank“ | Antwort David |
 | E-147 | 2026-12-13 | **Import: nur Bekanntes bleibt.** Copilot-Werkzeuge (`edit`, `search` …), unbekannte MCP-Server und Tools, unbekannte Modelle, Instructions, Skills, Workflows und Agenten fallen weg; die Seite zeigt, was weggefallen ist | Antwort David |
 | E-148 | 2026-12-13 | **Agenten-Seite wie bei Skills**: Umschalter „Formular \| Markdown“, „Agent importieren“ und „Exportieren“; neues Feld **Beschreibung** (`description`). Sonst bleibt die Oberfläche, wie sie ist (David überarbeitet sie später) | Antwort David |
+| E-149 | 2026-12-13 | **Outlook-MCP fest eingebaut** wie der ADT-MCP (`mcp/outlook/`, eingestellt unter MCP-Server → Outlook), über **COM das klassische Outlook** des Rechners. Keine Anmeldung, kein Passwort: Es gilt das Postfach, das in Outlook offen ist. Das neue Outlook hat kein COM und wird nicht unterstützt. Stand: [19-outlook](19-outlook.md) | Auftrag David („Outlook MCP-Server fest in die Anwendung einbauen … über Microsoft-COM“), Antwort „Klassisches Outlook“ |
+| E-150 | 2026-12-13 | **Umfang: alles** – Mails lesen, schreiben, ordnen; Kalender pflegen; Einladungen; freie Zeiten; Aufgaben; Personen suchen. **Ein eigenes Tool für Entwürfe** (`entwurf_erstellen`). Was ein Agent davon darf, legt David je Agent über die Regeln fest | Antwort David („eigentlich alles. was ein agent darf und was nicht lege ich ja dann für den agenten fest (baue auch ein Tool mit dem der Agent einen Entwurf … erstellen kann)“) |
+| E-151 | 2026-12-13 | **Senden mit Freigabe**: Senden ist ein eigenes Tool (`mail_senden`), ebenso alles, was andere erreicht (`besprechung_senden`, `einladung_beantworten`; `termin_aendern`/`termin_loeschen` bei eigenen Besprechungen). Wie jedes Tool ohne eigene Regel voreingestellt auf „Freigabe nötig“; die Freigabe-Karte zeigt Empfänger, Betreff und Text | Antwort David („Senden mit Freigabe“) |
+| E-152 | 2026-12-13 | **Nur das eigene Postfach und der eigene Kalender** – keine Gruppenpostfächer, keine Kalender von Kollegen (Frei/Gebucht anderer für freie Zeiten schon) | Antwort David |
 
 ## Erkenntnisse aus Phase 0 (Privatrechner, 2026-11-13)
 
@@ -325,6 +329,25 @@ Von Claude am 2026-12-13 beim Bau von E-145 bis E-148 so festgelegt; bitte best�
 | V-96 | **Übernahme aus der Datenbank**: `standard` und `sprache` behalten ihre Kennung, Agenten mit zufälliger Kennung (UUID) bekommen eine aus dem Namen; Chats, geplante Aufgaben, Verbrauch, Workflow-Dateien, laufende Workflows und „Darf beauftragen“ ziehen mit. Gibt es die Datei schon, gewinnt die Datei | Lesbare Dateinamen ohne verlorene Verweise |
 | V-97 | **Im Markdown-Modus keine Regel-Tabelle** – die Regeln stehen dort in der Datei | Zwei Stellen zum Ändern derselben Sache würden sich überschreiben |
 | V-98 | **Verbrauch je Agent** zählt jetzt je Kennung (mit dem aktuellen Namen), nicht mehr je Name | Die Namen stehen nicht mehr in der Datenbank |
+
+## Vorschläge zu Outlook (offen)
+
+Von Claude am 2026-12-13 beim Bau von E-149 bis E-152 so festgelegt; bitte bestätigen oder ändern. Details in
+[19-outlook](19-outlook.md).
+
+| Nr. | Vorschlag | Grund |
+|---|---|---|
+| V-99 | **PowerShell-Brücke statt nativem Paket**: ein offen bleibender Windows-PowerShell-Prozess je Outlook-MCP steuert Outlook über COM (`outlook.ps1`). Start über `-Command` mit ScriptBlock (nicht `-File`, nicht `-EncodedCommand`), Aufträge über eine **Named Pipe** (nicht stdin) | Kein natives npm-Paket über Nexus; `-File` scheitert an RemoteSigned bei Dateien aus dem ZIP; PowerShell liest bei `-Command` stdin selbst mit |
+| V-100 | **Standard ist das Übungspostfach**; Umschalten unter MCP-Server → Outlook gilt sofort, auch in laufenden Chats (Einstellung je Aufruf von der App) | Wie beim ADT-Übungssystem: erst ausprobieren, dann echt |
+| V-101 | **22 Tools, je Schritt eins**; was andere erreicht, steht im Namen oder in der Beschreibung; lesende sind als „nur lesend“ markiert (Probelauf) | Fein einstellbare Regeln je Agent (E-150) |
+| V-102 | **Anhänge zum Senden nur aus dem Arbeitsordner** der Aufgabe; gespeicherte Anhänge nach `outlook/anhaenge/`, ohne zu überschreiben | Der Agent kann nichts von anderswo auf dem Rechner verschicken |
+| V-103 | **Antworten/Weiterleiten**: Text über dem Zitat, Signatur und Zitat von Outlook (über den Inspector), Absätze im Stil von Davids Schrift; das Ergebnis nennt die Empfänger auch bei Antworten | Sieht aus wie von Hand geschrieben; sichtbar, an wen es ging (E-114) |
+| V-104 | **Lesen ändert nichts**: `mail_lesen` markiert nicht als gelesen; Text ohne HTML, bis 30 000 Zeichen | Was David noch nicht gesehen hat, bleibt fett |
+| V-105 | **Fremde Besprechungen**: Inhalt nicht änderbar, Löschen nur über `einladung_beantworten`; **eigene**: Ändern sendet Aktualisierung, Löschen sendet Absage | Wie Outlook es von Hand anbietet; kein heimliches Abweichen vom Organisator |
+| V-106 | **Zeiten in Ortszeit** (`2026-12-14T10:00`); Kalender-Tools nennen „Heute ist …“; `bis` mit nur Datum = ganzer Tag; ganztägig: `ende` = letzter Tag | Der Agent kennt das Datum sonst nicht sicher; natürliche Bedeutung |
+| V-107 | **Freie Zeiten** in Viertelstunden, voreingestellt 08:00–17:00 Mo–Fr; eigene Belegung aus dem Kalender („frei“/„woanders“ zählen als frei), andere aus Frei/Gebucht | Genau für sich selbst, Frei/Gebucht ist für andere das, was Outlook auch zeigt |
+| V-108 | **120 Sekunden je Aufruf**, danach neuer PowerShell-Prozess und Hinweis „erst nachsehen, dann ggf. wiederholen“; kein automatisches Wiederholen | Ein hängender Aufruf (Sicherheitsabfrage) blockiert sonst alles; Senden darf nicht doppelt passieren |
+| V-109 | **Noch kein `entwurf_senden`/`entwurf_aendern`**: Entwürfe sendet David in Outlook, oder der Agent sendet mit `mail_senden` (Inhalt in der Freigabe-Karte) | Beim Senden eines Entwurfs per id sähe die Freigabe-Karte den Inhalt nicht |
 
 ## Vorschläge zu Instructions & Skills (offen)
 
