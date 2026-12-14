@@ -98,7 +98,11 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--akzent); }
   gap: 1px;
   border-right: 1px solid rgba(255, 255, 255, 0.04);
 }
-.marke { font-weight: 600; letter-spacing: 0.4px; padding: 8px 10px 14px; font-size: 13px; color: var(--text-leise); }
+/* Name der App oben in der Navigation – eigene Klasse, .marke ist das kleine Etikett weiter unten */
+.app-marke { display: flex; align-items: center; gap: 10px; padding: 6px 10px 16px; user-select: none; }
+.app-zeichen { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 7px; background: linear-gradient(135deg, var(--akzent), #b85c3f); color: #1a1a1a; font-size: 13px; font-weight: 800; }
+.app-name { font-size: 15px; font-weight: 650; letter-spacing: 1.5px; color: var(--text); }
+.app-name i { font-style: normal; color: var(--akzent); margin: 0 1px; }
 .nav-eintrag {
   display: flex;
   align-items: center;
@@ -1550,6 +1554,11 @@ a.knopf { text-decoration: none; color: var(--text); }
 .spalte-balken { height: 4px; margin: 4px 0 6px; border-radius: 2px; background: var(--flaeche-3); overflow: hidden; }
 .spalte-balken > div { height: 100%; background: var(--text-leise); }
 .spalte-balken > div.voll { background: var(--warnung); }
+/* Beauftragter Agent: aufklappbar, darunter seine Spalte eingerückt; „Chat öffnen“ erst beim Überfahren */
+.spalte-unter-kopf { display: flex; align-items: center; }
+.spalte-unter-kopf .knopf-symbol { flex: none; opacity: 0; transition: opacity 0.12s; }
+.spalte-unter-kopf:hover .knopf-symbol, .spalte-unter-kopf .knopf-symbol:focus-visible { opacity: 1; }
+.spalte-unter-inhalt { display: flex; flex-direction: column; gap: 12px; margin: 4px 0 8px 14px; padding-left: 6px; border-left: 1px solid var(--rand); }
 .spalten-knopf { position: relative; }
 .spalten-zahl { position: absolute; top: -4px; right: -5px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: var(--flaeche-3); color: var(--text); font-size: 10px; display: flex; align-items: center; justify-content: center; }
 

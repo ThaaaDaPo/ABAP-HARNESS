@@ -300,5 +300,5 @@ test("App-Zugang: bricht eine Verbindung zur App ohne Antwort ab, versucht er es
 
   // Läuft die App wirklich nicht, kommt nach den Versuchen eine Meldung mit dem Grund
   fs.writeFileSync(datei, JSON.stringify({ adresse: `http://127.0.0.1:${port}`, schluessel: "s" }));
-  await assert.rejects(new AppZugang(datei).konfiguration(), /nicht erreichbar \(.+\)\. Läuft ABAP-HARNESS\?/);
+  await assert.rejects(new AppZugang(datei).konfiguration(), /nicht erreichbar \(.+\)\. Läuft C\.A\.S\.E\?/);
 });

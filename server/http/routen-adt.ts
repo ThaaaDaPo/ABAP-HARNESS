@@ -20,6 +20,9 @@ import { Fehler } from "../fehler.ts";
 /** Muss zu mcp/gemeinsam/app-anfrage.ts passen */
 const schluesselKopf = "x-harness-schluessel";
 
+/** Entwurf eines beauftragten Agenten im Chat des Orchestrators: dessen Aufgabe (sonst keine Angabe) */
+const quelleAus = (wert: unknown): string | undefined => (typeof wert === "string" && wert ? wert : undefined);
+
 export function routenAdt(
   db: Datenbank,
   einstellungen: Einstellungen,
@@ -78,7 +81,7 @@ export function routenAdt(
   // Keep (E-109): Änderungen an einem Objekt behalten – speichern, falls nötig, und aktivieren
   router.post("/behalten", async (anfrage, antwort) => {
     const ids = Array.isArray(anfrage.body?.ids) ? anfrage.body.ids.map(String) : [];
-    const text = await aenderungen.behalte(String(anfrage.body?.aufgabeId ?? ""), String(anfrage.body?.objekt ?? ""), ids);
+    const text = await aenderungen.behalte(String(anfrage.body?.aufgabeId ?? ""), String(anfrage.body?.objekt ?? ""), ids, quelleAus(anfrage.body?.quelle));
     antwort.json({ text });
   });
 
@@ -88,11 +91,11 @@ export function routenAdt(
   });
 
   router.get("/entwuerfe/vergleich", async (anfrage, antwort) => {
-    antwort.json(await aenderungen.entwurfsVergleich(String(anfrage.query.aufgabe ?? ""), String(anfrage.query.objekt ?? "")));
+    antwort.json(await aenderungen.entwurfsVergleich(String(anfrage.query.aufgabe ?? ""), String(anfrage.query.objekt ?? ""), quelleAus(anfrage.query.quelle)));
   });
 
   router.post("/entwuerfe/verwerfen", async (anfrage, antwort) => {
-    antwort.json({ text: await aenderungen.verwirfEntwurf(String(anfrage.body?.aufgabeId ?? ""), String(anfrage.body?.objekt ?? "")) });
+    antwort.json({ text: await aenderungen.verwirfEntwurf(String(anfrage.body?.aufgabeId ?? ""), String(anfrage.body?.objekt ?? ""), quelleAus(anfrage.body?.quelle)) });
   });
 
   // --- Intern, nur für die ADT-MCP-Prozesse ---

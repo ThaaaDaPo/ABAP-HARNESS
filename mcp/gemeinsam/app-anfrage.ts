@@ -25,7 +25,7 @@ export async function frageApp<T>(zugangsDatei: string, methode: string, pfad: s
   try {
     zugang = JSON.parse(fs.readFileSync(zugangsDatei, "utf8"));
   } catch {
-    throw new Error("Die App ist nicht erreichbar (Zugangsdatei fehlt). Läuft ABAP-HARNESS?");
+    throw new Error("Die App ist nicht erreichbar (Zugangsdatei fehlt). Läuft C.A.S.E?");
   }
   const antwort = await mitWiederholung(zugang.adresse, () =>
     fetch(`${zugang.adresse}${pfad}`, {
@@ -57,7 +57,7 @@ async function mitWiederholung(adresse: string, anfrage: () => Promise<Response>
     } catch (fehler) {
       if (versuch >= wartezeitenMs.length) {
         const ursache = (fehler as Error & { cause?: Error })?.cause?.message ?? (fehler as Error)?.message ?? String(fehler);
-        throw new Error(`Die App ist unter ${adresse} nicht erreichbar (${ursache}). Läuft ABAP-HARNESS?`);
+        throw new Error(`Die App ist unter ${adresse} nicht erreichbar (${ursache}). Läuft C.A.S.E?`);
       }
       await new Promise((r) => setTimeout(r, wartezeitenMs[versuch]));
     }

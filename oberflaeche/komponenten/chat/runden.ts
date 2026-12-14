@@ -170,6 +170,8 @@ export function bildeRunden(ereignisse: AnzeigeEreignis[], laeuft: boolean): Run
       case "auftrag_ende": {
         const daten = auftraege.get(e.auftragId);
         if (daten) daten.ende = { erfolgreich: e.erfolgreich, ergebnis: e.ergebnis, abgebrochen: e.abgebrochen };
+        // Was der beauftragte Agent am ABAP geändert hat, steht mit Keep/Undo auch unter dieser Runde
+        for (const id of e.aenderungIds ?? []) if (!r.aenderungen.includes(id)) r.aenderungen.push(id);
         break;
       }
       case "agent":

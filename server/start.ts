@@ -90,7 +90,7 @@ const { app, vite } = await erstelleHttpServer(
 
 // Nur auf diesem Rechner erreichbar (127.0.0.1), nicht im Netzwerk.
 const server = app.listen(einstellungen.port, "127.0.0.1", () => {
-  console.log(`ABAP-HARNESS läuft: http://localhost:${einstellungen.port}`);
+  console.log(`C.A.S.E läuft: http://localhost:${einstellungen.port}`);
   console.log(`Modus: ${laufzeit.name}   Workspace: ${einstellungen.workspaceOrdner}`);
   // Läufe, die beim Beenden liefen, sind unterbrochen (lassen sich fortsetzen); ihre offenen
   // Freigaben bleiben bestehen. Danach kommt dran, was im Chat noch in der Warteschlange lag.

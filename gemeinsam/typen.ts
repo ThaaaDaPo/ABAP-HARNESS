@@ -164,8 +164,11 @@ export type Ereignis =
   | { art: "workflow_lauf"; laufNr: number; workflowName: string }
   /** Ein Orchestrator im Chat hat einen Agenten beauftragt – im Chat steht eine Karte mit Auftrag, Stand und Verlauf. */
   | { art: "auftrag_start"; auftragId: string; aufgabeId: string; agentName: string; auftrag: string }
-  /** `abgebrochen`: David hat den beauftragten Agenten angehalten */
-  | { art: "auftrag_ende"; auftragId: string; erfolgreich: boolean; ergebnis: string; abgebrochen?: boolean }
+  /**
+   * `abgebrochen`: David hat den beauftragten Agenten angehalten. `aenderungIds`: ABAP-Änderungen, die der
+   * Beauftragte (und wen er selbst beauftragt hat) in diesem Auftrag gemacht hat – für Keep/Undo beim Auftraggeber
+   */
+  | { art: "auftrag_ende"; auftragId: string; erfolgreich: boolean; ergebnis: string; abgebrochen?: boolean; aenderungIds?: string[] }
   /** David hat eine Änderung des ADT-MCP im Chat rückgängig gemacht bzw. das neue Objekt gelöscht. */
   | { art: "adt_zurueckgenommen"; aenderungId: string; text: string }
   /** David hat Änderungen an einem Objekt behalten („Keep“): gespeichert, falls nötig, und aktiviert */
@@ -633,6 +636,8 @@ export interface AdtAenderung {
  */
 export interface AdtEntwurf {
   name: string;
+  /** Nur im Chat eines Orchestrators: der Entwurf liegt im Arbeitsordner dieses beauftragten Agenten */
+  aufgabeId?: string;
   art: string;
   /** Geänderte Dateien, relativ zum Arbeitsordner */
   dateien: string[];

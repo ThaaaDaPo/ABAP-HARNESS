@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { legeAufgabeAn, legeAuftragAn } from "../datenbank/aufgaben.ts";
 import { oeffneDatenbank } from "../datenbank/datenbank.ts";
 import type { Einstellungen } from "../einstellungen.ts";
 import { startAngaben } from "../mcp/mcp-dienst.ts";
@@ -101,6 +102,34 @@ test("Rückgängig findet den Änderungssatz im Arbeitsordner jeder Aufgabe und 
   assert.equal(dienst.hole("20261207-101500-abcd").objekt.name, "ZTEST");
   assert.equal(dienst.hole("20261101-090000-0000").id, "20261101-090000-0000");
   assert.throws(() => dienst.hole("20261207-101500-ffff"), /gibt es nicht/);
+});
+
+test("Im Chat eines Orchestrators: Entwürfe der beauftragten Agenten mit ihrer Aufgabe; fremde Arbeitsordner gehen nicht", async () => {
+  const { db, chat, einstellungen, aufrufer } = aufbauen();
+  const dienst = new AenderungenDienst(db, einstellungen, chat, aufrufer);
+  // Ausgecheckt, dann geändert, aber nicht gespeichert: Die Prüfsumme passt nicht mehr zur Datei
+  const legeEntwurf = (ordner: string, name: string) => {
+    fs.mkdirSync(path.join(ordner, "abap", ".adt"), { recursive: true });
+    fs.writeFileSync(path.join(ordner, "abap", ".adt", `${name}.json`), JSON.stringify({ name, art: "programm", teile: { main: "alt" } }));
+    fs.writeFileSync(path.join(ordner, "abap", `${name.toLowerCase()}.prog.abap`), "REPORT x.");
+  };
+  // Direkt angelegt – neueAufgabe räumte den leeren ersten Chat beim zweiten wieder weg
+  const leitung = legeAufgabeAn(db, "Leitung", "standard");
+  const entwickler = legeAuftragAn(db, "Entwickler", "standard", leitung.id);
+  const anderer = legeAufgabeAn(db, "Anderer", "standard");
+  legeEntwurf(chat.arbeitsordner(leitung.id), "ZEIGEN");
+  legeEntwurf(chat.arbeitsordner(entwickler.id), "ZUNTER");
+  legeEntwurf(chat.arbeitsordner(anderer.id), "ZFREMD");
+
+  assert.deepEqual(
+    dienst.entwuerfe(leitung.id).map((e) => [e.name, e.aufgabeId]),
+    [["ZEIGEN", undefined], ["ZUNTER", entwickler.id]],
+  );
+  // Im Unter-Chat nur die eigenen
+  assert.deepEqual(dienst.entwuerfe(entwickler.id).map((e) => e.name), ["ZUNTER"]);
+  // Ein Chat, der nicht beauftragt wurde, ist keine Quelle – das prüft der Dienst, bevor er etwas tut
+  await assert.rejects(dienst.verwirfEntwurf(leitung.id, "ZFREMD", anderer.id), /gehört nicht zu diesem Chat/);
+  await assert.rejects(dienst.behalte(leitung.id, "ZFREMD", [], anderer.id), /gehört nicht zu diesem Chat/);
 });
 
 test("Edge-Profil: Zertifikatswahl für SAP und Anmeldedienst, andere Einstellungen bleiben; Windows-Anmeldung für den SAP-Host", () => {

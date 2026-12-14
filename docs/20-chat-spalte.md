@@ -87,7 +87,7 @@ Projektgedächtnis und Angehängtes öffnen sie nicht. Abschnitte erscheinen nur
 | Dateien | Alle Dateien, die der Agent in diesem Chat angelegt oder geändert hat, mit +/− bzw. „neu“, „gelöscht“ | Großansicht |
 | ABAP-Objekte | Alle Änderungen des ADT-MCP im Chat, je Objekt, mit Status (neu, geändert, behalten …), dazu Entwürfe | Großansicht |
 | Downloads | Bereitgestellte Dateien | Herunterladen |
-| Agenten | Beauftragte Agenten mit Status | Unter-Chat |
+| Agenten | Beauftragte Agenten mit Status, je Unter-Chat eine Zeile (E-172) | Aufklappen; Symbol „Chat öffnen“ |
 | Angehängt | Was David hochgeladen hat | Herunterladen |
 | Projekt | Gedächtnis und Quellen des Projekts (nur Projekt-Chats) | Großansicht |
 | Kontext | Füllstand des Context Windows (Copilot `session.usage_info`), Tokens und Credits des Chats | – |
@@ -102,7 +102,19 @@ in der Berechtigungsprüfung (`kind: "write"`) und im Hook `onPreToolUse` für W
 `str_replace_editor`/`apply_patch`. Nachher ist immer der Stand jetzt auf der Platte. Dateien bis 2 MB als Text;
 größere oder binäre zählen ohne +/−. Geht mit dem Chat.
 
-Code: [ChatSpalte.tsx](../oberflaeche/komponenten/chat/ChatSpalte.tsx),
+**Beauftragte Agenten aufklappen (E-172)**: Aufgeklappt steht unter dem Agenten, was die Spalte in seinem Unter-Chat
+zeigt – Plan, Dateien, ABAP-Objekte, Downloads, seine eigenen Agenten (wieder aufklappbar), Kontext. Geladen wird beim
+Aufklappen und danach neu, sobald ein beauftragter Agent etwas tut (wie der Ablauf-Baum). Der Unter-Chat selbst öffnet
+sich über das Chat-Symbol, das beim Überfahren der Zeile erscheint.
+
+**Keep/Undo im Chat des Orchestrators (E-173)**: Ändert ein beauftragter Agent ABAP, trägt das Ende seines Auftrags die
+Änderungssätze mit (`auftrag_ende.aenderungIds`, verschachtelt bis oben durchgereicht). Der Orchestrator-Chat zeigt sie
+unter seiner Antwort mit Keep/Undo und rechts unter „ABAP-Objekte“; Entwürfe (geändert, nicht gespeichert) der
+Beauftragten ebenso. Ausgeführt wird im Arbeitsordner des Beauftragten; gesperrt, solange er oder der Orchestrator
+arbeitet. Vermerkt wird in beiden Chats, beide Agenten erfahren es mit ihrer nächsten Nachricht. Code:
+[aenderungen-dienst.ts](../server/adt/aenderungen-dienst.ts), [chat-auftraege.ts](../server/beauftragung/chat-auftraege.ts).
+
+Code: [ChatSpalte.tsx](../oberflaeche/komponenten/chat/ChatSpalte.tsx), [UnterSpalte.tsx](../oberflaeche/komponenten/chat/UnterSpalte.tsx),
 [GrossAnsicht.tsx](../oberflaeche/komponenten/chat/GrossAnsicht.tsx),
 [datei-staende.ts](../server/dateien/datei-staende.ts).
 
@@ -143,6 +155,14 @@ Code: [ChatSpalte.tsx](../oberflaeche/komponenten/chat/ChatSpalte.tsx),
     PowerPoint **ohne Reparatur-Meldung**, Titelfolie, Aufzählungszeichen eingerückt unter dem Titel, nummerierte
     Unterpunkte beginnen bei „a.“, Tabelle mit farbiger Kopfzeile, Text bleibt auf der Folie (E-169).
 18. Navigation: keine Seite „Einrichtung“ mehr (E-171).
+19. Orchestrator beauftragt einen Entwickler, der im Übungssystem ein Programm ändert: In der Spalte des Orchestrators
+    unter „Agenten“ den Entwickler aufklappen → darunter seine ABAP-Objekte, Plan, Kontext; Klick auf das Objekt zeigt
+    die Großansicht. Chat-Symbol rechts in der Zeile öffnet den Unter-Chat (E-172).
+20. Derselbe Lauf: Unter der Antwort des Orchestrators steht das Objekt mit **Keep/Undo**; Keep aktiviert. Danach im
+    Unter-Chat: Objekt steht dort als „behalten“. Ebenso Undo (in einem zweiten Versuch). Während der Orchestrator
+    noch arbeitet, sind die Knöpfe gesperrt (E-173).
+21. Entwickler ändert, speichert aber nicht (Entwurf): im Orchestrator-Chat „nicht gespeichert“ mit Keep/Undo;
+    Aufklappen zeigt den Vergleich.
 
 ## Vorschläge (offen)
 
@@ -160,5 +180,9 @@ Code: [ChatSpalte.tsx](../oberflaeche/komponenten/chat/ChatSpalte.tsx),
 
 | V-125 | **Eingebaute Werkzeuge auch bei geplanten Aufgaben wegnehmbar** (Liste „Tools wegnehmen“) – das Gateway kann es schon, nur die Auswahl fehlt | Gleiche Möglichkeiten wie bei MCP-Tools |
 | V-126 | **Alle vier Regeln für alle eingebauten Werkzeuge**, auch wo „Freigabe“ wenig Sinn ergibt (`rueckfrage_stellen`) | Eine Bedienung wie bei MCP-Servern, keine Sonderfälle |
+
+| V-127 | **Je beauftragtem Agenten eine Zeile** in der Spalte, mit dem Stand seines letzten Auftrags (statt je Auftrag) | Aufgeklappt zeigt sie seinen Unter-Chat – mehrere Zeilen für denselben Chat wären doppelt |
+| V-128 | **Keep/Undo an beiden Stellen** (Orchestrator- und Unter-Chat), der Stand gleicht sich über den Änderungssatz ab | Wer im Unter-Chat nachschaut, kann dort weiter entscheiden |
+| V-129 | **Projektgedächtnis nicht noch einmal unter dem beauftragten Agenten** | Steht schon in der Spalte des Chats |
 
 V-121 (Word/Excel nicht gebaut) ist durch E-161 erledigt.

@@ -5,6 +5,7 @@
 // Mehrere Änderungen am selben Objekt in einer Runde (anlegen, mehrmals speichern) sind eine Zeile:
 // vorher = Stand vor der ersten, nachher = Stand nach der letzten. Undo nimmt sie von hinten zurück.
 // Entwürfe (geändert, aber nicht gespeichert) stehen in der letzten Runde mit eigener Zeile.
+// Im Chat eines Orchestrators stehen auch die Änderungen und Entwürfe der beauftragten Agenten hier.
 import { useEffect, useMemo, useState } from "react";
 import type { AdtAenderung, AdtEntwurf, AdtEntwurfsVergleich } from "../../../gemeinsam/typen.ts";
 import { vergleicheZeilen } from "../../../gemeinsam/zeilenvergleich.ts";
@@ -231,18 +232,18 @@ export function AenderungsListe({ aufgabeId, ids, entwuerfe = [], gesperrt, nurL
           art="nicht gespeichert"
           zahlen={null}
           teile={null}
-          ladeTeile={() => api.holeEntwurfsVergleich(aufgabeId, e.name).then((v: AdtEntwurfsVergleich) => v.teile)}
+          ladeTeile={() => api.holeEntwurfsVergleich(aufgabeId, e.name, e.aufgabeId).then((v: AdtEntwurfsVergleich) => v.teile)}
           status="offen"
           gesperrt={gesperrt}
           nurLesen={nurLesen}
           undoTitel="Ungespeicherte Änderungen verwerfen (Dateien wieder vom System holen)"
           behalte={async () => {
-            await api.behalteAenderungen(aufgabeId, e.name, []);
+            await api.behalteAenderungen(aufgabeId, e.name, [], e.aufgabeId);
             fertig();
           }}
           nimmZurueck={async () => {
             if (!confirm(`Ungespeicherte Änderungen an ${e.name} verwerfen?`)) return;
-            await api.verwirfEntwurf(aufgabeId, e.name);
+            await api.verwirfEntwurf(aufgabeId, e.name, e.aufgabeId);
             fertig();
           }}
         />

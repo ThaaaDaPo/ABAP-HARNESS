@@ -12,6 +12,7 @@ import { holeEintraegeDerAufgabe, holeWorkflowEintraege } from "../datenbank/pos
 import { setzeRegel, standardTool } from "../agenten/tool-regeln.ts";
 import { aufbauen, warteBis, type Verhalten } from "../testhilfe.ts";
 import { ablaufDesChats } from "../ablauf/chat-ablauf.ts";
+import { aenderungsHinweis } from "../../gemeinsam/aenderungs-hinweis.ts";
 import { ChatAuftraege } from "./chat-auftraege.ts";
 
 const seite = { server: "jira", tool: "seite_anlegen" };
@@ -207,4 +208,32 @@ test("Orchestrator im Chat verschachtelt (E-117): beauftragt einen Orchestrator,
   await warteBis(() => holeAuftraegeDesChats(db, leitungsChat.id).every((a) => !chat.istBeschaeftigt(a.id)) && !chat.istBeschaeftigt(leitungsChat.id));
   const entwickler = holeAuftraegeDesChats(db, leitungsChat.id).find((a) => a.agentId === "entwickler")!;
   assert.ok(holeEreignisse(db, entwickler.id).some((e) => e.art === "abbruch"));
+});
+
+test("Orchestrator im Chat: ABAP-Änderungen der beauftragten Agenten stehen am Auftragsende – auch verschachtelt (Keep/Undo beim Orchestrator)", async () => {
+  const { db, chat, status } = mitOrchestrator(async (_text, sitzung, m) => {
+    const beauftrage = sitzung.plattformTools.find((t) => t.name === "agent_beauftragen");
+    if (sitzung.agentName === "Leitung") {
+      await beauftrage!.fuehreAus({ agent: "unter", auftrag: "Kümmere dich um das Modul." });
+      return m({ art: "agent_nachricht", text: "Alles erledigt." });
+    }
+    if (sitzung.agentName === "Unterleitung") {
+      await beauftrage!.fuehreAus({ agent: "entwickler", auftrag: "Schreib den Code." });
+      return m({ art: "agent_nachricht", text: "Modul fertig." });
+    }
+    m({ art: "tool_start", aufrufId: "a1", toolName: "adt-speichern", argumente: {} });
+    m({ art: "tool_ende", aufrufId: "a1", erfolgreich: true, ergebnis: `Gespeichert. ${aenderungsHinweis("20261214-101500-ab12")}` });
+    m({ art: "tool_start", aufrufId: "a2", toolName: "adt-speichern", argumente: {} });
+    // Fehlgeschlagene Aufrufe zählen nicht
+    m({ art: "tool_ende", aufrufId: "a2", erfolgreich: false, ergebnis: `${aenderungsHinweis("20261214-101600-cd34")}` });
+    m({ art: "agent_nachricht", text: "Code geschrieben." });
+  });
+  const leitungsChat = await chat.neueAufgabe("leitung");
+  chat.nimmNachrichtAn(leitungsChat.id, "Bau das Modul.");
+  await warteBis(() => status(leitungsChat.id) === "bereit");
+
+  const ende = (aufgabeId: string) => holeEreignisse(db, aufgabeId).filter((e) => e.art === "auftrag_ende");
+  const unter = holeAuftraegeDesChats(db, leitungsChat.id).find((a) => a.agentId === "unter")!;
+  assert.deepEqual(ende(unter.id).map((e) => e.art === "auftrag_ende" && e.aenderungIds), [["20261214-101500-ab12"]]);
+  assert.deepEqual(ende(leitungsChat.id).map((e) => e.art === "auftrag_ende" && e.aenderungIds), [["20261214-101500-ab12"]]);
 });

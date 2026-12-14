@@ -112,7 +112,10 @@ Projekt-Werkzeuge hat jeder Agent; auf der Agenten-Seite als zugeklappte Zeile �
 (MCP-Server/eingebaute Werkzeuge aufklappbar, Tools an/aus = Verbieten), Mitte nur Werkzeuge mit Freigabe-Regeln;
 Skill-Dateien als Balken rechts.
 **Seite „Einrichtung“ entfernt (E-171)** samt Prüfungen und Aufräumen alter Arbeitsordner.
-Vorschläge V-115 bis V-120, V-122 bis V-126 offen. Stand und Abnahme in [docs/20-chat-spalte.md](docs/20-chat-spalte.md).
+**Orchestrator-Chat (E-172, E-173)**: beauftragte Agenten in der Spalte aufklappbar (zeigen die Spalte ihres Unter-Chats,
+`chat/UnterSpalte.tsx`); ABAP-Änderungen der Beauftragten mit Keep/Undo auch unter der Antwort des Orchestrators
+(`auftrag_ende.aenderungIds`, Entwürfe mit `aufgabeId`).
+Vorschläge V-115 bis V-120, V-122 bis V-129 offen. Stand und Abnahme in [docs/20-chat-spalte.md](docs/20-chat-spalte.md).
 **Postfach neu (2026-12-14, E-164)**: Reiter Offen | Meldungen | Fertig | Erledigt, Quelle als farbige Marke (geplante
 Aufgabe/Workflow), Kontext je Eintrag aus dem Verlauf (Agent, Anlass, Auftrag, Tools davor; `server/postfach/kontext.ts`),
 fertige Läufe geplanter Aufgaben im Postfach (`oberflaeche/komponenten/postfach/`). Offene Rückfragen dort und in der Workflow-Lauf-Ansicht

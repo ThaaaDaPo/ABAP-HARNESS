@@ -23,6 +23,8 @@ import type { ChatDienst, ChatErgaenzung, SitzungsVorgaben } from "../chat/chat-
 import { holeAgent } from "../agenten/agenten-ordner.ts";
 import { holeAufgabe, holeAuftraegeDesChats, legeAuftragAn, type AufgabeIntern } from "../datenbank/aufgaben.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
+import { holeEreignisseNach, letzteEreignisNr } from "../datenbank/ereignisse.ts";
+import { aenderungsIdsAus } from "../../gemeinsam/aenderungs-hinweis.ts";
 import type { PlattformTool } from "../postfach/plattform-tools.ts";
 import {
   abgebrochenText,
@@ -146,6 +148,8 @@ export class ChatAuftraege implements ChatErgaenzung {
     const aufgabe = frueher ?? legeAuftragAn(this.db, `${agent.name} · im Auftrag von ${von.name}`, agent.id, von.chatId);
     this.beauftragt.set(aufgabe.id, { kette: [...von.kette, agent.id], von: von.aufgabeId });
     const auftragId = randomUUID();
+    // Was der Beauftragte ab hier tut, gehört zu diesem Auftrag – auch seine ABAP-Änderungen (Keep/Undo beim Auftraggeber)
+    const ab = letzteEreignisNr(this.db, aufgabe.id);
     this.chat.melde(von.aufgabeId, { art: "auftrag_start", auftragId, aufgabeId: aufgabe.id, agentName: agent.name, auftrag });
 
     const nachricht = [`Auftrag #${nr} von ${von.name}:`, "", auftrag, ...auftragsErgebnisText].join("\n");
@@ -165,7 +169,15 @@ export class ChatAuftraege implements ChatErgaenzung {
     } catch (fehler) {
       text = `Auftrag #${nr} an ${agent.name} ist fehlgeschlagen: ${(fehler as Error).message}`;
     }
-    this.chat.melde(von.aufgabeId, { art: "auftrag_ende", auftragId, erfolgreich, ergebnis: text, ...(abgebrochen ? { abgebrochen } : {}) });
+    const aenderungIds = aenderungsIdsAus(holeEreignisseNach(this.db, aufgabe.id, ab));
+    this.chat.melde(von.aufgabeId, {
+      art: "auftrag_ende",
+      auftragId,
+      erfolgreich,
+      ergebnis: text,
+      ...(abgebrochen ? { abgebrochen } : {}),
+      ...(aenderungIds.length > 0 ? { aenderungIds } : {}),
+    });
     return { erfolgreich, text: erfolgreich ? `Ergebnis von ${agent.name} (Auftrag #${nr}):\n${text}` : text };
   }
 }

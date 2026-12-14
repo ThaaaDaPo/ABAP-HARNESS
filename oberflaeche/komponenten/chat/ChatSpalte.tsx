@@ -3,6 +3,8 @@
 // Kontext und Verbrauch. Ein Abschnitt erscheint nur, wenn er etwas enthält. Dateien und Objekte öffnen
 // sich groß über dem Chat (GrossAnsicht). Geht über den Knopf oben rechts im Chat auf und zu; von selbst
 // auf, sobald etwas hineinkommt (spaltenInhalt).
+// Beauftragte Agenten lassen sich aufklappen: darunter steht, was die Spalte in ihrem Unter-Chat zeigt
+// (UnterSpalte) – bei verschachtelten Orchestratoren wieder mit deren Agenten.
 import { useEffect, useMemo, useState } from "react";
 import { findeAenderungsId } from "../../../gemeinsam/aenderungs-hinweis.ts";
 import type { ProjektDatei } from "../../../gemeinsam/projekt.ts";
@@ -15,8 +17,9 @@ import { Zeichen, type ZeichenName } from "../Zeichen.tsx";
 import { fasseZusammen, zustand, zustandText } from "./AenderungsListe.tsx";
 import type { AnsichtsInhalt } from "./GrossAnsicht.tsx";
 import type { AnzeigeEreignis } from "./runden.ts";
+import { UnterSpalte } from "./UnterSpalte.tsx";
 
-interface Eigenschaften {
+export interface Eigenschaften {
   aufgabeId: string;
   /** Was sich aus dem Verlauf ablesen lässt (ausDemVerlauf) */
   aus: AusDemVerlauf;
@@ -103,6 +106,14 @@ function Plan({ schritte, aktiv }: { schritte: PlanSchritt[]; aktiv: boolean }) 
   );
 }
 
+export type AuftragsStatus = "arbeitet" | "fertig" | "fehlgeschlagen" | "abgebrochen";
+
+/** Ohne Ende arbeitet ein Auftrag nur, solange der Chat des Auftraggebers noch läuft */
+function auftragsStatus(a: AuftragsDaten, aktiv: boolean): AuftragsStatus {
+  const ende = a.ende;
+  return ende ? (ende.abgebrochen ? "abgebrochen" : ende.erfolgreich ? "fertig" : "fehlgeschlagen") : aktiv ? "arbeitet" : "abgebrochen";
+}
+
 export type AusDemVerlauf = ReturnType<typeof ausDemVerlauf>;
 
 /** Alles, was sich für die Spalte aus dem Verlauf ablesen lässt */
@@ -122,6 +133,8 @@ export function ausDemVerlauf(ereignisse: AnzeigeEreignis[]) {
     else if (x.art === "auftrag_ende") {
       const a = auftraege.get(x.auftragId);
       if (a) a.ende = { erfolgreich: x.erfolgreich, ergebnis: x.ergebnis, abgebrochen: x.abgebrochen };
+      // ABAP-Änderungen der beauftragten Agenten gehören mit zu diesem Chat
+      for (const id of x.aenderungIds ?? []) if (!aenderungIds.includes(id)) aenderungIds.push(id);
     } else if (x.art === "tool_ende") {
       toolEnden++;
       const id = x.erfolgreich ? findeAenderungsId(x.ergebnis) : null;
@@ -143,6 +156,15 @@ export function spaltenInhalt(aus: AusDemVerlauf, dateiStaende: DateiStand[], en
 }
 
 export function ChatSpalte(e: Eigenschaften) {
+  return (
+    <aside className="chat-spalte">
+      <SpaltenInhalt {...e} />
+    </aside>
+  );
+}
+
+/** Die Abschnitte der Spalte – in der Spalte selbst und aufgeklappt unter einem beauftragten Agenten */
+export function SpaltenInhalt(e: Eigenschaften) {
   const { aufgabeId, aus, dateiStaende, entwuerfe, projektId, verbrauch, kontext, aktiv, oeffne, zeigeChat } = e;
 
   // ABAP-Änderungen des ganzen Chats, je Objekt zusammengefasst
@@ -165,6 +187,13 @@ export function ChatSpalte(e: Eigenschaften) {
     api.holeProjekt(projektId).then((p) => setProjektDateien(p.dateien), () => setProjektDateien([]));
   }, [projektId, aus.toolEnden]);
 
+  // Je beauftragtem Agenten (Unter-Chat) eine Zeile, mit dem Stand seines letzten Auftrags
+  const agenten = useMemo(() => {
+    const jeChat = new Map<string, AuftragsDaten>();
+    for (const a of aus.auftraege) jeChat.set(a.aufgabeId, a);
+    return [...jeChat.values()].map((a) => ({ ...a, status: auftragsStatus(a, aktiv) }));
+  }, [aus.auftraege, aktiv]);
+
   const kontextAnteil = kontext && kontext.grenze > 0 ? Math.min(1, kontext.aktuell / kontext.grenze) : null;
   const hatVerbrauch = !!verbrauch && verbrauch.aufrufe > 0;
   const leer =
@@ -180,7 +209,7 @@ export function ChatSpalte(e: Eigenschaften) {
     !hatVerbrauch;
 
   return (
-    <aside className="chat-spalte">
+    <>
       {leer && <p className="leise-text spalte-leer">Noch nichts</p>}
 
       {aus.plan.length > 0 && (
@@ -238,7 +267,7 @@ export function ChatSpalte(e: Eigenschaften) {
               klick={() =>
                 oeffne({
                   titel: x.name,
-                  lade: () => api.holeEntwurfsVergleich(aufgabeId, x.name).then((v) => v.teile.map((t) => ({ name: t.beschreibung || t.datei, vorher: t.vorher, nachher: t.nachher }))),
+                  lade: () => api.holeEntwurfsVergleich(aufgabeId, x.name, x.aufgabeId).then((v) => v.teile.map((t) => ({ name: t.beschreibung || t.datei, vorher: t.vorher, nachher: t.nachher }))),
                 })
               }
             />
@@ -261,19 +290,19 @@ export function ChatSpalte(e: Eigenschaften) {
         </Abschnitt>
       )}
 
-      {aus.auftraege.length > 0 && (
-        <Abschnitt titel="Agenten" anzahl={aus.auftraege.length}>
-          {aus.auftraege.map((a) => {
-            const ende = a.ende;
-            const status = ende ? (ende.abgebrochen ? "abgebrochen" : ende.erfolgreich ? "fertig" : "fehlgeschlagen") : aktiv ? "arbeitet" : "abgebrochen";
-            return (
-              <button key={a.auftragId} className="spalte-zeile" onClick={() => zeigeChat(a.aufgabeId)} title={a.auftrag}>
-                {status === "arbeitet" ? <span className="kreisel" /> : <Zeichen name="agent" groesse={14} />}
-                <span className="spalte-name">{a.agentName}</span>
-                <span className={`spalte-zusatz ${status === "fehlgeschlagen" ? "fehler" : "leise"}`}>{status}</span>
-              </button>
-            );
-          })}
+      {agenten.length > 0 && (
+        <Abschnitt titel="Agenten" anzahl={agenten.length}>
+          {agenten.map((a) => (
+            <UnterSpalte
+              key={a.aufgabeId}
+              aufgabeId={a.aufgabeId}
+              agentName={a.agentName}
+              auftrag={a.auftrag}
+              status={a.status}
+              oeffne={oeffne}
+              zeigeChat={zeigeChat}
+            />
+          ))}
         </Abschnitt>
       )}
 
@@ -323,6 +352,6 @@ export function ChatSpalte(e: Eigenschaften) {
           )}
         </Abschnitt>
       )}
-    </aside>
+    </>
   );
 }

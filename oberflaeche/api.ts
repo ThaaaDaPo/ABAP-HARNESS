@@ -133,17 +133,20 @@ export const nimmAenderungZurueck = (id: string, aufgabeId: string) =>
   anfrage<AdtAenderung>(`/adt/aenderungen/${id}/zuruecknehmen`, { method: "POST", body: JSON.stringify({ aufgabeId }) });
 
 /** Keep: Änderungen an einem Objekt behalten – speichern, falls nötig, und aktivieren */
-export const behalteAenderungen = (aufgabeId: string, objekt: string, ids: string[]) =>
-  anfrage<{ text: string }>("/adt/behalten", { method: "POST", body: JSON.stringify({ aufgabeId, objekt, ids }) });
+export const behalteAenderungen = (aufgabeId: string, objekt: string, ids: string[], quelle?: string) =>
+  anfrage<{ text: string }>("/adt/behalten", { method: "POST", body: JSON.stringify({ aufgabeId, objekt, ids, quelle }) });
 
 /** Objekte mit ungespeicherten Änderungen im Arbeitsordner des Chats (nur lokal) */
 export const holeEntwuerfe = (aufgabeId: string) => anfrage<AdtEntwurf[]>(`/adt/entwuerfe?aufgabe=${encodeURIComponent(aufgabeId)}`);
 
-export const holeEntwurfsVergleich = (aufgabeId: string, objekt: string) =>
-  anfrage<AdtEntwurfsVergleich>(`/adt/entwuerfe/vergleich?aufgabe=${encodeURIComponent(aufgabeId)}&objekt=${encodeURIComponent(objekt)}`);
+/** `quelle`: Entwurf eines beauftragten Agenten im Chat seines Orchestrators (AdtEntwurf.aufgabeId) */
+export const holeEntwurfsVergleich = (aufgabeId: string, objekt: string, quelle?: string) =>
+  anfrage<AdtEntwurfsVergleich>(
+    `/adt/entwuerfe/vergleich?aufgabe=${encodeURIComponent(aufgabeId)}&objekt=${encodeURIComponent(objekt)}${quelle ? `&quelle=${encodeURIComponent(quelle)}` : ""}`,
+  );
 
-export const verwirfEntwurf = (aufgabeId: string, objekt: string) =>
-  anfrage<{ text: string }>("/adt/entwuerfe/verwerfen", { method: "POST", body: JSON.stringify({ aufgabeId, objekt }) });
+export const verwirfEntwurf = (aufgabeId: string, objekt: string, quelle?: string) =>
+  anfrage<{ text: string }>("/adt/entwuerfe/verwerfen", { method: "POST", body: JSON.stringify({ aufgabeId, objekt, quelle }) });
 
 // Agenten (Dateien *.agent.md, E-145) und ihre Regeln je Tool
 

@@ -65,7 +65,11 @@ export function Navigation(e: Eigenschaften) {
 
   return (
     <nav className="seitenleiste">
-      <div className="marke">ABAP-HARNESS</div>
+      <div className="app-marke" aria-label="C.A.S.E">
+        <span className="app-name">
+          C<i>.</i>A<i>.</i>S<i>.</i>E
+        </span>
+      </div>
 
       {e.bereich === "chats" ? (
         <button className="nav-eintrag" onClick={e.neuerChat}>

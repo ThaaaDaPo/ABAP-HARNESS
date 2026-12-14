@@ -29,3 +29,17 @@ export function holeEreignisse(db: Datenbank, aufgabeId: string): GespeichertesE
     .all(aufgabeId) as unknown as EreignisZeile[];
   return zeilen.map((zeile) => ({ ...JSON.parse(zeile.daten), nr: zeile.nr, zeitpunkt: zeile.zeitpunkt }));
 }
+
+/** Nummer des letzten gespeicherten Ereignisses der Aufgabe, 0 ohne – um später nur das Neue zu lesen */
+export function letzteEreignisNr(db: Datenbank, aufgabeId: string): number {
+  const zeile = db.prepare(`SELECT MAX(nr) AS nr FROM ereignisse WHERE aufgabe_id = ?`).get(aufgabeId) as { nr: number | null } | undefined;
+  return zeile?.nr ?? 0;
+}
+
+/** Die Ereignisse der Aufgabe nach der Nummer `nr` */
+export function holeEreignisseNach(db: Datenbank, aufgabeId: string, nr: number): GespeichertesEreignis[] {
+  const zeilen = db
+    .prepare(`SELECT nr, zeitpunkt, daten FROM ereignisse WHERE aufgabe_id = ? AND nr > ? ORDER BY nr`)
+    .all(aufgabeId, nr) as unknown as EreignisZeile[];
+  return zeilen.map((zeile) => ({ ...JSON.parse(zeile.daten), nr: zeile.nr, zeitpunkt: zeile.zeitpunkt }));
+}
