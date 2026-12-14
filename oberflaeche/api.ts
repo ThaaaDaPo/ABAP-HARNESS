@@ -375,4 +375,10 @@ export const fuehreGeplanteAus = (id: string) => anfrage<{ aufgabeId: string }>(
 
 export const holeGeplanteLaeufe = (id: string, anzahl?: number) => anfrage<GeplanterLauf[]>(`/geplant/${id}/laeufe${anzahl ? `?anzahl=${anzahl}` : ""}`);
 
+/** Die Läufe der Aufgabe sind angesehen – die beendeten zählen nicht mehr als neu */
+export const markiereGeplanteGesehen = (id: string) => anfrage(`/geplant/${id}/gesehen`, { method: "POST" });
+
+/** Beendete Läufe aller geplanten Aufgaben, die noch nicht angesehen sind (Zähler in der Navigation) */
+export const holeAnzahlNeueGeplante = () => anfrage<{ anzahl: number }>("/geplant/anzahl-neu");
+
 export const loescheGeplantenLauf = (aufgabeId: string) => anfrage(`/geplant/laeufe/${aufgabeId}`, { method: "DELETE" });

@@ -210,9 +210,11 @@ deshalb nicht `skills` heißen. Details: [docs/17-skills-editor.md](docs/17-skil
 
 Für kleine Abläufe ohne Builder: Auf der Seite **Geplante Aufgaben** → **Neue Aufgabe** legt man Name,
 Prompt, Agent, Modell, optional ein Projekt und den Zeitplan fest (einmalig, Uhrzeit an Wochentagen oder
-Intervall). Jeder Lauf ist ein eigener Chat mit dem Prompt als erster Nachricht. Er steht nicht bei den
-Chats, sondern nur im **Feed** der Aufgabe (neueste oben, Antwort groß, Ablauf aufklappbar). **Öffnen**
-zeigt ihn als Chat zum Weiterschreiben. Freigaben und Rückfragen warten im **Postfach**. Lehnt man dort ab,
+Intervall); einzelne Tools des Agenten lassen sich für die Aufgabe wegnehmen (z. B. „Nur lesende“). Die Seite
+zeigt mittig alle Aufgaben, ein roter Punkt mit Zähler meldet neue Ausgaben. Jeder Lauf ist ein eigener Chat mit
+dem Prompt als erster Nachricht. Er steht nicht bei den Chats, sondern nur bei den **Läufen** der Aufgabe (neueste
+oben, Antwort groß, Ablauf aufklappbar). **Öffnen** zeigt ihn als Chat zum Weiterschreiben. Freigaben und
+Rückfragen gehen im Chat des Laufs oder im **Postfach**. Lehnt man ab,
 macht der Agent ohne den Schritt weiter. Wie Workflows läuft nur, was fällig wird, während die App läuft,
 und nichts wird nachgeholt. Läuft oder wartet der letzte Lauf noch, entfällt der nächste Start (mit Hinweis
 an der Aufgabe). Details: [docs/16-geplante-aufgaben.md](docs/16-geplante-aufgaben.md).

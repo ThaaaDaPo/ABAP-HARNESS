@@ -21,6 +21,11 @@ export interface GeplanteAufgabeDaten {
   /** Läufe arbeiten in diesem Projekt (Kontext und Projekt-Werkzeuge). Null = ohne Projekt */
   projektId: string | null;
   zeitplan: GeplanterZeitplan;
+  /**
+   * Tools, die der Agent in den Läufen dieser Aufgabe nicht bekommt, als "server/tool" – z. B. "outlook/mail_senden",
+   * wenn ein Mail-Agent hier nur lesen soll. Sie gelten wie „verbieten“: nicht angeboten und abgelehnt. Leer = alle seine Tools.
+   */
+  gesperrteTools: string[];
   /** Pausiert startet nichts nach Zeitplan; „Jetzt ausführen“ geht trotzdem. Einmalige werden nach dem Lauf inaktiv. */
   aktiv: boolean;
 }
@@ -37,6 +42,8 @@ export interface GeplanteAufgabe extends GeplanteAufgabeDaten {
   hinweis: string;
   letzterLauf: { gestartetAm: string; stand: LaufStand } | null;
   anzahlLaeufe: number;
+  /** Beendete Läufe, deren Ausgabe David noch nicht angesehen hat (roter Punkt mit Zähler) */
+  neueAusgaben: number;
 }
 
 export type GeplantAusloeser = "zeitplan" | "manuell";
@@ -56,6 +63,8 @@ export interface GeplanterLauf {
   weitergeschrieben: boolean;
   /** Offene Freigaben und Rückfragen im Postfach */
   offenImPostfach: number;
+  /** Beendet, aber noch nicht angesehen */
+  neu: boolean;
   verbrauch: VerbrauchSumme;
 }
 

@@ -1,4 +1,4 @@
-// Geplante Aufgabe anlegen oder bearbeiten: Name, Prompt, Agent, Modell, Projekt, Zeitplan, aktiv.
+// Geplante Aufgabe anlegen oder bearbeiten: Name, Prompt, Agent, gesperrte Tools, Modell, Projekt, Zeitplan, aktiv.
 // Unten steht, was die App dem Agenten mit dem Prompt mitschickt (E-114).
 import { useState } from "react";
 import type { GeplanteAufgabe, GeplanteAufgabeDaten } from "../../../gemeinsam/geplant.ts";
@@ -8,6 +8,7 @@ import type { Agent, ModellInfo } from "../../../gemeinsam/typen.ts";
 import * as api from "../../api.ts";
 import { ModellWahl } from "../ModellWahl.tsx";
 import { ZeitplanFelder } from "../ZeitplanFelder.tsx";
+import { ToolSperre } from "./ToolSperre.tsx";
 
 interface Eigenschaften {
   /** Null = neue Aufgabe */
@@ -30,6 +31,7 @@ function neueDaten(agenten: Agent[]): GeplanteAufgabeDaten {
     modellWahl: agent?.modellWahl ?? { modell: "", denkaufwand: "", kontext: "standard" },
     projektId: null,
     zeitplan: { art: "uhrzeit", uhrzeit: "08:00", wochentage: [1, 2, 3, 4, 5] },
+    gesperrteTools: [],
     aktiv: true,
   };
 }
@@ -76,7 +78,7 @@ export function GeplantFormular({ vorher, agenten, modelle, projekte, gespeicher
       <div className="formular-zeile">
         <label>
           Agent
-          <select value={daten.agentId} onChange={(e) => setze({ agentId: e.target.value })}>
+          <select value={daten.agentId} onChange={(e) => setze({ agentId: e.target.value, gesperrteTools: [] })}>
             {!agenten.some((a) => a.id === daten.agentId) && <option value={daten.agentId}>{daten.agentId} (gibt es nicht mehr)</option>}
             {agenten.map((a) => (
               <option key={a.id} value={a.id}>
@@ -99,6 +101,13 @@ export function GeplantFormular({ vorher, agenten, modelle, projekte, gespeicher
           <span className="hinweis">Im Projekt kennt der Agent dessen Gedächtnis.</span>
         </label>
       </div>
+
+      <ToolSperre
+        key={daten.agentId}
+        agent={agenten.find((a) => a.id === daten.agentId)}
+        gesperrt={daten.gesperrteTools}
+        setze={(gesperrteTools) => setze({ gesperrteTools })}
+      />
 
       <div className="modell-wahl im-formular">
         <ModellWahl modelle={modelle} wahl={daten.modellWahl} aendere={(modellWahl) => setze({ modellWahl })} standardText="Automatisch" />

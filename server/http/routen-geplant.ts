@@ -10,6 +10,11 @@ export function routenGeplant(dienst: GeplantDienst): Router {
     antwort.json(dienst.alle());
   });
 
+  // Zähler in der Navigation: beendete Läufe, die David noch nicht gesehen hat
+  router.get("/anzahl-neu", (_anfrage, antwort) => {
+    antwort.json({ anzahl: dienst.anzahlNeue() });
+  });
+
   router.post("/", async (anfrage, antwort) => {
     antwort.status(201).json(await dienst.legeAn(anfrage.body));
   });
@@ -37,6 +42,12 @@ export function routenGeplant(dienst: GeplantDienst): Router {
   router.get("/:id/laeufe", (anfrage, antwort) => {
     const anzahl = Number(anfrage.query.anzahl);
     antwort.json(dienst.laeufe(anfrage.params.id, Number.isInteger(anzahl) && anzahl > 0 ? anzahl : undefined));
+  });
+
+  // David sieht die Läufe der Aufgabe an – die beendeten zählen nicht mehr als neu
+  router.post("/:id/gesehen", (anfrage, antwort) => {
+    dienst.markiereGesehen(anfrage.params.id);
+    antwort.json({ gesehen: true });
   });
 
   router.delete("/laeufe/:aufgabeId", async (anfrage, antwort) => {

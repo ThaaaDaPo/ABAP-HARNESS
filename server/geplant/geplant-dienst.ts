@@ -9,6 +9,9 @@
 //   oder wartet der letzte Lauf noch, entfällt der Start – das steht dann als Hinweis an der Aufgabe.
 // - Einmalige Aufgaben sind nach ihrem Lauf pausiert.
 // - Mit dem Prompt geht ein Hinweis an den Agenten, dass niemand zusieht – sichtbar im Lauf (E-114).
+// - Einzelne Tools des Agenten lassen sich je Aufgabe wegnehmen (z. B. Mails nur lesen): Das Tool-Gateway
+//   behandelt sie im Lauf wie „verbieten“, der Agent bekommt sie gar nicht erst angeboten.
+// - Beendete Läufe sind „neu“, bis David die Aufgabe ansieht – die Seite zeigt sie als Zähler.
 import type { GeplantAusloeser, GeplanteAufgabe, GeplanteAufgabeDaten, GeplanterLauf, GeplanterZeitplan } from "../../gemeinsam/geplant.ts";
 import { geplantHinweis } from "../../gemeinsam/geplant.ts";
 import type { AufgabenStatus, ModellWahl } from "../../gemeinsam/typen.ts";
@@ -116,9 +119,21 @@ export class GeplantDienst implements ChatErgaenzung {
         ausloeser: lauf.ausloeser,
         ...werteLaufAus(holeEreignisse(this.db, lauf.aufgabeId), aufgabe.status),
         offenImPostfach: zaehleOffeneDesLaufs(this.db, lauf.aufgabeId),
+        neu: !lauf.gesehen && aufgabe.status !== "arbeitet" && aufgabe.status !== "eingereiht" && aufgabe.status !== "wartet",
         verbrauch: summeDerAufgabe(this.db, lauf.aufgabeId),
       };
     });
+  }
+
+  /** David hat die Läufe der Aufgabe angesehen: Die beendeten zählen nicht mehr als neu. */
+  markiereGesehen(id: string): void {
+    this.gespeichert(id);
+    if (geplante.markiereGesehen(this.db, id) > 0) meldeUebersicht({ bereich: "geplant", id });
+  }
+
+  /** Für den Zähler in der Navigation: beendete Läufe aller Aufgaben, die David noch nicht gesehen hat */
+  anzahlNeue(): number {
+    return geplante.zaehleNeue(this.db);
   }
 
   async loescheLauf(aufgabeId: string): Promise<void> {
@@ -162,6 +177,12 @@ export class GeplantDienst implements ChatErgaenzung {
 
   zusatzWerkzeuge(): PlattformTool[] {
     return [];
+  }
+
+  /** Im Lauf einer geplanten Aufgabe fehlen die Tools, die ihr weggenommen sind (gelesen bei jedem Aufruf) */
+  gesperrteTools(aufgabeId: string): string[] {
+    const lauf = geplante.holeLauf(this.db, aufgabeId);
+    return lauf ? (geplante.holeGeplante(this.db, lauf.geplantId)?.gesperrteTools ?? []) : [];
   }
 
   /** Mit dem geplanten Prompt geht der Hinweis mit, dass niemand zusieht – im Lauf sichtbar unter der Nachricht */
@@ -232,6 +253,7 @@ export class GeplantDienst implements ChatErgaenzung {
       letzterLauf:
         letzter && status ? { gestartetAm: letzter.gestartetAm, stand: werteLaufAus(holeEreignisse(this.db, letzter.aufgabeId), status).stand } : null,
       anzahlLaeufe: geplante.zaehleLaeufe(this.db, g.id),
+      neueAusgaben: geplante.zaehleNeue(this.db, g.id),
     };
   }
 
@@ -262,8 +284,17 @@ export class GeplantDienst implements ChatErgaenzung {
     if (aktiv && zeitplan.art === "einmalig" && new Date(zeitplan.zeitpunkt) <= new Date()) {
       throw new Fehler(400, "Der Zeitpunkt liegt in der Vergangenheit.");
     }
-    return { name, prompt, agentId, modellWahl, projektId, zeitplan, aktiv };
+    return { name, prompt, agentId, modellWahl, projektId, zeitplan, gesperrteTools: pruefeGesperrte(r.gesperrteTools), aktiv };
   }
+}
+
+/** "server/tool", ohne Doppelte. Unbekannte Tools bleiben stehen – die Tool-Liste eines Servers kann gerade fehlen. */
+function pruefeGesperrte(roh: unknown): string[] {
+  if (roh === undefined || roh === null) return [];
+  if (!Array.isArray(roh) || roh.some((t) => typeof t !== "string" || !/^[^/\s]+\/[^/\s]+$/.test(t))) {
+    throw new Fehler(400, "Gesperrte Tools: eine Liste wie „outlook/mail_senden“ erwartet.");
+  }
+  return [...new Set(roh as string[])].sort();
 }
 
 function pruefeZeitplan(roh: any): GeplanterZeitplan {

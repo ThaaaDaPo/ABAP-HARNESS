@@ -1,4 +1,4 @@
-// Texte für geplante Aufgaben: Zeitplan in Worten, Stand eines Laufs, Zeitpunkte.
+// Texte für geplante Aufgaben: Zeitplan in Worten, Stand eines Laufs, Zeitpunkte, Tool-Namen.
 import type { GeplanterZeitplan, LaufStand } from "../../../gemeinsam/geplant.ts";
 
 const tagNamen = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
@@ -55,4 +55,9 @@ export function zeitText(iso: string): string {
 
 function tagBeginn(zeitpunkt: Date): number {
   return new Date(zeitpunkt.getFullYear(), zeitpunkt.getMonth(), zeitpunkt.getDate()).getTime();
+}
+
+/** "outlook/mail_senden" → "outlook-mail_senden" – so heißt das Tool im Chat und im Postfach */
+export function toolName(gesperrt: string): string {
+  return gesperrt.replace("/", "-");
 }

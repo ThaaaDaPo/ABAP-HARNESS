@@ -39,6 +39,8 @@ interface Eigenschaften {
   offenImPostfach: number;
   /** Workflow-Läufe, die warten oder unterbrochen sind */
   offeneLaeufe: number;
+  /** Beendete Läufe geplanter Aufgaben, die David noch nicht angesehen hat */
+  neueGeplante: number;
   aufgaben: Aufgabe[];
   chatId: string | null;
   waehleChat: (id: string) => void;
@@ -55,7 +57,12 @@ interface Eigenschaften {
 
 export function Navigation(e: Eigenschaften) {
   const [benachrichtigung, setBenachrichtigung] = useState(erlaubnis);
-  const zaehler = (name: SeitenName) => (name === "postfach" ? e.offenImPostfach : name === "workflows" ? e.offeneLaeufe : 0);
+  const zaehler = (name: SeitenName) =>
+    name === "postfach" ? e.offenImPostfach : name === "workflows" ? e.offeneLaeufe : name === "geplant" ? e.neueGeplante : 0;
+  const zaehlerTitel: Partial<Record<SeitenName, string>> = {
+    workflows: `${e.offeneLaeufe} Lauf/Läufe warten auf dich oder sind unterbrochen`,
+    geplant: `${e.neueGeplante} neue Ausgabe(n) geplanter Aufgaben, noch nicht angesehen`,
+  };
 
   return (
     <nav className="seitenleiste">
@@ -77,7 +84,7 @@ export function Navigation(e: Eigenschaften) {
           <Zeichen name={eintrag.zeichen} />
           {eintrag.titel}
           {zaehler(eintrag.name) > 0 && (
-            <span className="zaehler" title={eintrag.name === "workflows" ? `${e.offeneLaeufe} Lauf/Läufe warten auf dich oder sind unterbrochen` : undefined}>
+            <span className={eintrag.name === "geplant" ? "zaehler neu" : "zaehler"} title={zaehlerTitel[eintrag.name]}>
               {zaehler(eintrag.name)}
             </span>
           )}

@@ -49,6 +49,11 @@ export interface GatewayKontext {
   reagiertSelbst?: boolean;
   /** Probelauf eines Workflows: jedes verändernde Tool nur mit Freigabe */
   probelauf?: boolean;
+  /**
+   * Tools, die dieser Aufgabe weggenommen sind (Lauf einer geplanten Aufgabe): Sie gelten wie „verbieten“,
+   * gleich welche Regel der Agent hat. Wird bei jedem Aufruf neu gefragt, Änderungen wirken also sofort.
+   */
+  gesperrt?: (adresse: ToolAdresse) => boolean;
 }
 
 export class ToolGateway {
@@ -76,6 +81,7 @@ export class ToolGateway {
   }
 
   regel(adresse: ToolAdresse): ToolRegel {
+    if (this.kontext.gesperrt?.(adresse)) return "verbieten";
     // skript_ausfuehren ist ein Werkzeug der App, kein MCP-Server – Regel wie bei Tools, voreingestellt Freigabe.
     // Ein Skript kann alles ändern, deshalb im Probelauf immer mit Freigabe.
     if (adresse.server === skriptServer) {
@@ -138,7 +144,9 @@ export class ToolGateway {
       case "verbieten":
         return {
           ausfuehren: false,
-          grund: `Nicht ausgeführt: Das Tool ${name} ist für diesen Agenten gesperrt. Suche keinen anderen Weg dafür.`,
+          grund: this.kontext.gesperrt?.(adresse)
+            ? `Nicht ausgeführt: Das Tool ${name} ist in dieser Aufgabe gesperrt. Suche keinen anderen Weg dafür.`
+            : `Nicht ausgeführt: Das Tool ${name} ist für diesen Agenten gesperrt. Suche keinen anderen Weg dafür.`,
         };
     }
   }

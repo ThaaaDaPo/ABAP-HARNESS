@@ -33,6 +33,7 @@ export function Anwendung() {
   const [status, setStatus] = useState<StatusAntwort | null>(null);
   const [offenImPostfach, setOffenImPostfach] = useState(0);
   const [offeneLaeufe, setOffeneLaeufe] = useState(0);
+  const [neueGeplante, setNeueGeplante] = useState(0);
   const [fehler, setFehler] = useState<string | null>(null);
   const [bereich, setBereich] = useState<ListenBereich>(() => (localStorage.getItem(bereichSchluessel) === "projekte" ? "projekte" : "chats"));
   const [projekte, setProjekte] = useState<Projekt[]>([]);
@@ -79,6 +80,12 @@ export function Anwendung() {
     zaehleLaeufe();
     if (ereignis) benachrichtige(ereignis, zeigeLauf);
   });
+  // Geplante Aufgaben: Zähler der neuen Ausgaben (beendet, noch nicht angesehen)
+  const zaehleNeueGeplante = useCallback(() => {
+    api.holeAnzahlNeueGeplante().then(({ anzahl }) => setNeueGeplante(anzahl)).catch(() => {});
+  }, []);
+  useEffect(zaehleNeueGeplante, [zaehleNeueGeplante]);
+  useUebersicht("geplant", zaehleNeueGeplante);
   // Läufe geplanter Aufgaben: Benachrichtigung, wenn einer wartet oder fertig ist
   useUebersicht("geplant_status", (ereignis) => {
     if (ereignis) benachrichtigeGeplant(ereignis, zeigeGeplant);
@@ -176,6 +183,7 @@ export function Anwendung() {
         status={status}
         offenImPostfach={offenImPostfach}
         offeneLaeufe={offeneLaeufe}
+        neueGeplante={neueGeplante}
         aufgaben={aufgaben}
         chatId={chatId}
         waehleChat={zeigeChat}

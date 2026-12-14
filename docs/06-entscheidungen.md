@@ -156,6 +156,9 @@
 | E-150 | 2026-12-13 | **Umfang: alles** – Mails lesen, schreiben, ordnen; Kalender pflegen; Einladungen; freie Zeiten; Aufgaben; Personen suchen. **Ein eigenes Tool für Entwürfe** (`entwurf_erstellen`). Was ein Agent davon darf, legt David je Agent über die Regeln fest | Antwort David („eigentlich alles. was ein agent darf und was nicht lege ich ja dann für den agenten fest (baue auch ein Tool mit dem der Agent einen Entwurf … erstellen kann)“) |
 | E-151 | 2026-12-13 | **Senden mit Freigabe**: Senden ist ein eigenes Tool (`mail_senden`), ebenso alles, was andere erreicht (`besprechung_senden`, `einladung_beantworten`; `termin_aendern`/`termin_loeschen` bei eigenen Besprechungen). Wie jedes Tool ohne eigene Regel voreingestellt auf „Freigabe nötig“; die Freigabe-Karte zeigt Empfänger, Betreff und Text | Antwort David („Senden mit Freigabe“) |
 | E-152 | 2026-12-13 | **Nur das eigene Postfach und der eigene Kalender** – keine Gruppenpostfächer, keine Kalender von Kollegen (Frei/Gebucht anderer für freie Zeiten schon) | Antwort David |
+| E-153 | 2026-12-13 | **Geplante Aufgaben ohne Seitenleiste**: mittig alle Aufgaben untereinander, **roter Punkt mit Zähler**, wenn ein Lauf eine neue Ausgabe hat; ein Klick zeigt die Aufgabe mit **allen ihren Läufen**. Ersetzt in E-137 „links die Liste, rechts die gewählte Aufgabe“. Stand: [16-geplante-aufgaben](16-geplante-aufgaben.md) | Auftrag David („mach diese Leiste weg …“) |
+| E-154 | 2026-12-13 | **Wartet ein Lauf auf eine Freigabe, geht sie im Postfach und im Chat des Laufs** – die Karte des Laufs bietet beides an („Im Chat freigeben“, „Zum Postfach“). Bestätigt V-70 | Auftrag David |
+| E-155 | 2026-12-13 | **Tools je geplanter Aufgabe wegnehmen**: Beim Anlegen/Bearbeiten lassen sich einzelne Tools des Agenten abwählen (z. B. ein Mail-Agent soll hier nur lesen). Sie gelten in den Läufen wie „verbieten“ – nicht angeboten und abgelehnt –, gleich welche Regel der Agent hat | Auftrag David |
 
 ## Erkenntnisse aus Phase 0 (Privatrechner, 2026-11-13)
 
@@ -293,12 +296,22 @@ Von Claude am 2026-12-13 beim Bau von E-132 bis E-138 so festgelegt; bitte best�
 | V-67 | **Läuft oder wartet der letzte Lauf noch, entfällt der nächste Start**, mit Hinweis „… ausgelassen“ an der Aufgabe; „Jetzt ausführen“ ist dann gesperrt | Keine Stapel unbeantworteter Läufe, keine doppelten Credits |
 | V-68 | **Einmalig pausiert nach dem Lauf**; ein Zeitpunkt in der Vergangenheit lässt sich nicht aktiv speichern | Die Aufgabe bleibt mit ihren Ausgaben erhalten und lässt sich neu terminieren |
 | V-69 | **Projekt wählbar**: der Lauf arbeitet im Projekt (Kontext, Werkzeuge); ist das Projekt gelöscht, ohne Projekt und mit Hinweis | Wiederkehrende Arbeit gehört oft zu einem Thema |
-| V-70 | **Freigaben auch im geöffneten Lauf** erledigen – sie stehen dort wie im Chat, zusätzlich zum Postfach | Wer den Lauf offen hat, soll nicht wechseln müssen |
+| V-70 | **Freigaben auch im geöffneten Lauf** erledigen – sie stehen dort wie im Chat, zusätzlich zum Postfach (bestätigt durch E-154) | Wer den Lauf offen hat, soll nicht wechseln müssen |
 | V-71 | **Modell je Aufgabe** (Modell, Thinking Effort, Context Window wie im Chat), nicht das „Modell bei Aufträgen“ des Agenten | Die Aufgabe ist Davids eigener Auftrag, kein Auftrag eines Agenten (E-115) |
 | V-72 | **Orchestratoren beauftragen auch im Lauf**; die Beauftragten hängen als Unter-Chats am Lauf | Sonst wären Orchestratoren für geplante Aufgaben nutzlos |
 | V-73 | **Der Sprachassistent ist nicht wählbar** | Er redet nur und hat ohne Gespräch nichts zu tun |
 | V-74 | **Der Feed lädt 30 Läufe**, „Ältere zeigen“ lädt weitere | Schnelle Seite auch bei Intervallen |
 | V-75 | **Nach einem Neustart** (niemand wartet mehr im Tool-Aufruf) setzt Ablehnen im Postfach den Lauf mit der Ablehnung als Nachricht fort, statt ihn abzubrechen | Sonst gälte E-138 nach einem Neustart nicht |
+
+Von Claude am 2026-12-13 beim Bau von E-153 bis E-155 so festgelegt; bitte bestätigen oder ändern.
+
+| Nr. | Vorschlag | Grund |
+|---|---|---|
+| V-110 | **„Neue Ausgabe“ = beendeter Lauf** (fertig, fehlgeschlagen, abgebrochen), den David noch nicht angesehen hat. Laufende und wartende zählen nicht (wartende haben ihre eigene Marke „wartet auf dich“) | Der Zähler soll Ergebnisse melden; Freigaben meldet schon das Postfach |
+| V-111 | **Angesehen ist ein Lauf, sobald die Aufgabe mit ihren Läufen offen ist** – dann gelten alle beendeten als gesehen. Auf der offenen Seite bleiben sie mit „neu“ markiert, bis David sie verlässt. Läufe von vor dem Umbau gelten als gesehen | Einfach und vorhersehbar; kein Klick je Lauf nötig |
+| V-112 | **Zähler auch in der Navigation** bei „Geplante Aufgaben“, rot wie der Punkt an der Aufgabe | Neue Ergebnisse sieht David auch von anderen Seiten aus |
+| V-113 | **Gesperrte Tools im Tool-Gateway** (wie „verbieten“, nur für Läufe dieser Aufgabe; Unter-Chats beauftragter Agenten nicht betroffen). Auswahl je MCP-Server des Agenten mit „Alle“ und „Nur lesende“ (laut Server, `readOnlyHint`); beim Agenten verbotene Tools stehen ausgegraut da. Wechselt der Agent im Formular, wird die Auswahl geleert | Eine Stelle für alle Sperren; „Nur lesende“ deckt den Mail-Fall mit einem Klick ab |
+| V-114 | **Sichtbar** (E-114): gesperrte Tools stehen in der Übersicht der Aufgabe und in der Leiste über dem geöffneten Lauf. Der Agent bekommt **keinen** Hinweis dazu – er sieht die Tools einfach nicht; ruft er eines doch auf, heißt die Ablehnung „in dieser Aufgabe gesperrt“ | Kein Text an das Modell, der nichts bewirkt |
 
 ## Vorschläge zu mcp.json (offen)
 

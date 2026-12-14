@@ -1,6 +1,6 @@
-// Ein Lauf im Feed einer geplanten Aufgabe: wann, Stand, das Ergebnis groß (Markdown), der Ablauf
-// aufklappbar. „Öffnen“ zeigt den Lauf als Chat zum Weiterschreiben. Wartet er, steht da, dass die
-// Freigaben im Postfach liegen.
+// Ein Lauf einer geplanten Aufgabe: wann, Stand, das Ergebnis groß (Markdown), der Ablauf
+// aufklappbar. „Öffnen“ zeigt den Lauf als Chat zum Weiterschreiben. Wartet er auf eine Freigabe oder
+// Rückfrage, geht das im Chat des Laufs (dort stehen die Karten wie in jedem Chat) oder im Postfach.
 import { useState } from "react";
 import type { GeplanterLauf } from "../../../gemeinsam/geplant.ts";
 import { creditText } from "../../verbrauch-text.ts";
@@ -12,21 +12,24 @@ import { standKlasse, standText, zeitText } from "./texte.ts";
 
 interface Eigenschaften {
   lauf: GeplanterLauf;
+  /** Beendet und beim Ansehen noch nicht gesehen */
+  neu: boolean;
   oeffnen: () => void;
   loeschen: () => void;
   zumPostfach: () => void;
 }
 
-export function LaufKarte({ lauf, oeffnen, loeschen, zumPostfach }: Eigenschaften) {
+export function LaufKarte({ lauf, neu, oeffnen, loeschen, zumPostfach }: Eigenschaften) {
   // Den Ablauf erst laden, wenn er aufgeklappt wird – sonst holte jede Karte ihren ganzen Verlauf
   const [ablaufOffen, setAblaufOffen] = useState(false);
   const imGang = lauf.stand === "laeuft" || lauf.stand === "wartet";
 
   return (
-    <article className={`geplant-lauf-karte ${lauf.stand}`}>
+    <article className={`geplant-lauf-karte ${lauf.stand}${neu ? " neu" : ""}`}>
       <header className="karten-kopf">
         <span className="geplant-lauf-zeit">{zeitText(lauf.gestartetAm)}</span>
         <span className={`lauf-status ${standKlasse[lauf.stand]}`}>{standText[lauf.stand]}</span>
+        {neu && <span className="neu-marke">neu</span>}
         {lauf.ausloeser === "manuell" && <span className="leise-text">von Hand gestartet</span>}
         <span className="leiste-luecke" />
         {lauf.verbrauch.aufrufe > 0 && <span className="leise-text">{creditText(lauf.verbrauch)}</span>}
@@ -43,10 +46,15 @@ export function LaufKarte({ lauf, oeffnen, loeschen, zumPostfach }: Eigenschafte
 
       {lauf.stand === "wartet" && (
         <div className="warnleiste-klein geplant-wartet">
-          {lauf.offenImPostfach > 0
-            ? `Wartet auf ${lauf.offenImPostfach === 1 ? "deine Entscheidung" : `${lauf.offenImPostfach} Entscheidungen`} im Postfach.`
-            : "Wartet auf dich."}{" "}
-          <button className="karten-chat" onClick={zumPostfach}>
+          <span>
+            {lauf.offenImPostfach > 1 ? `Wartet auf ${lauf.offenImPostfach} Entscheidungen.` : "Wartet auf deine Entscheidung."} Freigeben oder antworten kannst du im
+            Chat des Laufs oder im Postfach.
+          </span>
+          <span className="leiste-luecke" />
+          <button className="knopf-klein haupt" onClick={oeffnen} title="Den Lauf als Chat öffnen – dort stehen die Freigaben und Rückfragen">
+            Im Chat freigeben
+          </button>
+          <button className="knopf-klein" onClick={zumPostfach}>
             Zum Postfach
           </button>
         </div>

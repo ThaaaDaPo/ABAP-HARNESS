@@ -29,7 +29,7 @@ import { holeProjekt } from "../datenbank/projekte.ts";
 import { hatOffeneFreigabeOderRueckfrage, holeEintrag, offeneRueckfragen, schliesseAb } from "../datenbank/postfach.ts";
 import { speichereVerbrauch, summeDesLaufs } from "../datenbank/verbrauch.ts";
 import * as warteschlange from "../datenbank/warteschlange.ts";
-import { ToolGateway } from "../gateway/gateway.ts";
+import { ToolGateway, type ToolAdresse } from "../gateway/gateway.ts";
 import type { Einstellungen } from "../einstellungen.ts";
 import { instructionsText, skillsFuerSitzung, type ZugeordneterSkill } from "../instructions/instructions-ordner.ts";
 import { erstelleSkriptWerkzeug } from "../instructions/skript-werkzeug.ts";
@@ -57,6 +57,8 @@ const ablaufRelevant = new Set<Ereignis["art"]>(["tool_start", "tool_ende", "age
 export interface ChatErgaenzung {
   /** Zusätzliche Tools der Sitzung (workflow_starten, ergebnis_melden, agent_beauftragen …) */
   zusatzWerkzeuge(aufgabe: aufgaben.AufgabeIntern): PlattformTool[];
+  /** Tools, die der Aufgabe weggenommen sind ("server/tool"), z. B. im Lauf einer geplanten Aufgabe. Bei jedem Aufruf neu gefragt. */
+  gesperrteTools?(aufgabeId: string): string[];
   /** Nach jedem gemeldeten Modellaufruf, z. B. für das Credit-Limit eines Laufs */
   verbrauchGemeldet?(aufgabeId: string): void;
   /** Vorgaben für die Sitzung (zusätzlicher Text). Es gilt die erste Ergänzung, die welche liefert. */
@@ -687,7 +689,9 @@ export class ChatDienst {
     // Gilt immer, auch wenn die Vorgaben den Auftrag ersetzen – z. B. der Projektkontext
     const systemZusaetze = this.ergaenzungen.map((e) => e.systemZusatz?.(aufgabe) ?? null).filter(Boolean);
     const arbeitsordner = this.arbeitsordner(aufgabeId);
-    const gateway = new ToolGateway({ ...kontext, agentId: agent.id, ...(probelauf ? { probelauf } : {}) });
+    const gesperrt = (adresse: ToolAdresse) =>
+      this.ergaenzungen.some((e) => e.gesperrteTools?.(aufgabeId).includes(`${adresse.server}/${adresse.tool}`) ?? false);
+    const gateway = new ToolGateway({ ...kontext, agentId: agent.id, gesperrt, ...(probelauf ? { probelauf } : {}) });
     return {
       agentName: agent.name,
       // Zugeordnete Instructions hängen hinter dem Auftrag – so sind sie eindeutig drin (auch in der Simulation sichtbar).

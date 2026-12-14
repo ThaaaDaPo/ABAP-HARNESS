@@ -3,7 +3,7 @@
 // Zeitplan einmalig und Auslassen, Feed und Löschen. npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { holeAufgabe, holeChatsMitUnterChats } from "../datenbank/aufgaben.ts";
+import { holeAufgabe, holeChatsMitUnterChats, legeAufgabeAn } from "../datenbank/aufgaben.ts";
 import { holeEreignisse } from "../datenbank/ereignisse.ts";
 import { holeGeplante } from "../datenbank/geplante-aufgaben.ts";
 import { aufbauen, warteBis, type Verhalten } from "../testhilfe.ts";
@@ -179,4 +179,72 @@ test("Nach einem Neustart: Ablehnen im Postfach bricht den Lauf nicht ab, der Ag
   assert.match(neu.gesendet[0], /abgelehnt und NICHT ausgeführt\. Wiederhole ihn nicht/);
   const [lauf] = new GeplantDienst(neu.db, neu.chat).laeufe(id);
   assert.deepEqual([lauf.stand, lauf.ergebnis], ["fertig", "Fertig, ohne Seite."]);
+});
+
+test("Gesperrte Tools: im Lauf nicht angeboten und abgelehnt, ohne Freigabe; im normalen Chat gilt die Regel des Agenten", async () => {
+  const gruende: string[] = [];
+  const { geplant, postfach, status, sitzungsStarts, chat, db } = mitGeplant(berichter(gruende));
+  await assert.rejects(geplant.legeAn(daten({ gesperrteTools: ["ohne-schraegstrich"] })), /Gesperrte Tools/);
+  const { id, gesperrteTools } = await geplant.legeAn(daten({ prompt: "Lege die Seite an.", gesperrteTools: ["jira/seite_anlegen", "jira/seite_anlegen"] }));
+  assert.deepEqual(gesperrteTools, ["jira/seite_anlegen"], "ohne Doppelte");
+
+  const laufId = geplant.fuehreAus(id, "manuell");
+  await warteBis(() => status(laufId) === "bereit");
+  assert.match(gruende[0], /in dieser Aufgabe gesperrt/);
+  assert.equal(postfach.fuerWorkflows().length, 0, "keine Freigabe nötig – das Tool gibt es hier nicht");
+  // Nicht angeboten: Die Laufzeit schließt verbotene Tools aus (excludedTools)
+  const { gateway } = sitzungsStarts[0];
+  assert.deepEqual(gateway.verboteneTools([{ schluessel: "jira", tools: [{ name: "seite_anlegen" }, { name: "ticket_lesen" }] }]), [seite]);
+
+  // Derselbe Agent im normalen Chat: Dort gilt seine Regel (Freigabe)
+  const normal = legeAufgabeAn(db, "Chat", "standard");
+  chat.nimmNachrichtAn(normal.id, "Lege die Seite an.");
+  await warteBis(() => status(normal.id) === "wartet");
+});
+
+test("Neue Ausgaben: beendete Läufe zählen, bis David die Aufgabe ansieht; laufende und wartende nicht", async () => {
+  const { geplant, status, postfach } = mitGeplant();
+  const { id } = await geplant.legeAn(daten());
+  assert.equal(geplant.hole(id).neueAusgaben, 0);
+  const erster = geplant.fuehreAus(id, "zeitplan");
+  await warteBis(() => status(erster) === "bereit");
+  const zweiter = geplant.fuehreAus(id, "manuell");
+  await warteBis(() => status(zweiter) === "bereit");
+  assert.equal(geplant.hole(id).neueAusgaben, 2);
+  assert.equal(geplant.anzahlNeue(), 2);
+  assert.deepEqual(geplant.laeufe(id).map((l) => l.neu), [true, true]);
+
+  geplant.markiereGesehen(id);
+  assert.equal(geplant.hole(id).neueAusgaben, 0);
+  assert.equal(geplant.anzahlNeue(), 0);
+  assert.deepEqual(geplant.laeufe(id).map((l) => l.neu), [false, false]);
+
+  // Ein wartender Lauf ist noch keine Ausgabe – und Ansehen macht ihn nicht „gesehen“
+  const wartend = await geplant.legeAn(daten({ name: "Seiten", prompt: "Seite anlegen" }));
+  const laufId = geplant.fuehreAus(wartend.id, "manuell");
+  await warteBis(() => status(laufId) === "wartet");
+  geplant.markiereGesehen(wartend.id);
+  assert.equal(geplant.hole(wartend.id).neueAusgaben, 0);
+  assert.equal(geplant.laeufe(wartend.id)[0].neu, false);
+  // Ist er danach fertig, ist seine Ausgabe neu
+  postfach.verwerfen(postfach.fuerWorkflows()[0].nr);
+  await warteBis(() => status(laufId) === "bereit");
+  assert.equal(geplant.hole(wartend.id).neueAusgaben, 1);
+});
+
+test("Freigabe im Chat des Laufs: steht dort wie im Postfach, Freigeben lässt den Agenten das Tool ausführen", async () => {
+  const gruende: string[] = [];
+  const { geplant, postfach, status } = mitGeplant(berichter(gruende));
+  const { id } = await geplant.legeAn(daten({ prompt: "Lege die Seite an." }));
+  const laufId = geplant.fuehreAus(id, "manuell");
+  await warteBis(() => status(laufId) === "wartet");
+
+  // Der Chat des Laufs lädt dieselben Einträge wie das Postfach
+  const imChat = postfach.fuerAufgabe(laufId).filter((e) => e.status === "offen");
+  assert.deepEqual(imChat.map((e) => e.nr), postfach.fuerWorkflows().map((e) => e.nr));
+  await postfach.freigeben(imChat[0].nr);
+  await warteBis(() => status(laufId) === "bereit");
+  assert.deepEqual(gruende, [], "ausgeführt, nicht abgelehnt");
+  assert.equal(postfach.anzahlOffen(), 0);
+  assert.equal(geplant.laeufe(id)[0].stand, "fertig");
 });

@@ -200,6 +200,10 @@ export function oeffneDatenbank(datenOrdner: string): Datenbank {
   ergaenzeSpalte(db, "aufgaben", "eltern_aufgabe", "TEXT");
   // Chat in einem Projekt (seit 2026-12-10). Leer = normaler Chat. Unter-Chats gehören über eltern_aufgabe dazu.
   ergaenzeSpalte(db, "aufgaben", "projekt_id", "TEXT");
+  // Geplante Aufgaben: Tools, die der Agent in ihren Läufen nicht bekommt (JSON-Liste "server/tool", seit 2026-12-13)
+  ergaenzeSpalte(db, "geplante_aufgaben", "gesperrte_tools", "TEXT NOT NULL DEFAULT '[]'");
+  // Hat David die Ausgabe des Laufs gesehen? Läufe von vorher gelten als gesehen; neue legt vermerkeLauf mit 0 an.
+  ergaenzeSpalte(db, "geplante_laeufe", "gesehen", "INTEGER NOT NULL DEFAULT 1");
 
   return db;
 }

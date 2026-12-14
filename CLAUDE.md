@@ -90,8 +90,10 @@ Zeitplan (einmalig, Uhrzeit an Wochentagen, Intervall); nur solange die App läu
 Lauf ist ein eigener Chat (Herkunft `geplant`), der nicht bei den Chats steht, nur auf der Seite „Geplante
 Aufgaben“ (Liste links, Feed der Ausgaben rechts, „Öffnen“ zum Weiterschreiben). Freigaben warten im
 Postfach, Ablehnen lässt den Agenten weitermachen (`server/geplant/`, Zeitsteuerung jetzt
-`server/zeitsteuerung/`). Vorschläge V-64 bis V-75, Frage G1. Stand und Abnahme in
-[docs/16-geplante-aufgaben.md](docs/16-geplante-aufgaben.md).
+`server/zeitsteuerung/`). Vorschläge V-64 bis V-75, Frage G1. **Am Abend umgebaut (E-153 bis E-155)**: Seite ohne Seitenleiste, mittig alle Aufgaben
+mit rotem Punkt und Zähler neuer Ausgaben (auch in der Navigation), Klick zeigt alle Läufe; Freigaben im Chat des Laufs oder
+im Postfach; **Tools je Aufgabe wegnehmen** (gelten im Lauf wie „verbieten“, `gesperrt` im Tool-Gateway). Vorschläge V-110
+bis V-114 offen. Stand und Abnahme in [docs/16-geplante-aufgaben.md](docs/16-geplante-aufgaben.md).
 **MCP-Server in `mcp.json` (2026-12-13, E-139)**: eigene Server stehen in `daten/mcp.json` im Format von
 GitHub Copilot (`"servers": { … }`), Editor auf der Seite MCP-Server; nicht mehr in der Datenbank (Tabelle
 `mcp_server` wird beim ersten Start übernommen und gelöscht). ADT bleibt eingebaut, Tools nur im Speicher

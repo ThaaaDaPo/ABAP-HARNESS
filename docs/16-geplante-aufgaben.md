@@ -3,6 +3,8 @@
 Status: **gebaut am 2026-12-13, hier in der Simulation mit Chrome durchgeklickt. Die Abnahme am
 Firmenrechner steht aus – die Checkliste steht unten.**
 Grundlage: Auftrag David vom 2026-12-13, Entscheidungen E-132 bis E-138, Vorschläge V-64 bis V-75.
+**Am Abend umgebaut (E-153 bis E-155, V-110 bis V-114)**: Seite ohne Seitenleiste mit Zähler neuer Ausgaben,
+Freigabe im Chat des Laufs oder im Postfach, Tools je Aufgabe wegnehmen.
 
 ## Wozu
 
@@ -18,27 +20,36 @@ nachgeholt** (E-132, wie E-70).
 
 ## Bedienung
 
-- **Navigation → Geplante Aufgaben** (nach Workflows). Links steht **Neue Aufgabe** mit der Liste darunter: Name,
-  Zeitplan oder „pausiert“. Ein Kreisel zeigt einen laufenden Lauf, ein roter Punkt einen, der auf dich wartet. „!“
-  heißt, es gibt einen Hinweis (z. B. „ausgelassen“). Rechts steht die gewählte Aufgabe (E-137).
-- **Neue Aufgabe / Bearbeiten**: Name, Prompt, Agent (ohne Sprachassistent), Projekt (optional), Modell
-  mit Thinking Effort und Context Window, Zeitplan, „Aktiv“. Aufklappbar steht dort, **was der Agent
+- **Navigation → Geplante Aufgaben** (nach Workflows). Keine Seitenleiste (E-153): **mittig alle Aufgaben** untereinander,
+  oben rechts **Neue Aufgabe**. Je Zeile Name, Zeitplan oder „pausiert“, Agent und nächster Lauf. Rechts in der Zeile: ein
+  Kreisel (ein Lauf arbeitet), „wartet auf dich“ (Freigabe oder Rückfrage offen), ein Fehlerpunkt (letzter Lauf
+  fehlgeschlagen), „!“ (Hinweis, z. B. „ausgelassen“) und der **rote Punkt mit Zähler**: so viele beendete Läufe hast du
+  noch nicht angesehen (V-110). Dieselbe Zahl steht rot in der Navigation (V-112).
+- Ein Klick auf eine Aufgabe zeigt sie mit **allen ihren Läufen**; „Alle geplanten Aufgaben“ führt zurück. Sobald die
+  Läufe da sind, gelten die beendeten als angesehen; auf der offenen Seite bleiben sie mit **„neu“** markiert (V-111).
+- **Neue Aufgabe / Bearbeiten**: Name, Prompt, Agent (ohne Sprachassistent), Projekt (optional), **Tools in dieser
+  Aufgabe**, Modell mit Thinking Effort und Context Window, Zeitplan, „Aktiv“. Aufklappbar steht dort, **was der Agent
   zusätzlich bekommt** (der Hinweis unten, E-114). Anlegen geht nur hier, nicht im Chat (E-134).
+- **Tools in dieser Aufgabe** (E-155): je MCP-Server des Agenten seine Tools mit Haken und seiner Regel. Abgewählte Tools
+  bekommt der Agent in den Läufen nicht – sie gelten wie „verbieten“, gleich welche Regel er hat. „Nur lesende“ lässt nur
+  Tools an, die laut Server nichts ändern (z. B. beim Outlook-MCP alle Lese-Tools), „Alle“ macht alles wieder an. Beim
+  Agenten verbotene Tools stehen ausgegraut da. Ein anderer Agent leert die Auswahl (V-113).
 - **Zeitplan** (E-136):
   - **Einmalig** mit Datum und Uhrzeit. Nach dem Lauf ist die Aufgabe pausiert (V-68).
   - **Uhrzeit** an gewählten Wochentagen.
   - **Intervall**, alle 1 bis 10 080 Minuten. Der erste Lauf kommt einen vollen Abstand nach dem Start
     der App bzw. nach dem Speichern. Ändert sich der Abstand, zählt er neu.
 - **Übersicht der Aufgabe**: oben die Knöpfe **Jetzt ausführen** (gesperrt, solange ein Lauf arbeitet oder wartet),
-  **Bearbeiten**, **Pausieren/Aktivieren** und **Löschen**. Darunter stehen Zeitplan, nächster Lauf, Agent, Projekt und
-  der letzte Lauf, dann der Prompt (aufklappbar).
-- **Ausgaben** (E-137): ein Feed, der neueste Lauf oben. Jede Karte zeigt Zeit, Stand („läuft“,
-  „wartet auf dich“, „fertig“, „fehlgeschlagen“, „abgebrochen“), ob er von Hand gestartet wurde, und den
+  **Bearbeiten**, **Pausieren/Aktivieren** und **Löschen**. Darunter stehen Zeitplan, nächster Lauf, Agent, gesperrte
+  Tools, Projekt und der letzte Lauf, dann der Prompt (aufklappbar).
+- **Läufe** (E-137, E-153): der neueste oben. Jede Karte zeigt Zeit, Stand („läuft“,
+  „wartet auf dich“, „fertig“, „fehlgeschlagen“, „abgebrochen“), „neu“, ob er von Hand gestartet wurde, und den
   Verbrauch. Die **Antwort steht groß**, der **Ablauf ist aufklappbar** (Tool-Aufrufe wie im Chat). Wartet
-  ein Lauf, steht dort „Wartet auf deine Entscheidung im Postfach“ mit „Zum Postfach“. Dazu gibt es Kopieren
+  ein Lauf, stehen dort **„Im Chat freigeben“** und **„Zum Postfach“** (E-154). Dazu gibt es Kopieren
   und Löschen je Lauf. Es werden 30 Läufe geladen, „Ältere zeigen“ lädt weitere (V-74).
-- **Öffnen** zeigt den Lauf als Chat, in dem du **weiterschreiben** kannst, oben mit der Leiste „Zurück
-  zur Aufgabe“. Danach zeigt die Karte die letzte Antwort mit dem Vermerk, dass weitergeschrieben wurde (V-65).
+- **Öffnen** zeigt den Lauf als Chat, in dem du **weiterschreiben** und **freigeben** kannst, oben mit der Leiste
+  „Zurück zur Aufgabe“, einem Link zum Postfach und den gesperrten Tools. Danach zeigt die Karte die letzte Antwort mit
+  dem Vermerk, dass weitergeschrieben wurde (V-65).
 - **Benachrichtigungen**: Wartet ein Lauf oder ist er fertig, fehlgeschlagen oder abgebrochen, kommt
   eine Windows-Benachrichtigung (wie bei Workflows, unten links einschalten). Ein Klick öffnet den Lauf.
 
@@ -50,7 +61,8 @@ Die Chats der Läufe stehen **nicht** in der Seitenleiste bei den Chats, auch ni
 Bei einem geplanten Lauf ist David nicht dabei. Deshalb landen Freigaben und Rückfragen im **Postfach**,
 nicht im Chat. Der Agent wartet im Tool-Aufruf (E-54), bis David im Postfach entscheidet. Die Karte im Postfach
 nennt den Lauf („Chat: Name · Zeit“), und ein Klick darauf öffnet ihn auf der Seite der geplanten Aufgabe.
-Öffnet David den Lauf als Chat, sieht er die Freigabe auch dort und kann sie dort erledigen (V-70).
+Öffnet David den Lauf als Chat („Im Chat freigeben“ an der Karte), stehen Freigaben und Rückfragen dort wie in jedem
+Chat, und er kann sie dort erledigen (E-154). Wo er entscheidet, ist gleich: Postfach und Chat zeigen denselben Eintrag.
 
 **Ablehnen** beendet den Lauf nicht: Der Agent erfährt die Ablehnung und **macht ohne diesen Schritt
 weiter** (E-138, wie bei Workflows). Im Postfach heißen die Knöpfe deshalb „Ablehnen“ und „Nicht
@@ -68,10 +80,14 @@ Mit dem Prompt geht dieser Hinweis mit (V-66). Er steht im Lauf unter der ersten
 > und suche keinen anderen Weg dafür. Antworte zum Schluss mit dem vollständigen Ergebnis – es steht in
 > der Übersicht der Aufgabe.
 
-Sonst arbeitet der Agent wie in einem Chat: mit seinen Tools, Skills und Regeln, und dem **Modell der Aufgabe**
+Sonst arbeitet der Agent wie in einem Chat: mit seinen Tools (ohne die der Aufgabe weggenommenen), Skills und Regeln, und dem **Modell der Aufgabe**
 (wie die Wahl im Chat, E-115; V-71). Ist ein Projekt gewählt, bekommt er den Projektkontext und die
 Projekt-Werkzeuge (V-69). Darf er beauftragen, beauftragt er auch im Lauf (V-72). Die Beauftragten hängen
-dann als Unter-Chats am Lauf.
+dann als Unter-Chats am Lauf; für sie gelten ihre eigenen Tools, die Sperre der Aufgabe nicht.
+
+Zu **gesperrten Tools** bekommt der Agent keinen Text (V-114): Copilot bietet sie ihm gar nicht erst an
+(`excludedTools`, wie bei „verbieten“). Ruft er eines doch auf, lehnt das Tool-Gateway ab mit „Das Tool … ist in dieser
+Aufgabe gesperrt. Suche keinen anderen Weg dafür.“
 
 ## Was die App von sich aus tut
 
@@ -89,15 +105,16 @@ dann als Unter-Chats am Lauf.
 
 | Datei | Aufgabe |
 |---|---|
-| [gemeinsam/geplant.ts](../gemeinsam/geplant.ts) | Typen (Aufgabe, Zeitplan mit „einmalig“, Lauf), Hinweis an den Agenten |
-| [server/datenbank/geplante-aufgaben.ts](../server/datenbank/geplante-aufgaben.ts) | Tabellen `geplante_aufgaben` und `geplante_laeufe` (welche Aufgabe gehört zu welchem Lauf) |
-| [server/geplant/geplant-dienst.ts](../server/geplant/geplant-dienst.ts) | Anlegen, Prüfen, Ausführen, Zeitsteuerung, Ergänzung des Chat-Dienstes (`vorNachricht`, `statusGeaendert`) |
+| [gemeinsam/geplant.ts](../gemeinsam/geplant.ts) | Typen (Aufgabe mit gesperrten Tools und Zahl neuer Ausgaben, Zeitplan mit „einmalig“, Lauf), Hinweis an den Agenten |
+| [server/datenbank/geplante-aufgaben.ts](../server/datenbank/geplante-aufgaben.ts) | Tabellen `geplante_aufgaben` (mit `gesperrte_tools`) und `geplante_laeufe` (welche Aufgabe gehört zu welchem Lauf, `gesehen`) |
+| [server/geplant/geplant-dienst.ts](../server/geplant/geplant-dienst.ts) | Anlegen, Prüfen, Ausführen, Zeitsteuerung, Gesehen, Ergänzung des Chat-Dienstes (`vorNachricht`, `statusGeaendert`, `gesperrteTools`) |
+| [server/gateway/gateway.ts](../server/gateway/gateway.ts) | `gesperrt` im Kontext: weggenommene Tools gelten wie „verbieten“ |
 | [server/geplant/lauf-auswertung.ts](../server/geplant/lauf-auswertung.ts) | Stand und Ergebnis eines Laufs aus seinem Verlauf, ohne eigenes Protokoll |
 | [server/zeitsteuerung/zeitsteuerung.ts](../server/zeitsteuerung/zeitsteuerung.ts) | Zeitpläne für Workflows und geplante Aufgaben (vorher unter `server/workflows/`, V-64) |
 | [server/http/routen-geplant.ts](../server/http/routen-geplant.ts) | `/api/geplant` |
 | [server/postfach/postfach-dienst.ts](../server/postfach/postfach-dienst.ts), [server/datenbank/postfach.ts](../server/datenbank/postfach.ts) | Läufe gehören ins Postfach, Ablehnen lässt den Agenten weitermachen |
-| [oberflaeche/seiten/GeplantSeite.tsx](../oberflaeche/seiten/GeplantSeite.tsx) | die Seite: Liste, Übersicht, Feed |
-| [oberflaeche/komponenten/geplant/](../oberflaeche/komponenten/geplant/) | Formular, Karte je Lauf, Lauf als Chat, Texte |
+| [oberflaeche/seiten/GeplantSeite.tsx](../oberflaeche/seiten/GeplantSeite.tsx) | die Seite: wählt zwischen Liste, Aufgabe, Formular und Lauf |
+| [oberflaeche/komponenten/geplant/](../oberflaeche/komponenten/geplant/) | `AufgabenListe` (mittig, Zähler), `AufgabeUebersicht` (Aufgabe mit Läufen), `GeplantFormular` mit `ToolSperre`, `LaufKarte`, Lauf als Chat, Texte |
 | [oberflaeche/komponenten/ZeitplanFelder.tsx](../oberflaeche/komponenten/ZeitplanFelder.tsx) | Zeitplan-Felder, auch im Start-Baustein der Workflows |
 
 Ein Lauf ist eine Aufgabe mit der Herkunft `geplant`. So bekommt er alles vom Chat geschenkt: Warteschlange, Verlauf,
@@ -105,7 +122,12 @@ Verbrauch, Fortsetzen nach Neustart, Arbeitsordner und Unter-Chats.
 
 ## Getestet hier
 
-- `npm run typpruefung`, `npm test` (173 Tests). 8 davon stehen in [geplant.test.ts](../server/geplant/geplant.test.ts): Prüfen
+- Nach dem Umbau am Abend: `npm run typpruefung`, `npm test` (220 Tests), Bau der Oberfläche mit Vite. Drei Tests sind
+  neu: gesperrtes Tool im Lauf abgelehnt ohne Freigabe und nicht angeboten, im normalen Chat gilt die Regel des Agenten;
+  neue Ausgaben zählen nur beendete Läufe bis zum Ansehen; Freigabe im Chat des Laufs (derselbe Eintrag wie im Postfach)
+  lässt den Agenten das Tool ausführen. **Die neue Seite ist hier nicht im Browser angesehen worden** – bitte bei der
+  Abnahme (Punkte 11–14) besonders darauf achten.
+- Davor: `npm run typpruefung`, `npm test` (173 Tests). 8 davon stehen in [geplant.test.ts](../server/geplant/geplant.test.ts): Prüfen
   beim Anlegen; Lauf außerhalb der Chat-Liste, mit dem Modell der Aufgabe und dem sichtbar mitgeschickten Hinweis;
   Weiterschreiben; Freigabe im Postfach und Ablehnen, wobei der Agent reagiert; Meldungen bleiben offen;
   „einmalig“ pausiert nach dem Lauf, und ein wartender Lauf lässt den nächsten aus, mit Hinweis; Löschen;
@@ -142,3 +164,13 @@ beantwortet“ lautet: Das ist das Drehbuch, kein Fehler.
    gestartet? War die App aus: kein Nachholen?
 9. Aufgabe im Projekt → kennt der Lauf das Projekt („mitgeschickt: Projektkontext“)?
 10. Einen Lauf löschen, dann die ganze Aufgabe löschen → weg, samt Arbeitsordnern?
+11. **Seite ohne Leiste** (E-153): Stehen alle Aufgaben mittig untereinander? Foto. Nach einem fertigen Lauf: roter Punkt
+    mit „1“ an der Aufgabe und rot „1“ in der Navigation? Aufgabe anklicken → alle Läufe, der neue mit „neu“; zurück →
+    Punkt und Zahl in der Navigation weg?
+12. **Freigabe im Chat** (E-154): Aufgabe mit Freigabe (wie Punkt 5) → Karte zeigt „Im Chat freigeben“ und „Zum Postfach“?
+    „Im Chat freigeben“ → Freigabe-Karte im Chat, **Freigeben** → der Agent macht weiter, der Eintrag im Postfach ist erledigt?
+13. **Tools wegnehmen** (E-155): Aufgabe mit dem Mail-Agenten (Outlook-MCP), unter „Tools in dieser Aufgabe“ **Nur lesende**
+    → `mail_senden`, `entwurf_erstellen` usw. ohne Haken? Prompt „Schreib mir eine Mail mit der Zusammenfassung“ → der Agent
+    sendet nicht, im Ablauf kein `outlook-mail_senden` (bzw. abgelehnt „in dieser Aufgabe gesperrt“), keine Freigabe im
+    Postfach? Übersicht und Leiste im Lauf nennen die gesperrten Tools?
+14. Derselbe Agent im **normalen Chat** → `mail_senden` geht dort wie gewohnt mit Freigabe?
