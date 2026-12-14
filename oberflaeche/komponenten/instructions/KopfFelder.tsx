@@ -1,4 +1,4 @@
-// Der Kopf (Frontmatter) als Formular: je Feld eine Eingabe mit Hinweis, was hineingehört. Was der Editor
+// Der Kopf (Frontmatter) als Formular: je Feld eine Eingabe, was hineingehört steht im Tooltip. Was der Editor
 // nicht als Feld kennt (z. B. metadata:), steht aufklappbar als Text darunter und bleibt erhalten.
 import { useEffect, useState } from "react";
 import { kopfMit, kopfOhne, leseKopfWerte, setzeKopfWert } from "../../../gemeinsam/markdown/kopf.ts";
@@ -42,11 +42,10 @@ export function KopfFelder({ innen, felder, aendere, ordnerName }: Eigenschaften
     if (feld.schluessel === "name" && wert && !standardName.test(wert)) warnungen.push("Nach dem Standard nur a–z, 0–9 und einzelne Bindestriche.");
     if (zuLang) warnungen.push(`Länger als ${feld.max} Zeichen.`);
     return (
-      <label key={feld.schluessel} className="kopf-feld">
+      <label key={feld.schluessel} className="kopf-feld" title={`${feld.schluessel}: ${feld.hinweis}`}>
         <span className="kopf-feld-titel">
           {feld.titel}
           {feld.pflicht && <span className="pflicht">*</span>}
-          <code>{feld.schluessel}</code>
           {feld.max !== undefined && (
             <span className={`zeichen-zaehler${zuLang ? " zu-lang" : ""}`}>
               {wert.length} / {feld.max}
@@ -60,7 +59,6 @@ export function KopfFelder({ innen, felder, aendere, ordnerName }: Eigenschaften
         ) : (
           <input value={wert} onChange={(e) => setze(feld, e.target.value)} placeholder={feld.platzhalter} />
         )}
-        <span className="hinweis">{feld.hinweis}</span>
         {warnungen.map((w) => (
           <span key={w} className="kopf-warnung">
             {w}
@@ -81,13 +79,14 @@ export function KopfFelder({ innen, felder, aendere, ordnerName }: Eigenschaften
       {sichtbar.map(eingabe)}
       {optional.length > 0 && (
         <details className="kopf-weitere" open={optionalOffen}>
-          <summary>Optionale Felder: {optional.map((f) => f.titel).join(", ")}</summary>
+          <summary>Weitere Felder</summary>
           <div className="kopf-felder">{optional.map(eingabe)}</div>
         </details>
       )}
       <details className="kopf-weitere">
-        <summary>Weitere Angaben im Kopf{uebrige ? ` (${uebrige.split("\n").filter((z) => /^\S/.test(z)).length})` : ""}</summary>
-        <span className="hinweis">Alles, was oben kein eigenes Feld hat – als YAML, z. B. metadata: mit eingerückten Zeilen darunter.</span>
+        <summary title="Alles ohne eigenes Feld, als YAML – z. B. metadata: mit eingerückten Zeilen">
+          Kopf als YAML{uebrige ? ` (${uebrige.split("\n").filter((z) => /^\S/.test(z)).length})` : ""}
+        </summary>
         <textarea
           className="code"
           value={weitere}

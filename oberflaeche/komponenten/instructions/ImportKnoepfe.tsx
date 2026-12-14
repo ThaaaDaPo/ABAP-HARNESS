@@ -1,10 +1,11 @@
-// Import: eine Datei (.md = Instruction, .zip/.skill = Skill) oder einen ganzen Skill-Ordner wählen.
+// Import: eine Datei (.md = Instruction, .zip/.skill = Skill) oder einen ganzen Skill-Ordner wählen – als
+// kleines Menü hinter dem Hochladen-Symbol.
 // Gibt es Instruction oder Skill schon, fragt die App: ersetzen oder unter anderem Namen importieren.
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import type { InstructionsUebersicht } from "../../../gemeinsam/typen.ts";
 import * as api from "../../api.ts";
 import { alsBase64 } from "../../dateien-lesen.ts";
-import { Zeichen } from "../Zeichen.tsx";
+import { MehrMenue } from "../MehrMenue.tsx";
 
 interface Eigenschaften {
   deaktiviert: boolean;
@@ -55,27 +56,17 @@ export function ImportKnoepfe({ deaktiviert, importiert, meldeFehler }: Eigensch
   };
 
   return (
-    <div className="knopfreihe import-knoepfe">
+    <>
       <input ref={datei} type="file" accept=".md,.zip,.skill" hidden onChange={auswahl} />
       <input ref={ordner} type="file" multiple hidden onChange={auswahl} />
-      <button
-        type="button"
-        className="knopf-klein"
-        onClick={() => datei.current?.click()}
-        disabled={deaktiviert || beschaeftigt}
-        title="Eine .md-Datei als Instruction oder einen Skill als .zip/.skill"
-      >
-        <Zeichen name="hochladen" groesse={12} /> Datei importieren
-      </button>
-      <button
-        type="button"
-        className="knopf-klein"
-        onClick={() => ordner.current?.click()}
-        disabled={deaktiviert || beschaeftigt}
-        title="Einen Skill-Ordner (mit SKILL.md) samt scripts/, references/, assets/"
-      >
-        <Zeichen name="ordner" groesse={12} /> Ordner importieren
-      </button>
-    </div>
+      <MehrMenue
+        zeichen="hochladen"
+        titel="Importieren"
+        eintraege={[
+          { titel: "Datei (.md, .zip, .skill)", zeichen: "datei", aktion: () => datei.current?.click(), deaktiviert: deaktiviert || beschaeftigt },
+          { titel: "Skill-Ordner", zeichen: "ordner", aktion: () => ordner.current?.click(), deaktiviert: deaktiviert || beschaeftigt },
+        ]}
+      />
+    </>
   );
 }

@@ -1,8 +1,8 @@
 // Markdown-Modus der Agenten-Seite: die Datei <id>.agent.md als Text, so wie sie im Ordner liegt (E-145).
 // Gespeichert wird der Text, wie er hier steht; der Server prüft ihn wie das Formular.
 import { useEffect, useState } from "react";
-import type { Agent } from "../../gemeinsam/typen.ts";
-import * as api from "../api.ts";
+import type { Agent } from "../../../gemeinsam/typen.ts";
+import * as api from "../../api.ts";
 
 interface Eigenschaften {
   agentId: string;
@@ -10,6 +10,12 @@ interface Eigenschaften {
   gespeichert: (agent: Agent) => void;
   meldeFehler: (text: string | null) => void;
 }
+
+/** Was in der Datei stehen kann – als Tooltip am Dateinamen statt als Text unter dem Editor */
+const formatHinweis =
+  "Format von GitHub Copilot (Eclipse, VS Code): name, description, model, tools (MCP-Server als server/*), darunter der Auftrag.\n" +
+  "Nur für diese App: denkaufwand, kontext, instructions, skills, workflows, beauftragt, max-auftraege, projekt-tools und regeln (z. B. adt/*: freigabe).\n" +
+  "Einträge unter tools ohne / (z. B. edit) haben hier keine Wirkung.";
 
 export function AgentMarkdown({ agentId, gespeichert, meldeFehler }: Eigenschaften) {
   const [geladen, setGeladen] = useState<string | null>(null);
@@ -47,6 +53,9 @@ export function AgentMarkdown({ agentId, gespeichert, meldeFehler }: Eigenschaft
   return (
     <div className="datei-bereich">
       <div className="editor-leiste">
+        <span className="datei-titel" title={formatHinweis}>
+          {agentId}.agent.md
+        </span>
         <span className="leiste-luecke" />
         {geaendert && <span className="ungespeichert">Ungespeichert</span>}
         <button type="button" className="knopf klein" onClick={() => setEntwurf(geladen)} disabled={!geaendert || beschaeftigt}>
@@ -68,13 +77,6 @@ export function AgentMarkdown({ agentId, gespeichert, meldeFehler }: Eigenschaft
         }}
         spellCheck={false}
       />
-      <p className="hinweis">
-        Format von GitHub Copilot (Eclipse, VS Code): <code>name</code>, <code>description</code>, <code>model</code>, <code>tools</code> (MCP-Server
-        als <code>server/*</code>), darunter der Auftrag. Nur für diese App: <code>denkaufwand</code>, <code>kontext</code>, <code>instructions</code>,{" "}
-        <code>skills</code>, <code>workflows</code>, <code>beauftragt</code>, <code>max-auftraege</code>, <code>projekt-tools</code> und{" "}
-        <code>regeln</code> (z. B. <code>adt/*: freigabe</code>). Einträge unter <code>tools</code> ohne <code>/</code> (z. B. <code>edit</code>)
-        haben hier keine Wirkung.
-      </p>
     </div>
   );
 }

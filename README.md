@@ -279,7 +279,8 @@ oberflaeche/            React-Oberfläche
   seiten/               ganze Seiten
   komponenten/          Bausteine der Seiten (chat/: Runden, Prozess, Fragedialog, Änderungen, Modell-Leiste,
                         Sprach-Panel; workflow/: Builder, Fläche, Panels je Baustein, Lauf-Ansicht;
-                        ablauf/: Ablauf-Baum für Lauf-Ansicht und Chat; instructions/: Editor, Dateibaum, Import)
+                        ablauf/: Ablauf-Baum für Lauf-Ansicht und Chat; instructions/: Editor, Dateibaum, Import;
+                        agent/: Agenten-Formular, Leiste „Hinzufügen“, Regeln je Tool, Markdown, Import)
   sprache/              Mikrofon, Wiedergabe und Gesprächslogik des Sprach-Panels
   stil.css              dunkles Design, alle Farben als Variablen oben
   live/                 Live-Ereignisse vom Server (eine gemeinsame Verbindung für alle Übersichts-Hinweise)

@@ -170,7 +170,7 @@ tut oder dem Modell mitschickt, steht deshalb in der Oberfläche:
 Technisch: neue Ereignisse `mitgeschickt` (Chat), `werkzeug`, `mitgeschickt`, `app_meldung` mit
 `details` (Sprache); `GET /api/sprache/agent` liefert das fest Eingebaute
 ([SprachDienst.agentInfo](../server/sprache/sprach-dienst.ts)), angezeigt von
-[SprachAgentFest.tsx](../oberflaeche/komponenten/SprachAgentFest.tsx). Die Werkzeug-Liste kommt aus
+[SprachAgentFest.tsx](../oberflaeche/komponenten/agent/SprachAgentFest.tsx). Die Werkzeug-Liste kommt aus
 derselben Funktion, die die Sitzung baut – sie kann nicht von der Wirklichkeit abweichen.
 
 ## Nachgebessert (2026-12-08, E-115, E-116)

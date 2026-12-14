@@ -63,7 +63,7 @@ Was den Vorgabewert hat, fehlt in der Datei. Schlüssel, die die App nicht kennt
 
 - **Exportieren** (oben beim Agenten) lädt die Datei so herunter, wie sie im Ordner liegt. In Eclipse gehört sie
   nach `.github/agents/` im Projekt.
-- **Agent importieren** (links unter „Neuer Agent“) nimmt eine `.agent.md`, auch eine ältere `.chatmode.md`. Die
+- **Agent importieren** (Hochladen-Symbol links oben neben „+“, seit E-156) nimmt eine `.agent.md`, auch eine ältere `.chatmode.md`. Die
   Kennung kommt aus dem Dateinamen. Gibt es den Agenten schon, fragt die App: ersetzen oder unter anderem Namen.
 - Beim Import bleibt nur, was die App kennt (E-147): Copilot-Werkzeuge wie `edit` und `search`, unbekannte Server
   und Tools, unbekannte Modelle, Instructions, Skills, Workflows und Agenten fallen weg. Die Seite zeigt, was
@@ -97,7 +97,7 @@ geplante Aufgaben, Verbrauch, Workflow-Dateien, laufende Workflows und „Darf b
 - `server/agenten/agenten-austausch.ts`: Import und Export
 - `server/agenten/aus-datenbank.ts`: einmalige Übernahme
 - `gemeinsam/markdown/kopf-listen.ts`: Listen und Zuordnungen im Kopf
-- `oberflaeche/komponenten/AgentMarkdown.tsx`, `AgentImport.tsx`
+- `oberflaeche/komponenten/agent/AgentMarkdown.tsx`, `AgentImport.tsx`
 - Tests: `server/agenten/agent-datei.test.ts`, Übernahme in `server/datenbank/datenbank.test.ts`
 
 ## Abnahme am Firmenrechner

@@ -1,9 +1,9 @@
 // Import eines Agenten: eine *.agent.md aus Eclipse, VS Code oder dieser App (E-145).
 // Gibt es ihn schon, fragt die App: ersetzen oder unter anderem Namen importieren.
 import { useRef, useState, type ChangeEvent } from "react";
-import * as api from "../api.ts";
-import { alsBase64 } from "../dateien-lesen.ts";
-import { Zeichen } from "./Zeichen.tsx";
+import * as api from "../../api.ts";
+import { alsBase64 } from "../../dateien-lesen.ts";
+import { Zeichen } from "../Zeichen.tsx";
 
 interface Eigenschaften {
   deaktiviert: boolean;
@@ -51,12 +51,12 @@ export function AgentImport({ deaktiviert, importiert, meldeFehler }: Eigenschaf
       <input ref={eingabe} type="file" accept=".md" hidden onChange={auswahl} />
       <button
         type="button"
-        className="knopf-klein"
+        className="knopf-symbol gross"
         onClick={() => eingabe.current?.click()}
         disabled={deaktiviert || beschaeftigt}
-        title="Eine .agent.md aus Eclipse, VS Code oder dieser App"
+        title="Agent importieren (.agent.md aus Eclipse, VS Code oder dieser App)"
       >
-        <Zeichen name="hochladen" groesse={12} /> Agent importieren
+        <Zeichen name="hochladen" groesse={16} />
       </button>
     </>
   );

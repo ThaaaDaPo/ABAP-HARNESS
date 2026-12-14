@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { skriptServer } from "../../../gemeinsam/skills.ts";
 import type { Agent, ServerRegeln } from "../../../gemeinsam/typen.ts";
 import * as api from "../../api.ts";
-import { regelTexte } from "../ToolRegeln.tsx";
+import { regelTexte } from "../agent/regeln.ts";
 
 interface Eigenschaften {
   agent: Agent | undefined;

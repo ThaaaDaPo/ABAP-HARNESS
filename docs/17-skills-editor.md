@@ -40,8 +40,8 @@ Davids Frage. Die Antwort, die auch den Bausteinen des Editors zugrunde liegt:
 
 ## Bedienung
 
-**Navigation → Instructions & Skills.** Links stehen **Neue Instruction**, **Neuer Skill**, **Datei importieren**
-und **Ordner importieren**, darunter die Liste. Rechts steht die gewählte Instruction oder der gewählte Skill,
+**Navigation → Instructions & Skills.** Links steht die Liste; „+“ neben „Instructions“ bzw. „Skills“ legt neu an,
+das Hochladen-Symbol oben öffnet **Importieren** (Datei oder Skill-Ordner) – so seit E-156. Rechts steht die gewählte Instruction oder der gewählte Skill,
 oben mit **Exportieren**, **Umbenennen** und **Löschen**.
 
 ### Zwei Modi (E-140)
@@ -148,7 +148,7 @@ Arbeitsordners ändern oder ins Netz gehen. Das lässt sich nicht abriegeln. Des
 | [server/http/routen-instructions.ts](../server/http/routen-instructions.ts) | `/api/instructions/skill/…`, `/export`, `/import` |
 | [oberflaeche/seiten/InstructionsSeite.tsx](../oberflaeche/seiten/InstructionsSeite.tsx) | die Seite: Liste, Modi, Speichern |
 | [oberflaeche/komponenten/instructions/](../oberflaeche/komponenten/instructions/) | Editor (Kopf-Felder, Abschnitts-Karten, Werkzeugleiste), Vorlagen, Dateibaum, Import |
-| [oberflaeche/komponenten/AgentRegeln.tsx](../oberflaeche/komponenten/AgentRegeln.tsx) | Regel „Skripte aus Skills“ auf der Agenten-Seite |
+| [oberflaeche/komponenten/agent/AgentFormular.tsx](../oberflaeche/komponenten/agent/AgentFormular.tsx) | Regel „Skripte aus Skills“ auf der Agenten-Seite (Bereich Skills) |
 
 ## Getestet hier
 

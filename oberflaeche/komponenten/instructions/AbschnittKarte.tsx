@@ -1,6 +1,6 @@
 // Ein Abschnitt im Editor: gelesen als fertiges Markdown, ein Klick öffnet ihn zum Schreiben – Titel,
 // Ebene und Text mit Werkzeugleiste. Jede Änderung geht sofort in die Datei (den Entwurf); gespeichert
-// wird oben mit „Speichern“.
+// wird oben mit „Speichern“. Was in den Abschnitt gehört (Vorlage), steht als Platzhalter im leeren Feld.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { sichtbarerText, type Abschnitt } from "../../../gemeinsam/markdown/abschnitte.ts";
 import { Markdown } from "../Markdown.tsx";
@@ -60,7 +60,7 @@ export function AbschnittKarte({ abschnitt, hinweis, bearbeiten, setzeBearbeiten
     <section ref={karte} className={`abschnitt-karte${bearbeiten ? " bearbeiten" : ""}${einleitung ? " einleitung" : ""}`}>
       <header className="abschnitt-kopf">
         {einleitung ? (
-          <span className="abschnitt-titel leise">Einleitung (vor dem ersten Abschnitt)</span>
+          <span className="abschnitt-titel leise">Einleitung</span>
         ) : bearbeiten ? (
           <>
             <select
@@ -117,8 +117,6 @@ export function AbschnittKarte({ abschnitt, hinweis, bearbeiten, setzeBearbeiten
         </div>
       </header>
 
-      {hinweis && bearbeiten && <p className="abschnitt-hinweis">{hinweis}</p>}
-
       {bearbeiten ? (
         <>
           <Werkzeugleiste feld={feld} aendere={setzeText} />
@@ -131,18 +129,17 @@ export function AbschnittKarte({ abschnitt, hinweis, bearbeiten, setzeBearbeiten
               if (e.key === "Escape") setzeBearbeiten(false);
             }}
             spellCheck
-            placeholder="Text in Markdown – die Knöpfe oben helfen beim Formatieren."
+            placeholder={hinweis ?? "Text in Markdown"}
           />
           <div className="knopfreihe">
             <button type="button" className="knopf klein" onClick={() => setzeBearbeiten(false)}>
               <Zeichen name="haken" groesse={13} /> Fertig
             </button>
-            <span className="hinweis">Esc schließt; gespeichert wird oben.</span>
           </div>
         </>
       ) : (
         <div className="abschnitt-inhalt" onClick={() => setzeBearbeiten(true)} title="Klicken zum Bearbeiten">
-          {inhalt ? <Markdown text={inhalt} /> : <span className="leer">{hinweis ?? "Leer – klicken zum Schreiben."}</span>}
+          {inhalt ? <Markdown text={inhalt} /> : <span className="leer">{hinweis ?? "Leer"}</span>}
         </div>
       )}
     </section>

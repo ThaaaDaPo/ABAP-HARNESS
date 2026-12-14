@@ -133,7 +133,7 @@ der Link ein Hinweis für David – den Inhalt dann als Datei hochladen oder in 
 | [server/http/routen-projekte.ts](../server/http/routen-projekte.ts) | `/api/projekte` |
 | [oberflaeche/komponenten/ProjektListe.tsx](../oberflaeche/komponenten/ProjektListe.tsx) | Projekte in der Seitenleiste |
 | [oberflaeche/seiten/ProjektSeite.tsx](../oberflaeche/seiten/ProjektSeite.tsx), [komponenten/projekt/](../oberflaeche/komponenten/projekt/) | Projektseite, neues Projekt, Datei-Ansicht |
-| [oberflaeche/komponenten/ProjektWerkzeugWahl.tsx](../oberflaeche/komponenten/ProjektWerkzeugWahl.tsx) | Haken auf der Agenten-Seite |
+| [oberflaeche/komponenten/agent/AgentFormular.tsx](../oberflaeche/komponenten/agent/AgentFormular.tsx) | Projekt-Werkzeuge auf der Agenten-Seite (Leiste rechts, seit E-156) |
 
 Nebenbei korrigiert: Lange Beschreibungen unter Haken (z. B. bei Workflows auf der Agenten-Seite) liefen
 über den rechten Rand hinaus, weil `.haken` nicht umbricht und Fieldsets mit dem Inhalt wachsen.

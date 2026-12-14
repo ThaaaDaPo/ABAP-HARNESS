@@ -1,4 +1,5 @@
-// Instructions & Skills: links alles aus dem Instructions-Ordner (mit Import), rechts die gewählte Datei.
+// Instructions & Skills: links alles aus dem Instructions-Ordner (mit Import und „+“ je Gruppe), rechts die
+// gewählte Datei mit Speichern und einem Menü für Exportieren, Umbenennen und Löschen.
 // Zwei Modi zum Schreiben: „Editor“ (Kopf als Formular, Abschnitte als Karten, Bausteine) und „Markdown“
 // (die Datei als Text). Gespeichert wird immer die .md-Datei – die Dateien bleiben die Wahrheit (E-30).
 // Bei Skills daneben der Dateibaum mit scripts/, references/ und assets/. Zugeordnet wird auf der Agenten-Seite.
@@ -10,6 +11,7 @@ import { DokumentEditor } from "../komponenten/instructions/DokumentEditor.tsx";
 import { ImportKnoepfe } from "../komponenten/instructions/ImportKnoepfe.tsx";
 import { SkillDateien } from "../komponenten/instructions/SkillDateien.tsx";
 import type { DateiArt } from "../komponenten/instructions/vorlagen.ts";
+import { MehrMenue } from "../komponenten/MehrMenue.tsx";
 import { Zeichen } from "../komponenten/Zeichen.tsx";
 
 type Auswahl = { art: "instruction"; pfad: string } | { art: "skill"; pfad: string; datei: string };
@@ -168,46 +170,19 @@ export function InstructionsSeite() {
     });
   }
 
+  const name = skill ? skill.name : (auswahl?.pfad.split("/").pop()?.replace(/\.instructions\.md$/, "") ?? "");
+
   const editorBereich = auswahl && (
     <div className="datei-bereich">
-      <div className="editor-leiste">
-        <span className="datei-titel" title={datei}>
-          {datei.split("/").pop()}
-        </span>
-        {istMarkdown && geladen?.text != null && (
-          <div className="modus-umschalter" role="tablist" aria-label="Ansicht">
-            <button type="button" role="tab" aria-selected={modus === "editor"} className={modus === "editor" ? "aktiv" : ""} onClick={() => setModus("editor")}>
-              Editor
-            </button>
-            <button type="button" role="tab" aria-selected={modus === "markdown"} className={modus === "markdown" ? "aktiv" : ""} onClick={() => setModus("markdown")}>
-              Markdown
-            </button>
-          </div>
-        )}
-        <span className="leiste-luecke" />
-        {geaendert && <span className="ungespeichert">Ungespeichert</span>}
-        {geladen?.text != null && (
-          <>
-            <button type="button" className="knopf klein" onClick={() => geladen && setEntwurf(geladen.text ?? "")} disabled={!geaendert || beschaeftigt}>
-              Verwerfen
-            </button>
-            <button type="button" className="knopf klein haupt" onClick={speichere} disabled={!geaendert || beschaeftigt} title="Speichern (Strg+S)">
-              Speichern
-            </button>
-          </>
-        )}
-      </div>
+      {skill && datei !== "SKILL.md" && <div className="datei-pfad">{datei}</div>}
 
       {!geladen && <p className="leer">Lädt …</p>}
 
       {geladen && geladen.text === null && auswahl.art === "skill" && (
         <div className="binaer-datei">
-          <p className="hinweis">
-            Keine Textdatei ({groessenText(geladen.groesse)}) – sie lässt sich hier nicht bearbeiten, nur herunterladen, ersetzen (hochladen) oder löschen.
-          </p>
           {istBild(datei) && <img className="bild-vorschau" src={api.skillDateiAdresse(auswahl.pfad, datei)} alt={datei} />}
-          <a className="knopf klein" href={api.skillDateiAdresse(auswahl.pfad, datei)} download>
-            <Zeichen name="herunterladen" groesse={13} /> Herunterladen
+          <a className="knopf klein" href={api.skillDateiAdresse(auswahl.pfad, datei)} download title="Keine Textdatei – nur herunterladen, ersetzen oder löschen">
+            <Zeichen name="herunterladen" groesse={13} /> Herunterladen ({groessenText(geladen.groesse)})
           </a>
         </div>
       )}
@@ -225,38 +200,38 @@ export function InstructionsSeite() {
         ) : (
           <textarea className="editor" value={entwurf} onChange={(e) => setEntwurf(e.target.value)} spellCheck={false} />
         ))}
-
-      {geladen?.text != null && <p className="hinweis">Gilt nach dem Speichern ab der nächsten Nachricht in jedem Chat eines zugeordneten Agenten.</p>}
     </div>
   );
+
+  const keinOrdner = !!uebersicht?.fehler || beschaeftigt;
 
   return (
     <div className="zweispaltig">
       <aside className="seiten-liste">
-        <div className="knopfreihe">
-          <button className="knopf haupt" onClick={() => legeAn("instruction")} disabled={!!uebersicht?.fehler || beschaeftigt}>
-            Neue Instruction
-          </button>
-          <button className="knopf" onClick={() => legeAn("skill")} disabled={!!uebersicht?.fehler || beschaeftigt}>
-            Neuer Skill
+        <div className="liste-kopf" title={uebersicht ? `Ordner: ${uebersicht.ordner} (einstellungen.json: instructionsOrdner)` : undefined}>
+          <span>Instructions & Skills</span>
+          <span className="leiste-luecke" />
+          <ImportKnoepfe
+            deaktiviert={!!uebersicht?.fehler}
+            meldeFehler={setFehler}
+            importiert={(neu, was, pfad) => {
+              setUebersicht(neu);
+              const ziel: Auswahl = was === "skill" ? { art: "skill", pfad, datei: "SKILL.md" } : { art: "instruction", pfad };
+              // Gleiche Auswahl (ersetzt): neu laden
+              if (JSON.stringify(ziel) === auswahlSchluessel) {
+                setAuswahl(null);
+                setTimeout(() => setAuswahl(ziel));
+              } else waehle(ziel);
+            }}
+          />
+        </div>
+
+        <div className="listen-titel mit-knopf">
+          Instructions
+          <button className="knopf-symbol" onClick={() => legeAn("instruction")} disabled={keinOrdner} title="Neue Instruction">
+            <Zeichen name="plus" groesse={14} />
           </button>
         </div>
-        <ImportKnoepfe
-          deaktiviert={!!uebersicht?.fehler}
-          meldeFehler={setFehler}
-          importiert={(neu, was, pfad) => {
-            setUebersicht(neu);
-            const ziel: Auswahl = was === "skill" ? { art: "skill", pfad, datei: "SKILL.md" } : { art: "instruction", pfad };
-            // Gleiche Auswahl (ersetzt): neu laden
-            if (JSON.stringify(ziel) === auswahlSchluessel) {
-              setAuswahl(null);
-              setTimeout(() => setAuswahl(ziel));
-            } else waehle(ziel);
-          }}
-        />
-
-        <div className="listen-titel">Instructions</div>
-        {uebersicht?.instructions.length === 0 && <p className="leer klein">Keine.</p>}
         {uebersicht?.instructions.map((i) => (
           <button
             key={i.pfad}
@@ -264,12 +239,17 @@ export function InstructionsSeite() {
             onClick={() => waehle({ art: "instruction", pfad: i.pfad })}
             title={i.beschreibung || i.pfad}
           >
+            <Zeichen name="datei" groesse={14} />
             <span className="chat-titel">{i.pfad.replace(/\.instructions\.md$/, "")}</span>
           </button>
         ))}
 
-        <div className="listen-titel">Skills</div>
-        {uebersicht?.skills.length === 0 && <p className="leer klein">Keine.</p>}
+        <div className="listen-titel mit-knopf">
+          Skills
+          <button className="knopf-symbol" onClick={() => legeAn("skill")} disabled={keinOrdner} title="Neuer Skill">
+            <Zeichen name="plus" groesse={14} />
+          </button>
+        </div>
         {[...(uebersicht?.skills ?? [])].sort((a, b) => a.name.localeCompare(b.name)).map((s) => (
           <button
             key={s.pfad}
@@ -277,53 +257,60 @@ export function InstructionsSeite() {
             onClick={() => waehle({ art: "skill", pfad: s.pfad, datei: "SKILL.md" })}
             title={s.beschreibung || s.pfad}
           >
+            <Zeichen name="denken" groesse={14} />
             <span className="chat-titel">{s.name}</span>
-            {s.dateien.length > 0 && <span className="listen-zahl">{s.dateien.filter((d) => !d.endsWith("/")).length}</span>}
           </button>
         ))}
-
-        {uebersicht && (
-          <p className="hinweis ordner-hinweis">
-            Ordner: <code>{uebersicht.ordner}</code> (einstellungen.json: <code>instructionsOrdner</code>)
-          </p>
-        )}
       </aside>
 
-      <section className="detail instructions-detail">
+      <section className="agent-seite">
+        {auswahl ? (
+          <header className="seiten-kopf">
+            <div className="seiten-kopf-titel">
+              <h2>{name}</h2>
+              <span className="seiten-kopf-zeile" title={auswahl.art === "skill" ? `${auswahl.pfad}/` : auswahl.pfad}>
+                {zugeordnet.length > 0 ? `Benutzt von ${zugeordnet.join(", ")}` : "Von keinem Agenten benutzt"}
+              </span>
+            </div>
+            {istMarkdown && geladen?.text != null && (
+              <div className="modus-umschalter" role="tablist" aria-label="Ansicht">
+                <button type="button" role="tab" aria-selected={modus === "editor"} className={modus === "editor" ? "aktiv" : ""} onClick={() => setModus("editor")}>
+                  Editor
+                </button>
+                <button type="button" role="tab" aria-selected={modus === "markdown"} className={modus === "markdown" ? "aktiv" : ""} onClick={() => setModus("markdown")}>
+                  Markdown
+                </button>
+              </div>
+            )}
+            {geaendert && (
+              <button type="button" className="knopf leise" onClick={() => geladen && setEntwurf(geladen.text ?? "")} disabled={beschaeftigt}>
+                Verwerfen
+              </button>
+            )}
+            {geladen?.text != null && (
+              <button type="button" className="knopf haupt" onClick={speichere} disabled={!geaendert || beschaeftigt} title="Speichern (Strg+S) – gilt ab der nächsten Nachricht">
+                Speichern
+              </button>
+            )}
+            <MehrMenue
+              eintraege={[
+                {
+                  titel: auswahl.art === "skill" ? "Exportieren (ZIP)" : "Exportieren",
+                  zeichen: "herunterladen",
+                  herunterladen: api.exportAdresse(auswahl.art, auswahl.pfad),
+                },
+                { titel: "Umbenennen", zeichen: "stift", aktion: benenneUm, deaktiviert: beschaeftigt },
+                { titel: "Löschen", zeichen: "papierkorb", aktion: loesche, gefaehrlich: true, deaktiviert: beschaeftigt },
+              ]}
+            />
+          </header>
+        ) : null}
         {uebersicht?.fehler && <div className="fehlerleiste">{uebersicht.fehler}</div>}
         {fehler && <div className="fehlerleiste">{fehler}</div>}
-        {!auswahl && !uebersicht?.fehler && (
-          <div className="leer mitte">Wähle links eine Instruction oder einen Skill, lege einen neuen an oder importiere einen.</div>
-        )}
+        {!auswahl && !uebersicht?.fehler && <div className="leer mitte">Nichts gewählt.</div>}
 
         {auswahl && (
-          <>
-            <div className="server-kopf">
-              <div>
-                <h2>{skill ? skill.name : auswahl.pfad.split("/").pop()?.replace(/\.instructions\.md$/, "")}</h2>
-                <p className="hinweis">
-                  <code>{auswahl.art === "skill" ? `${auswahl.pfad}/` : auswahl.pfad}</code> ·{" "}
-                  {zugeordnet.length > 0 ? `Zugeordnet: ${zugeordnet.join(", ")}` : "Keinem Agenten zugeordnet (Seite Agenten)"}
-                </p>
-              </div>
-              <div className="knopfreihe">
-                <a
-                  className="knopf klein"
-                  href={api.exportAdresse(auswahl.art, auswahl.pfad)}
-                  download
-                  title={auswahl.art === "skill" ? "Der ganze Skill-Ordner als ZIP" : "Die Datei als .md"}
-                >
-                  <Zeichen name="herunterladen" groesse={13} /> Exportieren
-                </a>
-                <button className="knopf klein" onClick={benenneUm} disabled={beschaeftigt}>
-                  Umbenennen
-                </button>
-                <button className="knopf klein" onClick={loesche} disabled={beschaeftigt}>
-                  Löschen
-                </button>
-              </div>
-            </div>
-
+          <div className="instructions-inhalt">
             {skill ? (
               <div className="skill-bereich">
                 <SkillDateien
@@ -338,7 +325,7 @@ export function InstructionsSeite() {
             ) : (
               editorBereich
             )}
-          </>
+          </div>
         )}
       </section>
     </div>

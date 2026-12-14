@@ -94,6 +94,9 @@ Postfach, Ablehnen lässt den Agenten weitermachen (`server/geplant/`, Zeitsteue
 mit rotem Punkt und Zähler neuer Ausgaben (auch in der Navigation), Klick zeigt alle Läufe; Freigaben im Chat des Laufs oder
 im Postfach; **Tools je Aufgabe wegnehmen** (gelten im Lauf wie „verbieten“, `gesperrt` im Tool-Gateway). Vorschläge V-110
 bis V-114 offen. Stand und Abnahme in [docs/16-geplante-aufgaben.md](docs/16-geplante-aufgaben.md).
+**Agenten, Instructions & Skills aufgeräumt (2026-12-14, E-156)**: nur Oberfläche – keine Erklärtexte mehr (Tooltips),
+Agent bekommt „Werkzeuge“ (MCP-Server, Workflows, Projekt-Werkzeuge), hinzufügen über die Leiste rechts, seltene
+Aktionen im „⋯“-Menü (`oberflaeche/komponenten/agent/`, `MehrMenue.tsx`).
 **MCP-Server in `mcp.json` (2026-12-13, E-139)**: eigene Server stehen in `daten/mcp.json` im Format von
 GitHub Copilot (`"servers": { … }`), Editor auf der Seite MCP-Server; nicht mehr in der Datenbank (Tabelle
 `mcp_server` wird beim ersten Start übernommen und gelöscht). ADT bleibt eingebaut, Tools nur im Speicher

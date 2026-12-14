@@ -1,6 +1,6 @@
 // Die Dateien eines Skills als Baum: oben die SKILL.md, darunter immer scripts/, references/ und assets/
-// (auch wenn sie noch leer sind – so ist klar, was es gibt), dann alles Weitere. Je Ordner: neue Datei und
-// hochladen; je Datei: umbenennen/verschieben, herunterladen, löschen.
+// (auch wenn sie noch leer sind – so ist klar, was es gibt; wofür, steht im Tooltip), dann alles Weitere. Oben:
+// neue Datei, neuer Ordner, hochladen; je Ordner dasselbe; je Datei: umbenennen/verschieben, herunterladen, löschen.
 import { useRef, useState } from "react";
 import { istSkript, standardOrdner } from "../../../gemeinsam/skills.ts";
 import type { InstructionsUebersicht, SkillInfo } from "../../../gemeinsam/typen.ts";
@@ -146,6 +146,20 @@ export function SkillDateien({ skill, gewaehlt, waehle, neueUebersicht, meldeFeh
         }}
       />
 
+      <div className="dateien-kopf">
+        <span>Dateien</span>
+        <span className="leiste-luecke" />
+        <button type="button" className="knopf-symbol" onClick={() => neueDatei("")} title="Neue Datei" disabled={beschaeftigt}>
+          <Zeichen name="plus" groesse={13} />
+        </button>
+        <button type="button" className="knopf-symbol" onClick={neuerOrdner} title="Neuer Ordner" disabled={beschaeftigt}>
+          <Zeichen name="ordner" groesse={13} />
+        </button>
+        <button type="button" className="knopf-symbol" onClick={() => hochladen("")} title="Hochladen" disabled={beschaeftigt}>
+          <Zeichen name="hochladen" groesse={13} />
+        </button>
+      </div>
+
       <div className={`datei-zeile haupt${gewaehlt === "SKILL.md" ? " aktiv" : ""}`}>
         <button type="button" className="datei-name" onClick={() => waehle("SKILL.md")}>
           <Zeichen name="buch" groesse={13} />
@@ -168,7 +182,6 @@ export function SkillDateien({ skill, gewaehlt, waehle, neueUebersicht, meldeFeh
                 <Zeichen name="hochladen" groesse={13} />
               </button>
             </div>
-            {inhalt.length === 0 && <p className="ordner-leer">{ordnerHinweise[ordner]}</p>}
             {inhalt.map((d) => zeile(d, d.slice(ordner.length + 1)))}
           </div>
         );
@@ -183,17 +196,6 @@ export function SkillDateien({ skill, gewaehlt, waehle, neueUebersicht, meldeFeh
         </div>
       )}
 
-      <div className="knopfreihe datei-unten">
-        <button type="button" className="knopf-klein" onClick={() => neueDatei("")} disabled={beschaeftigt}>
-          <Zeichen name="plus" groesse={12} /> Datei
-        </button>
-        <button type="button" className="knopf-klein" onClick={neuerOrdner} disabled={beschaeftigt}>
-          <Zeichen name="ordner" groesse={12} /> Ordner
-        </button>
-        <button type="button" className="knopf-klein" onClick={() => hochladen("")} disabled={beschaeftigt}>
-          <Zeichen name="hochladen" groesse={12} /> Hochladen
-        </button>
-      </div>
     </nav>
   );
 }

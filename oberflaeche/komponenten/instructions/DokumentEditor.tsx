@@ -124,23 +124,21 @@ export function DokumentEditor({ text, aendere, art, dateien = [], ordnerName }:
     <div className="dokument-editor">
       {(felder.length > 0 || stand.innen !== null) && (
         <section className="kopf-bereich">
-          <h3>Kopf</h3>
           <KopfFelder innen={stand.innen} felder={felder} aendere={(innen) => uebernimm({ ...stand, innen })} ordnerName={ordnerName} />
         </section>
       )}
 
       <section className="abschnitte">
-        <h3>Inhalt</h3>
         {einleitungZeigen && karte(einleitung, 0)}
         {abschnitte.map((a, i) => karte(a, i + 1))}
-        {abschnitte.length === 0 && !einleitungZeigen && <p className="leer">Noch kein Inhalt – füge unten einen Abschnitt hinzu.</p>}
+        {abschnitte.length === 0 && !einleitungZeigen && <p className="leer">Noch kein Inhalt.</p>}
       </section>
 
       <section className="baustein-leiste">
-        <span className="baustein-titel">
-          <Zeichen name="plus" groesse={14} /> Abschnitt hinzufügen
-        </span>
         <div className="bausteine">
+          <span className="baustein-titel">
+            <Zeichen name="plus" groesse={14} /> Abschnitt
+          </span>
           {vorlagen.map((v) => (
             <button
               key={v.titel}
@@ -153,7 +151,7 @@ export function DokumentEditor({ text, aendere, art, dateien = [], ordnerName }:
             </button>
           ))}
           <button type="button" className="baustein leer-baustein" onClick={() => fuegeEin("Neuer Abschnitt", "")}>
-            Leerer Abschnitt
+            Leer
           </button>
           {!einleitungZeigen && (
             <button type="button" className="baustein leer-baustein" onClick={() => setOffen(0)} title="Text vor dem ersten Abschnitt">
