@@ -14,7 +14,7 @@ interface Eigenschaften {
 /** Was in der Datei stehen kann – als Tooltip am Dateinamen statt als Text unter dem Editor */
 const formatHinweis =
   "Format von GitHub Copilot (Eclipse, VS Code): name, description, model, tools (MCP-Server als server/*), darunter der Auftrag.\n" +
-  "Nur für diese App: denkaufwand, kontext, instructions, skills, workflows, beauftragt, max-auftraege, projekt-tools und regeln (z. B. adt/*: freigabe).\n" +
+  "Nur für diese App: denkaufwand, kontext, instructions, skills, workflows, beauftragt, max-auftraege und regeln (z. B. adt/*: freigabe, eingebaut/plan_setzen: verbieten).\n" +
   "Einträge unter tools ohne / (z. B. edit) haben hier keine Wirkung.";
 
 export function AgentMarkdown({ agentId, gespeichert, meldeFehler }: Eigenschaften) {

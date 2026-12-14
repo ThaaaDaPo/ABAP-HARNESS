@@ -33,10 +33,10 @@ skills: ['abap-review']
 workflows: ['ticket-umsetzen']
 beauftragt: ['doku-agent']
 max-auftraege: 20
-projekt-tools: ['projekt_lesen']
 regeln:
   adt/*: freigabe
   adt/aktivieren: melden
+  eingebaut/projekt_schreiben: verbieten
   jira/ticket_loeschen: verbieten
   skills/skript_ausfuehren: freigabe
 ---
@@ -52,8 +52,8 @@ Du entwickelst ABAP …
 | `denkaufwand`, `kontext` | nur hier | Thinking Effort; `lang` = langes Context Window |
 | `instructions`, `skills`, `workflows` | nur hier | Zuordnungen wie im Formular |
 | `beauftragt`, `max-auftraege` | nur hier | „Darf beauftragen“ (Kennungen) und Höchstzahl der Aufträge |
-| `projekt-tools` | nur hier | Projekt-Werkzeuge; fehlt der Schlüssel, gelten alle |
-| `regeln` | nur hier | Regel je `server/tool`, `server/*` = Standardregel des Servers |
+| `regeln` | nur hier | Regel je `server/tool`, `server/*` = Standardregel des Servers. Dazu `skills/skript_ausfuehren` und `eingebaut/<tool>` für die eingebauten Werkzeuge (E-162, ohne Eintrag: Erlauben) |
+| `projekt-tools` | bis 2026-12-14 | Wird beim Lesen zu Regeln (nicht Angehakte = `eingebaut/<tool>: verbieten`) und beim Speichern entfernt (E-162) |
 | Text unter dem Kopf | Copilot | der Auftrag (Systemprompt) |
 
 Was den Vorgabewert hat, fehlt in der Datei. Schlüssel, die die App nicht kennt (`handoffs`, `argument-hint`

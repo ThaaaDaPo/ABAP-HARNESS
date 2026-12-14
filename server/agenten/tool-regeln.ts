@@ -1,5 +1,6 @@
 // Regeln des Tool-Gateways: je Agent, Server und Tool eine Regel. Sie stehen in der Datei des Agenten unter
 // regeln: (E-145), z. B. "jira/*: freigabe" (Standardregel des Servers) und "jira/ticket_lesen: erlauben".
+import { eingebautServer, eingebautStandardRegel } from "../../gemeinsam/eingebaut.ts";
 import type { ToolRegel } from "../../gemeinsam/typen.ts";
 import { Fehler } from "../fehler.ts";
 import { regelSchluessel, standardTool } from "./agent-datei.ts";
@@ -13,7 +14,8 @@ export const vorgabeRegel: ToolRegel = "freigabe";
 /** Alle Regeln eines Agenten für einen Server: Standardregel und Regeln je Tool. */
 export function holeRegeln(agentId: string, server: string) {
   const alle = leseGespeichert(agentId)?.regeln ?? {};
-  let standardRegel = vorgabeRegel;
+  // Die eingebauten Werkzeuge kommen standardmäßig mit (E-162)
+  let standardRegel = server === eingebautServer ? eingebautStandardRegel : vorgabeRegel;
   const regeln: Record<string, ToolRegel> = {};
   const anfang = `${server}/`;
   for (const [schluessel, regel] of Object.entries(alle)) {

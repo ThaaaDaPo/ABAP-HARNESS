@@ -11,6 +11,7 @@
 // außer bei Tools, die laut Server nur lesen (MCP-Angabe readOnlyHint).
 // Der frühere Weg ohne Warten (Vorschlag ablegen, weiterarbeiten, E-44/E-45) ist ausgebaut: Jeder
 // Aufruf wartet, im Chat wie im Workflow.
+import { eingebautServer, nurLesendeEingebaute } from "../../gemeinsam/eingebaut.ts";
 import type { Ereignis, ToolRegel } from "../../gemeinsam/typen.ts";
 import { hatServer } from "../agenten/agenten-ordner.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
@@ -84,6 +85,13 @@ export class ToolGateway {
     if (adresse.server === skriptServer) {
       const regel = regelFuer(this.kontext.agentId, skriptServer, adresse.tool);
       return this.kontext.probelauf && regel !== "verbieten" ? "freigabe" : regel;
+    }
+    // Eingebaute Werkzeuge (E-162): Regel wie bei Tools, voreingestellt Erlauben. Im Probelauf braucht,
+    // was etwas ändert (Projektgedächtnis, Word/Excel), eine Freigabe.
+    if (adresse.server === eingebautServer) {
+      const regel = regelFuer(this.kontext.agentId, eingebautServer, adresse.tool);
+      const aendert = !nurLesendeEingebaute.includes(adresse.tool);
+      return this.kontext.probelauf && aendert && (regel === "erlauben" || regel === "melden") ? "freigabe" : regel;
     }
     // Ein Server, der nicht (mehr) eingetragen ist, hat keine Regeln – also gesperrt.
     const server = holeServer(adresse.server);

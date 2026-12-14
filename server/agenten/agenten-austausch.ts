@@ -7,6 +7,7 @@
 // so kommen sie beim Export wieder mit.
 import fs from "node:fs";
 import type { ModellInfo } from "../../gemeinsam/typen.ts";
+import { eingebautServer } from "../../gemeinsam/eingebaut.ts";
 import { skriptServer } from "../../gemeinsam/skills.ts";
 import { Fehler } from "../fehler.ts";
 import { alsName } from "../instructions/austausch.ts";
@@ -80,7 +81,7 @@ export function importiereAgent(
   if (gelesen.mitRegeln) {
     for (const [schluessel, regel] of Object.entries(gelesen.regeln)) {
       const s = serverVon(schluessel)!;
-      if (bekannteServer.includes(s) || s === skriptServer) regeln[schluessel] = regel;
+      if (bekannteServer.includes(s) || s === skriptServer || s === eingebautServer) regeln[schluessel] = regel;
       else verworfen.push(`regeln: ${schluessel}`);
     }
   } else {

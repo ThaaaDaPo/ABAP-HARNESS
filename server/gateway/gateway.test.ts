@@ -25,7 +25,7 @@ function aufbauen() {
   ]);
   // Der Agent darf den Server benutzen (Agenten-Seite)
   richteAgentenOrdnerEin(path.join(ordner, "agents"));
-  const agent = { beschreibung: "", auftrag: "", modellWahl: { modell: "", denkaufwand: "", kontext: "standard" as const }, instructions: [], skills: [], workflows: [], beauftragt: [], maxAuftraege: 12, projektTools: [] };
+  const agent = { beschreibung: "", auftrag: "", modellWahl: { modell: "", denkaufwand: "", kontext: "standard" as const }, instructions: [], skills: [], workflows: [], beauftragt: [], maxAuftraege: 12 };
   legeAgentAn({ ...agent, name: "Standard", mcpServer: ["jira"] }, "standard");
   legeAgentAn({ ...agent, name: "Ohne Server", mcpServer: [] }, "ohne");
   const gemeldet: Ereignis[] = [];

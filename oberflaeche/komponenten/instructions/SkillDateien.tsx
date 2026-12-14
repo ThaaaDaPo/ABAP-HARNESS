@@ -1,4 +1,4 @@
-// Die Dateien eines Skills als Baum: oben die SKILL.md, darunter immer scripts/, references/ und assets/
+// Die Dateien eines Skills als Baum, als Balken rechts neben dem Editor: oben die SKILL.md, darunter immer scripts/, references/ und assets/
 // (auch wenn sie noch leer sind – so ist klar, was es gibt; wofür, steht im Tooltip), dann alles Weitere. Oben:
 // neue Datei, neuer Ordner, hochladen; je Ordner dasselbe; je Datei: umbenennen/verschieben, herunterladen, löschen.
 import { useRef, useState } from "react";
@@ -133,7 +133,7 @@ export function SkillDateien({ skill, gewaehlt, waehle, neueUebersicht, meldeFeh
   const weitere = skill.dateien.filter((d) => !standardOrdner.some((o) => d.startsWith(`${o}/`)));
 
   return (
-    <nav className="skill-dateien" aria-label="Dateien im Skill">
+    <aside className="skill-dateien" aria-label="Dateien im Skill">
       <input
         ref={auswahl}
         type="file"
@@ -196,6 +196,6 @@ export function SkillDateien({ skill, gewaehlt, waehle, neueUebersicht, meldeFeh
         </div>
       )}
 
-    </nav>
+    </aside>
   );
 }

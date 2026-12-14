@@ -17,7 +17,7 @@ import { ChatAuftraege } from "./chat-auftraege.ts";
 const seite = { server: "jira", tool: "seite_anlegen" };
 
 function agent(name: string, mehr: Partial<AgentDaten> = {}): AgentDaten {
-  return { name, beschreibung: "", auftrag: `Ich bin ${name}.`, modellWahl: { modell: "", denkaufwand: "", kontext: "standard" }, mcpServer: ["jira"], instructions: [], skills: [], workflows: [], beauftragt: [], maxAuftraege: 12, projektTools: [], ...mehr };
+  return { name, beschreibung: "", auftrag: `Ich bin ${name}.`, modellWahl: { modell: "", denkaufwand: "", kontext: "standard" }, mcpServer: ["jira"], instructions: [], skills: [], workflows: [], beauftragt: [], maxAuftraege: 12, ...mehr };
 }
 
 function mitOrchestrator(verhalten: Verhalten) {

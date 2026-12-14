@@ -3,7 +3,6 @@
 import { Router } from "express";
 import { entpacke } from "../dateien/ablage.ts";
 import type { ProjektDienst } from "../projekte/projekt-dienst.ts";
-import { werkzeugBeschreibungen } from "../projekte/projekt-werkzeuge.ts";
 
 export function routenProjekte(projekte: ProjektDienst): Router {
   const router = Router();
@@ -15,11 +14,6 @@ export function routenProjekte(projekte: ProjektDienst): Router {
   // Anlegen mit Name, Beschreibung, Instructions – Dateien kommen danach über /:id/quellen
   router.post("/", (anfrage, antwort) => {
     antwort.status(201).json(projekte.legeAn(projekte.pruefe(anfrage.body)));
-  });
-
-  // Die Projekt-Werkzeuge, wie das Modell sie bekommt – für die Agenten-Seite
-  router.get("/werkzeuge", (_anfrage, antwort) => {
-    antwort.json(werkzeugBeschreibungen());
   });
 
   router.get("/:id", (anfrage, antwort) => {

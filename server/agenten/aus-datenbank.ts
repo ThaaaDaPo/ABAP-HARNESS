@@ -6,10 +6,9 @@
 // mit: Chats, geplante Aufgaben, Verbrauch, Workflow-Dateien, laufende Workflows und „Darf beauftragen“.
 import fs from "node:fs";
 import path from "node:path";
-import { alleProjektWerkzeuge } from "../../gemeinsam/projekt.ts";
 import type { AgentDaten, ModellWahl } from "../../gemeinsam/typen.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
-import { istRegel, regelSchluessel, standardAuftraege, type Regeln } from "./agent-datei.ts";
+import { istRegel, projektRegeln, regelSchluessel, standardAuftraege, type Regeln } from "./agent-datei.ts";
 import { dateiVon, freieKennung, kennungsMuster, speichere } from "./agenten-ordner.ts";
 
 interface AlteZeile {
@@ -79,9 +78,9 @@ export function uebernimmAgentenAusDatenbank(db: Datenbank, workflowOrdner: stri
       workflows: liste(z.workflows),
       beauftragt: liste(z.beauftragt).map(neuVon),
       maxAuftraege: z.max_auftraege ?? standardAuftraege,
-      projektTools: liste(z.projekt_tools, [...alleProjektWerkzeuge]),
     };
-    const regeln: Regeln = {};
+    // Nicht angehakte Projekt-Werkzeuge sind jetzt verbotene eingebaute Werkzeuge (E-162)
+    const regeln: Regeln = z.projekt_tools === undefined ? {} : projektRegeln(liste(z.projekt_tools));
     for (const r of regelZeilen) if (r.agent_id === z.id && istRegel(r.regel)) regeln[regelSchluessel(r.server, r.tool)] = r.regel;
     speichere(id, daten, regeln);
   }

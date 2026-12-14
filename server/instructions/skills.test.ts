@@ -90,7 +90,7 @@ function gatewayAufbauen(regel?: "erlauben" | "verbieten") {
   const db = oeffneDatenbank(ordner);
   db.prepare(`INSERT INTO aufgaben (id, titel, status, erstellt_am) VALUES ('a1', 'Test', 'bereit', '')`).run();
   richteAgentenOrdnerEin(path.join(ordner, "agents"));
-  const daten = { beschreibung: "", auftrag: "", modellWahl: { modell: "", denkaufwand: "", kontext: "standard" as const }, instructions: [], skills: ["review"], workflows: [], beauftragt: [], maxAuftraege: 12, projektTools: [], mcpServer: [] };
+  const daten = { beschreibung: "", auftrag: "", modellWahl: { modell: "", denkaufwand: "", kontext: "standard" as const }, instructions: [], skills: ["review"], workflows: [], beauftragt: [], maxAuftraege: 12, mcpServer: [] };
   legeAgentAn({ ...daten, name: "Standard" }, "standard");
   if (regel) setzeRegel("standard", skriptServer, standardTool, regel);
   const gemeldet: Ereignis[] = [];

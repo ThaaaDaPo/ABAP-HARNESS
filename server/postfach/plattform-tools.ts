@@ -7,9 +7,12 @@
 // - datei_bereitstellen: eine Datei aus dem Arbeitsordner zum Download im Chat (E-159)
 // - word_erstellen, excel_erstellen: Word- bzw. Excel-Datei erzeugen und bereitstellen (E-161, office-werkzeuge.ts)
 // Beide Laufzeiten (Copilot und Simulation) rufen dieselben Funktionen auf.
+// Sie gehören mit den Projekt-Werkzeugen zu den eingebauten Werkzeugen (E-162): Regeln je Agent wie bei
+// MCP-Tools, voreingestellt Erlauben (gemeinsam/eingebaut.ts, angewendet in gateway/eingebaute-werkzeuge.ts).
 import type { DialogFrage, Ereignis, PlanSchritt } from "../../gemeinsam/typen.ts";
 import { stelleBereit } from "../dateien/bereitstellen.ts";
 import { erstelleOfficeWerkzeuge } from "../dateien/office-werkzeuge.ts";
+import { werkzeugBeschreibungen } from "../projekte/projekt-werkzeuge.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import * as postfach from "../datenbank/postfach.ts";
 import type { NutzerEntscheidung } from "./entscheidungen.ts";
@@ -37,6 +40,13 @@ export interface PlattformKontext {
 
 export function erstellePlattformTools(kontext: PlattformKontext): PlattformTool[] {
   return [rueckfrageStellen(kontext), planSetzen(kontext), dateiBereitstellen(kontext), ...erstelleOfficeWerkzeuge(kontext)];
+}
+
+/** Für die Agenten-Seite: so stehen die eingebauten Werkzeuge beim Modell – Name → Beschreibung */
+export function eingebauteBeschreibungen(): Record<string, string> {
+  // Die Werkzeuge nur erzeugen, um ihre Beschreibung zu lesen – ausgeführt wird hier nichts
+  const ohneKontext = { aufgabeId: "", arbeitsordner: "", melde: () => {} } as unknown as PlattformKontext;
+  return Object.fromEntries([...erstellePlattformTools(ohneKontext), ...werkzeugBeschreibungen()].map((t) => [t.name, t.beschreibung]));
 }
 
 /**

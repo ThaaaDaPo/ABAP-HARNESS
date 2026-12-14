@@ -15,17 +15,20 @@
 //   workflows: ['ticket-umsetzen']
 //   beauftragt: ['doku-agent']
 //   max-auftraege: 20
-//   projekt-tools: ['projekt_lesen']
 //   regeln:
 //     adt/*: freigabe
 //     adt/aktivieren: melden
+//     eingebaut/plan_setzen: verbieten       ← eingebaute Werkzeuge der App (E-162)
 //   ---
 //   Auftrag (Systemprompt) …
 //
 // Was den Vorgabewert hat, fehlt in der Datei (z. B. kontext: standard). Schlüssel, die die App nicht
 // kennt (handoffs, argument-hint …), bleiben beim Speichern stehen, wie sie waren.
+// Bis 2026-12-14 gab es projekt-tools: (angehakte Projekt-Werkzeuge). Die Liste wird beim Lesen zu Regeln –
+// was fehlt, ist verboten – und verschwindet beim nächsten Speichern.
 import { leseListe, leseZuordnung, listenZeilen, zuordnungsZeilen } from "../../gemeinsam/markdown/kopf-listen.ts";
 import { fuegeKopfAn, kopfZeilen, leseKopfWerte, setzeKopfWert, setzeKopfZeilen, trenneKopf } from "../../gemeinsam/markdown/kopf.ts";
+import { eingebautServer } from "../../gemeinsam/eingebaut.ts";
 import { alleProjektWerkzeuge } from "../../gemeinsam/projekt.ts";
 import type { AgentDaten, ToolRegel } from "../../gemeinsam/typen.ts";
 
@@ -84,6 +87,7 @@ export function leseAgent(text: string, id: string, alleServer: string[]): Geles
   for (const [schluessel, regel] of Object.entries(regelZeilen ? leseZuordnung(regelZeilen) : {})) {
     if (serverVon(schluessel) && istRegel(regel)) regeln[schluessel] = regel;
   }
+  if (projektTools !== null) Object.assign(regeln, { ...projektRegeln(projektTools), ...regeln });
   return {
     daten: {
       name: werte.name?.trim() || id,
@@ -101,13 +105,16 @@ export function leseAgent(text: string, id: string, alleServer: string[]): Geles
       workflows: liste(innen, "workflows") ?? [],
       beauftragt: (liste(innen, "beauftragt") ?? []).filter((a) => a !== id),
       maxAuftraege: max >= 1 && max <= maxAuftraegeGrenze ? max : standardAuftraege,
-      projektTools:
-        projektTools === null ? [...alleProjektWerkzeuge] : projektTools.filter((t) => (alleProjektWerkzeuge as readonly string[]).includes(t)),
     },
     regeln,
     tools,
     mitRegeln: regelZeilen !== null,
   };
+}
+
+/** Aus der früheren Liste der angehakten Projekt-Werkzeuge: die übrigen als verboten */
+export function projektRegeln(angehakt: string[]): Regeln {
+  return Object.fromEntries(alleProjektWerkzeuge.filter((t) => !angehakt.includes(t)).map((t) => [regelSchluessel(eingebautServer, t), "verbieten"]));
 }
 
 /**
@@ -136,7 +143,6 @@ const wennNichtLeer = (schluessel: string, werte: string[]) => (werte.length > 0
 export function schreibeAgent(vorher: string | null, daten: AgentDaten, regeln: Regeln, toolsVon: (server: string) => string[]): string {
   let innen = vorher === null ? "" : (trenneKopf(vorher).innen ?? "");
   const { modell, denkaufwand, kontext } = daten.modellWahl;
-  const alleProjekt = alleProjektWerkzeuge.every((t) => daten.projektTools.includes(t));
   // Reihenfolge: zuerst, was Copilot kennt, dann die Angaben dieser App
   innen = setzeKopfWert(innen, "name", daten.name);
   innen = setzeKopfWert(innen, "description", daten.beschreibung.trim() || null);
@@ -150,7 +156,8 @@ export function schreibeAgent(vorher: string | null, daten: AgentDaten, regeln: 
   innen = setzeKopfZeilen(innen, "beauftragt", wennNichtLeer("beauftragt", daten.beauftragt));
   // Als Zahl, nicht als Text in Anführungszeichen (das täte setzeKopfWert)
   innen = setzeKopfZeilen(innen, "max-auftraege", daten.maxAuftraege === standardAuftraege ? null : [`max-auftraege: ${daten.maxAuftraege}`]);
-  innen = setzeKopfZeilen(innen, "projekt-tools", alleProjekt ? null : listenZeilen("projekt-tools", daten.projektTools));
+  // Steht jetzt in regeln: (leseAgent hat die Liste umgewandelt)
+  innen = setzeKopfZeilen(innen, "projekt-tools", null);
   const sortiert = Object.fromEntries(Object.entries(regeln).sort(([a], [b]) => a.localeCompare(b)));
   innen = setzeKopfZeilen(innen, "regeln", Object.keys(sortiert).length > 0 ? zuordnungsZeilen("regeln", sortiert) : null);
 

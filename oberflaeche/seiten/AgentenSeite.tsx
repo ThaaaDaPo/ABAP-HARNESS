@@ -1,8 +1,7 @@
-// Agenten-Seite: links die Agenten, in der Mitte der gewählte, rechts die Leiste zum Hinzufügen von Werkzeugen,
-// Skills, Instructions und Agenten. Jeder Agent ist eine Datei agents/<id>.agent.md im Instructions-Ordner
+// Agenten-Seite: links die Agenten, in der Mitte der gewählte mit den Freigabe-Regeln seiner Werkzeuge, rechts
+// die Leiste, über die alles zugeordnet wird: Werkzeuge (Tools einzeln an/aus), Skills, Instructions und Agenten. Jeder Agent ist eine Datei agents/<id>.agent.md im Instructions-Ordner
 // (E-145) – im Format von GitHub Copilot, deshalb Import/Export und zwei Ansichten: „Formular“ und „Markdown“.
 import { useEffect, useState } from "react";
-import type { WerkzeugBeschreibung } from "../../gemeinsam/projekt.ts";
 import type { Agent, AgentDaten, InstructionsUebersicht, McpServer, ModellInfo, SprachAgentInfo, WorkflowInfo } from "../../gemeinsam/typen.ts";
 import * as api from "../api.ts";
 import { AgentFormular } from "../komponenten/agent/AgentFormular.tsx";
@@ -23,7 +22,6 @@ export function AgentenSeite() {
   const [server, setServer] = useState<McpServer[]>([]);
   const [instructions, setInstructions] = useState<InstructionsUebersicht | null>(null);
   const [workflows, setWorkflows] = useState<WorkflowInfo[]>([]);
-  const [projektWerkzeuge, setProjektWerkzeuge] = useState<WerkzeugBeschreibung[]>([]);
   const [sprachInfo, setSprachInfo] = useState<SprachAgentInfo | null>(null);
   const [beschaeftigt, setBeschaeftigt] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -50,7 +48,6 @@ export function AgentenSeite() {
     api.holeMcpUebersicht().then((u) => setServer(u.server)).catch((e) => setFehler(e.message));
     api.holeInstructions().then(setInstructions).catch((e) => setFehler(e.message));
     api.holeWorkflows().then((antwort) => setWorkflows(antwort.workflows)).catch((e) => setFehler(e.message));
-    api.holeProjektWerkzeuge().then(setProjektWerkzeuge).catch((e) => setFehler(e.message));
     api.holeSprachAgentInfo().then(setSprachInfo).catch((e) => setFehler(`Sprachassistent: ${e.message}`));
   }, []);
 
@@ -141,6 +138,16 @@ export function AgentenSeite() {
                   </button>
                 ))}
               </div>
+              {modus === "formular" && (
+                <button
+                  type="button"
+                  className={`knopf-symbol gross spalten-knopf${leiste ? " offen" : ""}`}
+                  onClick={() => setLeiste(leiste ? null : "werkzeuge")}
+                  title={leiste ? "Leiste schließen" : "Werkzeuge, Skills, Instructions, Agenten"}
+                >
+                  <Zeichen name="spalte" groesse={16} />
+                </button>
+              )}
               <MehrMenue
                 eintraege={[
                   { titel: "Exportieren", zeichen: "herunterladen", herunterladen: api.agentExportAdresse(aktuell.id) },
@@ -170,7 +177,6 @@ export function AgentenSeite() {
                   server={server}
                   instructions={instructions}
                   workflows={workflows}
-                  projektWerkzeuge={projektWerkzeuge}
                   sprachInfo={sprachInfo}
                   speichere={(daten: AgentDaten) => aendere(() => api.speichereAgent(aktuell.id, daten))}
                   beschaeftigt={beschaeftigt}

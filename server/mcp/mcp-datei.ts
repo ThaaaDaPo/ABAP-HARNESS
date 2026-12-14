@@ -12,6 +12,7 @@
 import fs from "node:fs";
 import type { McpArt, McpServerDaten } from "../../gemeinsam/typen.ts";
 import { Fehler } from "../fehler.ts";
+import { eingebautServer } from "../../gemeinsam/eingebaut.ts";
 import { skriptServer } from "../instructions/skript-werkzeug.ts";
 
 /**
@@ -64,6 +65,8 @@ function alsServer(schluessel: string, eintrag: any): McpServerDaten {
   }
   // Unter diesem Schlüssel stehen die Regeln des Werkzeugs skript_ausfuehren (Skripte aus Skills)
   if (schluessel === skriptServer) throw new Error(`Der Name "${skriptServer}" ist für die Skripte aus Skills reserviert – bitte einen anderen wählen.`);
+  // … und unter diesem die der eingebauten Werkzeuge (E-162)
+  if (schluessel === eingebautServer) throw new Error(`Der Name "${eingebautServer}" ist für die eingebauten Werkzeuge reserviert – bitte einen anderen wählen.`);
   if (!istObjekt(eintrag)) throw new Error("Der Eintrag muss ein Objekt { … } sein.");
   const art = leseArt(eintrag);
   const leer = { schluessel, name: schluessel, art, befehl: "", argumente: [], umgebung: {}, arbeitsordner: "", url: "", kopfzeilen: {} };

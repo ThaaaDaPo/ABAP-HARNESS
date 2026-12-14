@@ -435,11 +435,6 @@ export interface AgentDaten {
    * Beim Sprachassistenten: Aufträge aus dem Gespräch (E-118).
    */
   beauftragt: string[];
-  /**
-   * Projekt-Werkzeuge, die der Agent in Projekt-Chats bekommt (alleProjektWerkzeuge in gemeinsam/projekt.ts).
-   * Außerhalb von Projekten bekommt er keins.
-   */
-  projektTools: string[];
   /** Höchstzahl der Aufträge: im Chat je Nachricht, als Beauftragter je Auftrag, im Workflow je Ausführung des Bausteins, im Gespräch je Äußerung */
   maxAuftraege: number;
 }

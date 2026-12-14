@@ -309,21 +309,18 @@ export function InstructionsSeite() {
         {fehler && <div className="fehlerleiste">{fehler}</div>}
         {!auswahl && !uebersicht?.fehler && <div className="leer mitte">Nichts gewählt.</div>}
 
+        {/* Beim Skill stehen die Dateien als Balken rechts – wie die Leiste der Agenten-Seite */}
         {auswahl && (
-          <div className="instructions-inhalt">
-            {skill ? (
-              <div className="skill-bereich">
-                <SkillDateien
-                  skill={skill}
-                  gewaehlt={auswahl.art === "skill" ? auswahl.datei : "SKILL.md"}
-                  waehle={(d) => waehle({ art: "skill", pfad: skill.pfad, datei: d })}
-                  neueUebersicht={setUebersicht}
-                  meldeFehler={setFehler}
-                />
-                {editorBereich}
-              </div>
-            ) : (
-              editorBereich
+          <div className="skill-koerper">
+            <div className="instructions-inhalt">{editorBereich}</div>
+            {skill && (
+              <SkillDateien
+                skill={skill}
+                gewaehlt={auswahl.art === "skill" ? auswahl.datei : "SKILL.md"}
+                waehle={(d) => waehle({ art: "skill", pfad: skill.pfad, datei: d })}
+                neueUebersicht={setUebersicht}
+                meldeFehler={setFehler}
+              />
             )}
           </div>
         )}

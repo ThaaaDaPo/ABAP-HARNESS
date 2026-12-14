@@ -87,7 +87,7 @@ der Agent des Chats.
 
 Der Agent schreibt ohne Freigabe und ohne Undo (E-128). Jeder Aufruf steht wie jedes Tool im
 Prozess des Chats. Auf der **Agenten-Seite** stehen die Werkzeuge mit ihrer Beschreibung (so bekommt sie
-das Modell) und sind einzeln an- und abschaltbar. Bestehende Agenten haben alle vier, der Sprachassistent
+das Modell) unter „Eingebaute Werkzeuge“, je mit Regel (seit E-162: Verbieten = abgeschaltet, auch Freigabe möglich). Bestehende Agenten haben alle vier, der Sprachassistent
 keins. Außerhalb von Projekten bekommt kein Agent eines davon.
 
 Grenzen: Gelesen wird nur innerhalb des Projektordners, geschrieben nur `.md` im Projekt bzw. unter
@@ -133,7 +133,7 @@ der Link ein Hinweis für David – den Inhalt dann als Datei hochladen oder in 
 | [server/http/routen-projekte.ts](../server/http/routen-projekte.ts) | `/api/projekte` |
 | [oberflaeche/komponenten/ProjektListe.tsx](../oberflaeche/komponenten/ProjektListe.tsx) | Projekte in der Seitenleiste |
 | [oberflaeche/seiten/ProjektSeite.tsx](../oberflaeche/seiten/ProjektSeite.tsx), [komponenten/projekt/](../oberflaeche/komponenten/projekt/) | Projektseite, neues Projekt, Datei-Ansicht |
-| [oberflaeche/komponenten/agent/AgentFormular.tsx](../oberflaeche/komponenten/agent/AgentFormular.tsx) | Projekt-Werkzeuge auf der Agenten-Seite (Leiste rechts, seit E-156) |
+| [oberflaeche/komponenten/agent/AgentFormular.tsx](../oberflaeche/komponenten/agent/AgentFormular.tsx) | Projekt-Werkzeuge auf der Agenten-Seite (unter „Eingebaute Werkzeuge“, seit E-162) |
 
 Nebenbei korrigiert: Lange Beschreibungen unter Haken (z. B. bei Workflows auf der Agenten-Seite) liefen
 über den rechten Rand hinaus, weil `.haken` nicht umbricht und Fieldsets mit dem Inhalt wachsen.

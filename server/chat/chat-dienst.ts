@@ -40,6 +40,7 @@ import { merkeVorher } from "../dateien/datei-staende.ts";
 import type { AgentenLaufzeit, AgentenSitzung, SitzungsEinstellungen } from "../laufzeit/laufzeit.ts";
 import { WartendeEntscheidungen, type NutzerEntscheidung } from "../postfach/entscheidungen.ts";
 import { erstellePlattformTools, type PlattformTool } from "../postfach/plattform-tools.ts";
+import { mitRegeln } from "../gateway/eingebaute-werkzeuge.ts";
 import { Fehler } from "../fehler.ts";
 import { LiveStaende } from "./live-stand.ts";
 import { meldeUebersicht, verteile } from "./live-verteiler.ts";
@@ -700,11 +701,11 @@ export class ChatDienst {
       workspaceOrdner: arbeitsordner,
       mcpServer: holeAlleServer().filter((s) => agent.mcpServer.includes(s.schluessel)),
       gateway,
-      // skript_ausfuehren nur, wenn der Agent Skills mit Skripten hat und es nicht verboten ist
+      // skript_ausfuehren nur, wenn der Agent Skills mit Skripten hat und es nicht verboten ist.
+      // Die eingebauten Werkzeuge (auch die Projekt-Werkzeuge aus zusatz) nach den Regeln des Agenten (E-162).
       plattformTools: [
-        ...erstellePlattformTools({ ...kontext, arbeitsordner, vorSchreiben }),
+        ...mitRegeln([...erstellePlattformTools({ ...kontext, arbeitsordner, vorSchreiben }), ...zusatz], gateway),
         ...erstelleSkriptWerkzeug({ skills: skills.zugeordnet, gateway, arbeitsordner }),
-        ...zusatz,
       ],
       skillOrdner: skills.ordner,
       abgeschalteteSkills: skills.abgeschaltet,

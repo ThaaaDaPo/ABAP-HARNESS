@@ -2,7 +2,7 @@
 
 Status: **gebaut am 2026-12-14, hier mit Tests und einer Probe-Instanz im Simulationsmodus (Chrome) geprüft.
 Mit echtem Copilot nicht geprüft (E-40) – die Abnahme am Firmenrechner steht aus, Checkliste unten.**
-Grundlage: Auftrag David vom 2026-12-14, Entscheidungen E-157 bis E-161, Vorschläge V-115 bis V-120 und V-122 bis V-124.
+Grundlage: Auftrag David vom 2026-12-14, Entscheidungen E-157 bis E-162, Vorschläge V-115 bis V-120 und V-122 bis V-126.
 
 ## Was neu ist
 
@@ -50,6 +50,22 @@ Grundlage: Auftrag David vom 2026-12-14, Entscheidungen E-157 bis E-161, Vorschl
   ([word-schreiben.ts](../server/dateien/word-schreiben.ts), [excel-schreiben.ts](../server/dateien/excel-schreiben.ts),
   [office-werkzeuge.ts](../server/dateien/office-werkzeuge.ts)). Hier geprüft: alle XML-Teile wohlgeformt,
   macOS-`textutil` liest das Word-Dokument; **in Word und Excel selbst nicht geöffnet** (hier nicht installiert).
+
+### Eingebaute Werkzeuge auf der Agenten-Seite (E-162)
+
+- Jeder Agent hat `rueckfrage_stellen`, `plan_setzen`, `datei_bereitstellen`, `word_erstellen`, `excel_erstellen` und
+  (nur in Projekt-Chats) `projekt_lesen`, `projekt_suchen`, `projekt_schreiben`, `projekt_ersetzen`.
+- Agenten-Seite (seit E-163): In der **Leiste rechts** unter „Eingebaut“ ein aufklappbarer Eintrag, darunter jedes Tool
+  mit Haken an/aus – aus = Regel **Verbieten**, das Werkzeug fehlt dann in der Sitzung. Genauso klappen dort die
+  MCP-Server auf. In der Mitte unter „Werkzeuge“ eine zugeklappte Zeile „Eingebaute Werkzeuge“ mit der Regel für alle
+  und je eingeschaltetem Tool: voreingestellt **Erlauben**, **Freigabe** lässt den Aufruf auf David warten, **Melden**
+  legt das Ergebnis ins Postfach.
+- Probelauf eines Workflows: `projekt_schreiben`, `projekt_ersetzen`, `word_erstellen`, `excel_erstellen` brauchen eine
+  Freigabe (wie verändernde MCP-Tools).
+- In der Datei: `regeln:` mit `eingebaut/<tool>` (Server-Schlüssel `eingebaut` ist für MCP-Server gesperrt). Die frühere
+  Liste `projekt-tools:` wird beim Lesen zu Regeln und verschwindet beim nächsten Speichern.
+- Code: [gemeinsam/eingebaut.ts](../gemeinsam/eingebaut.ts), [gateway/eingebaute-werkzeuge.ts](../server/gateway/eingebaute-werkzeuge.ts),
+  Regel im [gateway.ts](../server/gateway/gateway.ts), Zeile in [AgentFormular.tsx](../oberflaeche/komponenten/agent/AgentFormular.tsx).
 
 ### Spalte rechts im Chat (E-160)
 
@@ -107,6 +123,11 @@ Code: [ChatSpalte.tsx](../oberflaeche/komponenten/chat/ChatSpalte.tsx),
     Kopfzeile fixiert mit Filter, Beträge rechnen (Summe markieren), Kundennummern mit führenden Nullen.
 12. Klappt der Aufruf von `excel_erstellen` mit dem gewählten Modell (verschachteltes `zeilen`-Feld)? Falls ein Modell
     das Schema ablehnt, Foto der Fehlermeldung.
+13. Agenten-Seite, Leiste rechts: MCP-Server und „Eingebaute Werkzeuge“ aufklappen; Haken bei `plan_setzen` weg →
+    verschwindet in der Mitte, im nächsten Chat kein Plan rechts. In der Mitte `word_erstellen` auf **Freigabe**:
+    Freigabe-Karte vor dem Erzeugen. Bestehender Agent, bei dem Projekt-Werkzeuge abgewählt waren: dort ohne Haken.
+14. Skills, Instructions und „Darf beauftragen“ (mit Höchstzahl) nur noch in der Leiste; Knopf oben rechts öffnet sie.
+15. Instructions & Skills: beim Skill stehen die Dateien als Balken rechts neben dem Editor.
 
 ## Vorschläge (offen)
 
@@ -114,12 +135,15 @@ Code: [ChatSpalte.tsx](../oberflaeche/komponenten/chat/ChatSpalte.tsx),
 |---|---|---|
 | V-115 | **Ablehnen ohne Rückfrage** (kein `confirm`), weil nichts mehr abbricht | Weniger Klicks; Stopp bleibt für echtes Anhalten |
 | V-116 | **„Ändern“ als dritter Knopf** an der Freigabe-Karte, Feld erst auf Klick | Karte bleibt eine Zeile; Eingabefeld geht weiterhin |
-| V-117 | **`plan_setzen` und `datei_bereitstellen` hat jeder Agent**, nicht abschaltbar; im Prozess nicht als Tool-Zeile (Plan rechts, Datei als Karte) | Keine Kosten, wenn ungenutzt; doppelte Anzeige vermeiden |
+| V-117 | ~~nicht abschaltbar~~ (durch E-162 ersetzt) – im Prozess weiterhin nicht als Tool-Zeile (Plan rechts, Datei als Karte) | Doppelte Anzeige vermeiden |
 | V-118 | **Vorher = Stand vor der ersten Änderung im Chat**, nachher = jetzt auf der Platte | Zeigt, was der Chat insgesamt geändert hat; spätere Änderungen auch von Hand sichtbar |
 | V-119 | **Keep/Undo bleiben unter der Antwort**, die Großansicht zeigt ABAP-Objekte nur an | Eine Stelle für Aktionen am SAP-System |
 | V-120 | **Kontext-Füllstand nur im Speicher** (nach Neustart erst wieder nach der nächsten Nachricht) | Kein Speichern bei jedem Modellaufruf |
-| V-122 | **`word_erstellen` und `excel_erstellen` hat jeder Agent** wie `datei_bereitstellen`, ohne Regel; im Prozess als Tool-Zeile sichtbar | Schreiben nur im eigenen Arbeitsordner; sichtbar nach E-114 |
+| V-122 | ~~ohne Regel~~ (durch E-162 ersetzt) – im Prozess als Tool-Zeile sichtbar | Sichtbar nach E-114 |
 | V-123 | **Kein Layout darüber hinaus**: keine Bilder, Kopf-/Fußzeilen, Formeln, Diagramme, Vorlagen | Reicht für Konzepte und Listen; Firmenvorlage (.dotx) später, wenn gewünscht |
 | V-124 | **Zahl oder Text in Excel**: Zahl, wenn der Agent eine Zahl schickt oder Text wie eine Zahl ohne führende Null aussieht | Kundennummern bleiben „0000100042“, Beträge lassen sich summieren |
+
+| V-125 | **Eingebaute Werkzeuge auch bei geplanten Aufgaben wegnehmbar** (Liste „Tools wegnehmen“) – das Gateway kann es schon, nur die Auswahl fehlt | Gleiche Möglichkeiten wie bei MCP-Tools |
+| V-126 | **Alle vier Regeln für alle eingebauten Werkzeuge**, auch wo „Freigabe“ wenig Sinn ergibt (`rueckfrage_stellen`) | Eine Bedienung wie bei MCP-Servern, keine Sonderfälle |
 
 V-121 (Word/Excel nicht gebaut) ist durch E-161 erledigt.

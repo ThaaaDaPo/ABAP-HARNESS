@@ -1,11 +1,12 @@
 // Verwaltung der Agenten: Standard-Agent beim ersten Start, Eingaben prüfen, anlegen, kopieren, löschen.
-import { alleProjektWerkzeuge } from "../../gemeinsam/projekt.ts";
+import { alleEingebauten, eingebautServer, nurLesendeEingebaute } from "../../gemeinsam/eingebaut.ts";
 import type { Agent, AgentDaten, ServerRegeln } from "../../gemeinsam/typen.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import { holeAlleServer } from "../mcp/server-liste.ts";
 import type { Einstellungen } from "../einstellungen.ts";
 import { Fehler } from "../fehler.ts";
 import { skriptBeschreibung, skriptServer, skriptTool } from "../instructions/skript-werkzeug.ts";
+import { eingebauteBeschreibungen } from "../postfach/plattform-tools.ts";
 import { sprachAgentId } from "../sprache/sprach-agent.ts";
 import { leseAgent, maxAuftraegeGrenze, standardAuftraege, type Regeln } from "./agent-datei.ts";
 import * as agenten from "./agenten-ordner.ts";
@@ -32,7 +33,6 @@ export function richteStandardAgentenEin(einstellungen: Einstellungen, regeln: R
       workflows: [],
       beauftragt: [],
       maxAuftraege: standardAuftraege,
-      projektTools: [...alleProjektWerkzeuge],
     },
     agenten.standardAgentId,
     regeln,
@@ -61,9 +61,6 @@ export function pruefeEingabe(roh: any, id?: string): AgentDaten {
     workflows: zeichenketten(roh?.workflows),
     beauftragt: zeichenketten(roh?.beauftragt).filter((a) => a !== id),
     maxAuftraege: roh?.maxAuftraege === undefined ? standardAuftraege : Math.round(Number(roh.maxAuftraege)),
-    // Fehlt die Angabe (ältere Oberfläche), bleiben alle Projekt-Werkzeuge an; Unbekanntes fällt weg
-    projektTools:
-      roh?.projektTools === undefined ? [...alleProjektWerkzeuge] : zeichenketten(roh.projektTools).filter((t) => (alleProjektWerkzeuge as readonly string[]).includes(t)),
   };
   if (!daten.name) throw new Fehler(400, "Bitte einen Namen angeben.");
   if (!(daten.maxAuftraege >= 1 && daten.maxAuftraege <= maxAuftraegeGrenze)) throw new Fehler(400, `Höchstzahl der Aufträge: 1 bis ${maxAuftraegeGrenze}.`);
@@ -95,7 +92,6 @@ export function legeNeuenAn(daten: Partial<AgentDaten> = {}): Agent {
     workflows: daten.workflows ?? [],
     beauftragt: daten.beauftragt ?? [],
     maxAuftraege: daten.maxAuftraege ?? standardAuftraege,
-    projektTools: daten.projektTools ?? [...alleProjektWerkzeuge],
   });
 }
 
@@ -130,8 +126,9 @@ export function holeVorhandenen(id: string): Agent {
 }
 
 /**
- * Alle eingetragenen Server mit den Regeln dieses Agenten – auch die, die er (noch) nicht benutzt. Dazu als
- * letzter Eintrag „skills“: die Regel für skript_ausfuehren (Skripte aus Skills, voreingestellt Freigabe).
+ * Alle eingetragenen Server mit den Regeln dieses Agenten – auch die, die er (noch) nicht benutzt. Dazu
+ * „skills“: die Regel für skript_ausfuehren (Skripte aus Skills, voreingestellt Freigabe), und „eingebaut“:
+ * die Werkzeuge der App, die jeder Agent mitbekommt (voreingestellt Erlauben, E-162).
  */
 export function regelnDesAgenten(agentId: string): ServerRegeln[] {
   const server = holeAlleServer().map((server) => ({
@@ -146,5 +143,12 @@ export function regelnDesAgenten(agentId: string): ServerRegeln[] {
     tools: [{ name: skriptTool, beschreibung: skriptBeschreibung, nurLesend: false }],
     ...holeRegeln(agentId, skriptServer),
   };
-  return [...server, skripte];
+  const beschreibungen = eingebauteBeschreibungen();
+  const eingebaut: ServerRegeln = {
+    schluessel: eingebautServer,
+    name: "Eingebaute Werkzeuge",
+    tools: alleEingebauten.map((name) => ({ name, beschreibung: beschreibungen[name] ?? "", nurLesend: nurLesendeEingebaute.includes(name) })),
+    ...holeRegeln(agentId, eingebautServer),
+  };
+  return [...server, skripte, eingebaut];
 }

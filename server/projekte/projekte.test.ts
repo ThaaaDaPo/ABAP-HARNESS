@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { alleProjektWerkzeuge } from "../../gemeinsam/projekt.ts";
-import { aendereAgent, holeAgent } from "../agenten/agenten-ordner.ts";
+import { setzeRegel } from "../agenten/tool-regeln.ts";
 import { holeAlleAufgaben, holeChatsMitUnterChats, legeAuftragAn, projektDerAufgabe } from "../datenbank/aufgaben.ts";
 import { holeEreignisse } from "../datenbank/ereignisse.ts";
 import { aufbauen, warteBis, type Verhalten } from "../testhilfe.ts";
@@ -48,9 +48,8 @@ test("Chat im Projekt: Kontext im Systemprompt, Werkzeuge nach Agenten-Seite, si
   const mitgeschickt = holeEreignisse(db, id).find((e) => e.art === "mitgeschickt");
   assert.ok(mitgeschickt?.art === "mitgeschickt" && mitgeschickt.projekt?.includes("Rechnungsprüfung"));
 
-  // Werkzeuge abschalten: Der Agent liest nur noch PROJEKT.md im Kontext und erfährt, dass er nicht schreiben kann
-  const agent = holeAgent("standard")!;
-  aendereAgent("standard", { ...agent, projektTools: ["projekt_lesen"] });
+  // Werkzeuge verbieten (eingebaute Werkzeuge, E-162): Der Agent erfährt, dass er nicht schreiben kann
+  for (const tool of ["projekt_suchen", "projekt_schreiben", "projekt_ersetzen"]) setzeRegel("standard", "eingebaut", tool, "verbieten");
   await chat.konfigurationGeaendert();
   chat.nimmNachrichtAn(id, "Weiter");
   await warteBis(() => status(id) === "bereit" && sitzungsStarts.length === 2);

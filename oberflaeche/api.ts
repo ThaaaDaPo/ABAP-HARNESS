@@ -38,7 +38,7 @@ import type {
   WorkflowLauf,
 } from "../gemeinsam/workflow/typen.ts";
 
-import type { Projekt, ProjektAnsicht, ProjektDaten, WerkzeugBeschreibung } from "../gemeinsam/projekt.ts";
+import type { Projekt, ProjektAnsicht, ProjektDaten } from "../gemeinsam/projekt.ts";
 import type { GeplanteAufgabe, GeplanteAufgabeDaten, GeplanterLauf } from "../gemeinsam/geplant.ts";
 
 async function anfrage<T>(pfad: string, optionen: RequestInit = {}): Promise<T> {
@@ -352,7 +352,6 @@ export const aendereProjekt = (id: string, daten: ProjektDaten) => anfrage<Proje
 
 export const loescheProjekt = (id: string) => anfrage(`/projekte/${id}`, { method: "DELETE" });
 
-export const holeProjektWerkzeuge = () => anfrage<WerkzeugBeschreibung[]>("/projekte/werkzeuge");
 
 export const holeProjektDatei = (id: string, pfad: string) => anfrage<{ text: string }>(`/projekte/${id}/datei?pfad=${encodeURIComponent(pfad)}`);
 

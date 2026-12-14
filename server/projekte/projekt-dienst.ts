@@ -4,14 +4,15 @@
 //
 // Hängt sich als Ergänzung an den Chat-Dienst:
 // - Agenten in Projekt-Chats (auch Unter-Chats und Workflows aus dem Chat) bekommen den Projektkontext in den
-//   Systemprompt und die Projekt-Werkzeuge, die auf der Agenten-Seite angehakt sind.
+//   Systemprompt und die Projekt-Werkzeuge, soweit seine Regeln sie nicht verbieten (eingebaute Werkzeuge, E-162).
 // - Ändert sich PROJEKT.md, während eine Sitzung läuft (David oder ein anderer Chat), bekommt der Agent den
 //   neuen Stand mit seiner nächsten Nachricht – sichtbar als „mitgeschickt“.
 import type { Projekt, ProjektAnsicht, ProjektDaten } from "../../gemeinsam/projekt.ts";
 import { alleProjektWerkzeuge } from "../../gemeinsam/projekt.ts";
 import type { ChatDienst, ChatErgaenzung, VorNachricht } from "../chat/chat-dienst.ts";
 import { meldeUebersicht } from "../chat/live-verteiler.ts";
-import { holeAgent } from "../agenten/agenten-ordner.ts";
+import { eingebautServer } from "../../gemeinsam/eingebaut.ts";
+import { regelFuer } from "../agenten/tool-regeln.ts";
 import { chatsDesProjekts, projektDerAufgabe, type AufgabeIntern } from "../datenbank/aufgaben.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import * as projekte from "../datenbank/projekte.ts";
@@ -147,11 +148,12 @@ export class ProjektDienst implements ChatErgaenzung {
     return id ? projekte.holeProjekt(this.db, id) : null;
   }
 
-  /** Die Projekt-Werkzeuge, die der Agent haben darf (Agenten-Seite) */
+  /** Die Projekt-Werkzeuge, die der Agent haben darf (Agenten-Seite → Eingebaute Werkzeuge) – für den Kontext-Text */
   private werkzeugeDes(aufgabe: AufgabeIntern): string[] {
-    return holeAgent(aufgabe.agentId)?.projektTools ?? [];
+    return alleProjektWerkzeuge.filter((name) => regelFuer(aufgabe.agentId, eingebautServer, name) !== "verbieten");
   }
 
+  /** Alle Projekt-Werkzeuge; was verboten ist, nimmt der Chat-Dienst nach den Regeln wieder heraus */
   zusatzWerkzeuge(aufgabe: AufgabeIntern): PlattformTool[] {
     const projekt = this.projektDer(aufgabe);
     if (!projekt) return [];
@@ -164,7 +166,7 @@ export class ProjektDienst implements ChatErgaenzung {
           meldeUebersicht({ bereich: "projekte", id: projekt.id });
         },
       },
-      this.werkzeugeDes(aufgabe),
+      [...alleProjektWerkzeuge],
     );
   }
 

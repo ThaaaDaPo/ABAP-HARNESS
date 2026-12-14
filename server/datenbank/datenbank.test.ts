@@ -85,8 +85,13 @@ test("Agenten aus der Datenbank werden Dateien; Verweise auf die alte Kennung zi
 
   const entwickler = holeAgent("abap-entwickler");
   assert.deepEqual(
-    [entwickler?.name, entwickler?.auftrag, entwickler?.modellWahl, entwickler?.mcpServer, entwickler?.instructions, entwickler?.projektTools],
-    ["ABAP-Entwickler", "Du entwickelst ABAP.", { modell: "gross", denkaufwand: "high", kontext: "lang" }, ["adt"], ["abap.instructions.md"], ["projekt_lesen"]],
+    [entwickler?.name, entwickler?.auftrag, entwickler?.modellWahl, entwickler?.mcpServer, entwickler?.instructions],
+    ["ABAP-Entwickler", "Du entwickelst ABAP.", { modell: "gross", denkaufwand: "high", kontext: "lang" }, ["adt"], ["abap.instructions.md"]],
+  );
+  // Nicht angehakte Projekt-Werkzeuge sind jetzt verbotene eingebaute Werkzeuge (E-162)
+  assert.deepEqual(
+    ["projekt_lesen", "projekt_schreiben"].map((tool) => regelFuer("abap-entwickler", "eingebaut", tool)),
+    ["erlauben", "verbieten"],
   );
   assert.deepEqual([holeAgent(standardAgentId)?.beauftragt, holeAgent(standardAgentId)?.maxAuftraege], [["abap-entwickler"], 20]);
   assert.equal(regelFuer(standardAgentId, "jira", "ticket_lesen"), "melden");

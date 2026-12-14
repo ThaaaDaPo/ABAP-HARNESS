@@ -25,7 +25,6 @@ const daten: AgentDaten = {
   workflows: [],
   beauftragt: ["doku"],
   maxAuftraege: 20,
-  projektTools: ["projekt_lesen"],
 };
 
 const toolsVon = (server: string) => (server === "jira" ? ["ticket_lesen", "ticket_loeschen", "seite_anlegen"] : []);
@@ -56,7 +55,6 @@ kontext: lang
 instructions: ['abap.instructions.md']
 beauftragt: ['doku']
 max-auftraege: 20
-projekt-tools: ['projekt_lesen']
 regeln:
   jira/*: freigabe
 ---
@@ -73,8 +71,22 @@ Du entwickelst ABAP.
   assert.deepEqual(gelesen.regeln, { "jira/*": "freigabe" });
 
   // Vorgabewerte: nichts davon steht in der Datei, beim Lesen kommen sie wieder
-  const schlicht = schreibeAgent(null, { ...daten, beschreibung: "", modellWahl: { modell: "", denkaufwand: "", kontext: "standard" }, instructions: [], beauftragt: [], maxAuftraege: 12, projektTools: ["projekt_lesen", "projekt_suchen", "projekt_schreiben", "projekt_ersetzen"] }, {}, toolsVon);
+  const schlicht = schreibeAgent(null, { ...daten, beschreibung: "", modellWahl: { modell: "", denkaufwand: "", kontext: "standard" }, instructions: [], beauftragt: [], maxAuftraege: 12 }, {}, toolsVon);
   assert.equal(schlicht.split("---")[1], "\nname: ABAP-Entwickler\ntools: ['jira/*', 'adt/*']\n");
+});
+
+test("Alte Liste projekt-tools: wird zu Regeln der eingebauten Werkzeuge und fällt beim Speichern weg (E-162)", () => {
+  const vorher = "---\nname: Alt\nprojekt-tools: ['projekt_lesen']\nregeln:\n  eingebaut/projekt_suchen: freigabe\n---\nHilf.\n";
+  const gelesen = leseAgent(vorher, "alt", []);
+  // Was nicht angehakt war, ist verboten; eine schon gesetzte Regel bleibt
+  assert.deepEqual(gelesen.regeln, {
+    "eingebaut/projekt_suchen": "freigabe",
+    "eingebaut/projekt_schreiben": "verbieten",
+    "eingebaut/projekt_ersetzen": "verbieten",
+  });
+  const nachher = schreibeAgent(vorher, gelesen.daten, gelesen.regeln, toolsVon);
+  assert.doesNotMatch(nachher, /projekt-tools/);
+  assert.deepEqual(leseAgent(nachher, "alt", []).regeln, gelesen.regeln);
 });
 
 test("Verbotene Tools fehlen unter tools: – so bekommt der Agent sie auch in Eclipse nicht", () => {

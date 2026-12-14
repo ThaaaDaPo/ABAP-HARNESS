@@ -104,7 +104,13 @@ Chat, Stopp hält an); Werkzeuge `datei_bereitstellen` (Download-Karte unter der
 **Spalte rechts im Chat** (Knopf oben rechts): Plan, geänderte Dateien (Stand vor dem Schreiben in `datei_staende`,
 `server/dateien/datei-staende.ts`), ABAP-Objekte, Downloads, Agenten, Angehängtes, Projekt, Kontext; Klick öffnet
 die Großansicht über dem Chat mit Vorher | Vergleich | Nachher (`chat/ChatSpalte.tsx`, `chat/GrossAnsicht.tsx`).
-Vorschläge V-115 bis V-120, V-122 bis V-124 offen. Stand und Abnahme in [docs/20-chat-spalte.md](docs/20-chat-spalte.md).
+**Eingebaute Werkzeuge (E-162)**: `rueckfrage_stellen`, `plan_setzen`, `datei_bereitstellen`, Word/Excel und
+Projekt-Werkzeuge hat jeder Agent; auf der Agenten-Seite als zugeklappte Zeile „Eingebaute Werkzeuge“ mit Regel je Tool
+(Erlauben voreingestellt, `regeln: eingebaut/<tool>`, `projekt-tools:` entfällt; `gemeinsam/eingebaut.ts`,
+`server/gateway/eingebaute-werkzeuge.ts`). **Agenten-Seite ohne Doppeltes (E-163)**: zuordnen nur über die Leiste rechts
+(MCP-Server/eingebaute Werkzeuge aufklappbar, Tools an/aus = Verbieten), Mitte nur Werkzeuge mit Freigabe-Regeln;
+Skill-Dateien als Balken rechts.
+Vorschläge V-115 bis V-120, V-122 bis V-126 offen. Stand und Abnahme in [docs/20-chat-spalte.md](docs/20-chat-spalte.md).
 **MCP-Server in `mcp.json` (2026-12-13, E-139)**: eigene Server stehen in `daten/mcp.json` im Format von
 GitHub Copilot (`"servers": { … }`), Editor auf der Seite MCP-Server; nicht mehr in der Datenbank (Tabelle
 `mcp_server` wird beim ersten Start übernommen und gelöscht). ADT bleibt eingebaut, Tools nur im Speicher

@@ -6,6 +6,7 @@ import { holeAlleAgenten } from "../agenten/agenten-ordner.ts";
 import * as regeln from "../agenten/tool-regeln.ts";
 import { projektOrdner } from "../einstellungen.ts";
 import { Fehler } from "../fehler.ts";
+import { eingebautServer } from "../../gemeinsam/eingebaut.ts";
 import { skriptServer } from "../instructions/skript-werkzeug.ts";
 import { leseDateiText, speichereDatei } from "./mcp-datei.ts";
 import { McpVerbindung, type StartAngaben } from "./mcp-verbindung.ts";
@@ -81,8 +82,8 @@ export async function leseTools(schluessel: string, workspaceOrdner: string): Pr
 
 /** Setzt die Regel eines Agenten für ein Tool oder (tool = "*") die Standardregel. "standard" entfernt die eigene Regel. */
 export function setzeRegel(agentId: string, server: string, tool: string, regel: ToolRegel | "standard"): void {
-  // „skills“ ist kein MCP-Server, sondern die Regel für skript_ausfuehren
-  if (!liste.holeServer(server) && server !== skriptServer) throw new Fehler(404, "Server nicht gefunden");
+  // „skills“ ist kein MCP-Server, sondern die Regel für skript_ausfuehren; „eingebaut“ die Werkzeuge der App
+  if (!liste.holeServer(server) && server !== skriptServer && server !== eingebautServer) throw new Fehler(404, "Server nicht gefunden");
   if (regel === "standard") {
     if (tool === regeln.standardTool) throw new Fehler(400, "Die Standardregel braucht einen Wert.");
     regeln.entferneRegel(agentId, server, tool);

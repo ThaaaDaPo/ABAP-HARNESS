@@ -73,7 +73,7 @@ Skripte und andere Textdateien öffnen sich als Textfeld. Bilder und andere Bin�
 
 ### Dateien im Skill (E-141)
 
-Neben dem Editor steht der **Dateibaum**: oben die `SKILL.md`, darunter **immer** `scripts/`, `references/` und
+Rechts neben dem Editor steht der **Dateibaum** als Balken (seit E-163, vorher als Kachel links): oben die `SKILL.md`, darunter **immer** `scripts/`, `references/` und
 `assets/`, auch leer, mit einem Satz, wofür sie sind, und danach alles Weitere.
 
 - Je Ordner: **+** für eine neue Datei (Skripte bekommen eine kleine Vorlage mit Argumenten und `SKILL_ORDNER`)
