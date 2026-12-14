@@ -98,7 +98,7 @@ function ToolSchritt({ aufruf }: { aufruf: ToolAufrufDaten }) {
       </button>
       {offen && (
         <div className="schritt-details">
-          <div className="details-titel">Argumente</div>
+          <div className="details-titel">Gesendet</div>
           <ArgumenteAnzeige argumente={aufruf.argumente} ohneKurzfassung />
           {aufruf.ende && (
             <>
@@ -131,7 +131,7 @@ const postfachStatus: Record<string, string> = {
   offen: "wartet auf dich",
   fehlgeschlagen: "Ausführung fehlgeschlagen",
   freigegeben: "freigegeben",
-  verworfen: "verworfen",
+  verworfen: "abgelehnt",
   aenderung_angefordert: "Änderung gewünscht",
   beantwortet: "beantwortet",
   zur_kenntnis: "zur Kenntnis",
@@ -158,7 +158,14 @@ function PostfachSchritt({ schritt, eintrag }: { schritt: Extract<ProzessSchritt
       </button>
       {offen && (
         <div className="schritt-details">
-          {frage ? <p className="vorbehalt">{String((eintrag.argumente as { frage?: string })?.frage ?? "")}</p> : <ArgumenteAnzeige argumente={eintrag.argumente} />}
+          {frage ? (
+            <p className="vorbehalt">{String((eintrag.argumente as { frage?: string })?.frage ?? "")}</p>
+          ) : (
+            <>
+              <div className="details-titel">Gesendet</div>
+              <ArgumenteAnzeige argumente={eintrag.argumente} ohneKurzfassung />
+            </>
+          )}
           {eintrag.antwort && (
             <>
               <div className="details-titel">{frage ? "Deine Antwort" : "Dein Änderungswunsch"}</div>

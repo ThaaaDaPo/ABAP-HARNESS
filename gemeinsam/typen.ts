@@ -172,7 +172,60 @@ export type Ereignis =
   | { art: "adt_behalten"; objekt: string; aenderungIds: string[]; text: string }
   /** David hat ungespeicherte Änderungen an einem Objekt im Arbeitsordner verworfen */
   | { art: "adt_entwurf_verworfen"; objekt: string; text: string }
+  /** Der Agent hat seinen Plan gesetzt bzw. abgehakt (plan_setzen) – steht rechts in der Chat-Spalte */
+  | { art: "plan"; schritte: PlanSchritt[] }
+  /** Der Agent stellt eine Datei aus seinem Arbeitsordner zum Download bereit (datei_bereitstellen) */
+  | { art: "datei_bereitgestellt"; datei: BereitgestellteDatei }
+  /** Der Agent schreibt gleich eine Datei im Arbeitsordner – die Chat-Spalte lädt neu. Nur live. */
+  | { art: "datei_geaendert"; pfad: string }
+  /** Füllstand des Context Windows, wie Copilot ihn meldet (session.usage_info). Nur live. */
+  | { art: "kontext"; aktuell: number; grenze: number }
   | { art: "fehler"; meldung: string };
+
+/** Ein Schritt im Plan des Agenten */
+export interface PlanSchritt {
+  text: string;
+  status: "offen" | "laeuft" | "erledigt";
+}
+
+/** Eine Datei, die der Agent im Chat zum Download bereitgestellt hat */
+export interface BereitgestellteDatei {
+  /** Relativ zum Arbeitsordner der Aufgabe, mit / */
+  pfad: string;
+  name: string;
+  /** Bytes */
+  groesse: number;
+  beschreibung: string | null;
+}
+
+/**
+ * Eine Datei, die der Agent in seinem Arbeitsordner angelegt oder geändert hat. Vorher ist der Stand vor
+ * seiner ersten Änderung in diesem Chat, nachher der Stand jetzt auf der Platte.
+ */
+export interface DateiStand {
+  pfad: string;
+  /** Vor der ersten Änderung gab es die Datei nicht */
+  neu: boolean;
+  /** Inzwischen nicht mehr da */
+  geloescht: boolean;
+  /** Zeilen dazu bzw. weg; null, wenn kein Text (zu groß, binär) */
+  rein: number | null;
+  raus: number | null;
+  geaendertAm: string;
+}
+
+/** Vorher und nachher einer Datei als Text; null = gab es nicht bzw. nicht als Text lesbar */
+export interface DateiVergleich {
+  pfad: string;
+  vorher: string | null;
+  nachher: string | null;
+}
+
+/** Füllstand des Context Windows eines Chats */
+export interface KontextStand {
+  aktuell: number;
+  grenze: number;
+}
 
 /** Ein Ereignis, wie es in der Datenbank liegt. */
 export type GespeichertesEreignis = Ereignis & { nr: number; zeitpunkt: string };
@@ -187,6 +240,8 @@ export interface AufgabeMitVerlauf {
   verbrauch: VerbrauchSumme;
   /** Was gerade live mitläuft (null, wenn der Agent nicht arbeitet) – damit beim Zurückwechseln nichts fehlt */
   live: LiveStand | null;
+  /** Füllstand des Context Windows aus dem letzten Lauf (nur seit dem Start der App bekannt) */
+  kontext: KontextStand | null;
 }
 
 /**

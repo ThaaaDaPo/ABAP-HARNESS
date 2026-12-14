@@ -27,6 +27,8 @@ import type {
   VerbrauchSumme,
   VerbrauchUebersicht,
   VerwaisteArbeitsordner,
+  DateiStand,
+  DateiVergleich,
 } from "../gemeinsam/typen.ts";
 import type {
   BuilderUmgebung,
@@ -77,6 +79,14 @@ export const sendeNachricht = (id: string, text: string, dateien: HochgeladeneDa
   anfrage(`/aufgaben/${id}/nachrichten`, { method: "POST", body: JSON.stringify({ text, dateien }) });
 /** Adresse zum Herunterladen einer angehängten Datei (pfad relativ zum Arbeitsordner) */
 export const dateiAdresse = (aufgabeId: string, pfad: string) => `/api/aufgaben/${aufgabeId}/datei?pfad=${encodeURIComponent(pfad)}`;
+
+/** Eine Datei aus dem Arbeitsordner (bereitgestellt oder vom Agenten geändert) */
+export const arbeitsdateiAdresse = (aufgabeId: string, pfad: string) => `/api/aufgaben/${aufgabeId}/arbeitsdatei?pfad=${encodeURIComponent(pfad)}`;
+
+export const holeDateiStaende = (aufgabeId: string) => anfrage<DateiStand[]>(`/aufgaben/${aufgabeId}/dateistaende`);
+
+export const holeDateiVergleich = (aufgabeId: string, pfad: string) =>
+  anfrage<DateiVergleich>(`/aufgaben/${aufgabeId}/dateivergleich?pfad=${encodeURIComponent(pfad)}`);
 
 export const brecheAb = (id: string) => anfrage(`/aufgaben/${id}/abbrechen`, { method: "POST" });
 

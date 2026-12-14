@@ -1,9 +1,10 @@
 // Macht aus den Ereignissen eines Chats „Runden“ (E-107): Jede Nachricht von David beginnt eine Runde.
 // Darin steht getrennt, was der Agent auf dem Weg getan hat (Prozess: Denken, Tool-Aufrufe, Freigaben,
 // Rückfragen, Zwischentexte, Aufträge) und was das Ergebnis ist (Ausgabe: seine letzte Antwort).
-// Dazu die Änderungen am ABAP-Code, die unter der Ausgabe stehen, und Angaben wie Modell und Verbrauch.
+// Dazu die Änderungen am ABAP-Code und die bereitgestellten Dateien, die unter der Ausgabe stehen, und
+// Angaben wie Modell und Verbrauch.
 import { findeAenderungsId } from "../../../gemeinsam/aenderungs-hinweis.ts";
-import type { AngehaengteDatei, Ereignis, PostfachArt, VerbrauchSumme } from "../../../gemeinsam/typen.ts";
+import type { AngehaengteDatei, BereitgestellteDatei, Ereignis, PostfachArt, VerbrauchSumme } from "../../../gemeinsam/typen.ts";
 import type { AuftragsDaten } from "../ablauf/AuftragsBaum.tsx";
 
 /** Ein Ereignis, wie die Oberfläche es kennt: gespeichert mit Zeitpunkt, live bekommt es den Empfangszeitpunkt */
@@ -41,6 +42,8 @@ export interface Runde {
   ausgabe: string | null;
   /** Änderungssätze des ADT-MCP aus dieser Runde, in der Reihenfolge ihres Entstehens */
   aenderungen: string[];
+  /** Dateien, die der Agent in dieser Runde zum Download bereitgestellt hat */
+  downloads: BereitgestellteDatei[];
   agent: string | null;
   /** Der Agent arbeitete mit seinem eigenen Modell statt mit dem des Chats (beauftragt, E-115) */
   modellVomAgenten: boolean;
@@ -60,6 +63,7 @@ function neueRunde(schluessel: number, nutzer: Runde["nutzer"], zeitpunkt?: stri
     schritte: [],
     ausgabe: null,
     aenderungen: [],
+    downloads: [],
     agent: null,
     modellVomAgenten: false,
     modell: null,
@@ -70,8 +74,11 @@ function neueRunde(schluessel: number, nutzer: Runde["nutzer"], zeitpunkt?: stri
   };
 }
 
-/** Tool-Aufrufe, die eine eigene Darstellung haben (Rückfrage als Dialog, Aufträge als Baum) */
-const eigeneDarstellung = new Set(["rueckfrage_stellen", "agent_beauftragen"]);
+/**
+ * Tool-Aufrufe, die eine eigene Darstellung haben: Rückfrage als Dialog, Aufträge als Baum, Plan rechts in
+ * der Spalte, bereitgestellte Dateien als Download unter der Antwort
+ */
+const eigeneDarstellung = new Set(["rueckfrage_stellen", "agent_beauftragen", "plan_setzen", "datei_bereitstellen"]);
 
 /**
  * `laeuft`: Die letzte Runde ist noch im Gang. Dann ist ein Text des Agenten nur dann Ausgabe, wenn
@@ -182,6 +189,10 @@ export function bildeRunden(ereignisse: AnzeigeEreignis[], laeuft: boolean): Run
         break;
       case "fehler":
         r.abschluss.push({ art: "fehler", text: e.meldung });
+        break;
+      case "datei_bereitgestellt":
+        // Dieselbe Datei zweimal bereitgestellt: einmal zeigen, mit dem neuesten Stand
+        r.downloads = [...r.downloads.filter((d) => d.pfad !== e.datei.pfad), e.datei];
         break;
       case "adt_behalten":
         // Keep auf einen Entwurf speichert erst – der neue Änderungssatz steht dann mit unter der Runde

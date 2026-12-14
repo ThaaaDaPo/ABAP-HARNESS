@@ -14,6 +14,9 @@ Weitermachen über die Warteschlange), war der ursprüngliche Plan für Workflow
 Verlauf. Wird nach einem Neustart im Postfach freigegeben, führt die Plattform den Aufruf aus und setzt
 den Agenten mit dem Ergebnis fort. Darstellung je Typ, Filter, Suche und die Übergabenotiz sind gebaut,
 siehe [13-luecken-geschlossen](13-luecken-geschlossen.md).
+**Seit 2026-12-14 (E-158) bricht Ablehnen nirgends mehr ab** – auch im Chat macht der Agent ohne den Schritt
+weiter und sagt, was fehlt; anhalten geht über Stopp. Die Karte im Chat ist eine Zeile (E-157), siehe
+[20-chat-spalte](20-chat-spalte.md).
 Was noch Vorschlag ist, steht in [08-phase-1](08-phase-1.md) unter „Festlegungen in Schritt 3“.
 
 ## Problem

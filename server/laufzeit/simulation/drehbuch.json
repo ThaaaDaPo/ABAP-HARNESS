@@ -80,6 +80,192 @@
     ]
   },
   {
+    "beschreibung": "Word und Excel: Der Agent erzeugt ein Konzept als Word-Dokument (word_erstellen, aus Markdown) und eine Objektliste als Excel-Datei (excel_erstellen); beide stehen unter der Antwort zum Download",
+    "wennEnthaelt": [
+      "word",
+      "excel"
+    ],
+    "schritte": [
+      {
+        "tool": "word_erstellen",
+        "argumente": {
+          "pfad": "konzept.docx",
+          "titel": "Konzept (Simulation)",
+          "beschreibung": "Konzept mit Ziel, Objekten und nächsten Schritten",
+          "inhalt": "# Konzept (Simulation)\n\n## Ziel\n\nKundenstammdaten **schneller** lesen – ohne `SELECT *`.\n\n## Betroffene Objekte\n\n| Objekt | Typ | Paket |\n|---|---|---|\n| ZCL_KUNDEN_SERVICE | Klasse | $TMP |\n| ZBC_REPORT | Report | $TMP |\n\n## Vorgehen\n\n1. Methode `GET_NAME` anlegen\n2. Unit-Tests ergänzen\n   - Kunde vorhanden\n   - Kunde fehlt\n3. Abnahme\n\n> Hinweis: Nur im Entwicklungssystem.\n\n```abap\nSELECT SINGLE name1 FROM kna1 INTO @rv_name WHERE kunnr = @iv_kunnr.\n```\n"
+        }
+      },
+      {
+        "tool": "excel_erstellen",
+        "argumente": {
+          "pfad": "objekte.xlsx",
+          "beschreibung": "Objektliste mit Zeilenzahlen",
+          "blaetter": [
+            {
+              "name": "Objekte",
+              "zeilen": [
+                [
+                  "Objekt",
+                  "Typ",
+                  "Paket",
+                  "Zeilen",
+                  "Kunde"
+                ],
+                [
+                  "ZCL_KUNDEN_SERVICE",
+                  "CLAS",
+                  "$TMP",
+                  120,
+                  "0000100042"
+                ],
+                [
+                  "ZBC_REPORT",
+                  "PROG",
+                  "$TMP",
+                  45,
+                  "0000100043"
+                ]
+              ]
+            },
+            {
+              "name": "Summe",
+              "zeilen": [
+                [
+                  "Objekte",
+                  "Zeilen gesamt"
+                ],
+                [
+                  2,
+                  165
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "text": "*(Simulation)* Das Konzept als Word-Dokument und die Objektliste als Excel-Datei stehen unten zum Download bereit."
+      }
+    ]
+  },
+  {
+    "beschreibung": "Datei erstellen: Der Agent zeigt seinen Plan (plan_setzen), schreibt einen Bericht und eine CSV in den Arbeitsordner, ändert den Bericht noch einmal und stellt beide zum Download bereit (datei_bereitstellen)",
+    "wennEnthaelt": [
+      "bericht",
+      "datei erstell",
+      "download"
+    ],
+    "schritte": [
+      {
+        "tool": "plan_setzen",
+        "argumente": {
+          "schritte": [
+            {
+              "text": "Bericht schreiben",
+              "status": "laeuft"
+            },
+            {
+              "text": "Tabelle als CSV ablegen",
+              "status": "offen"
+            },
+            {
+              "text": "Dateien bereitstellen",
+              "status": "offen"
+            }
+          ]
+        }
+      },
+      {
+        "datei": "bericht.md",
+        "inhalt": "# Bericht (Simulation)\n\nEntwurf.\n"
+      },
+      {
+        "warten": 400
+      },
+      {
+        "datei": "bericht.md",
+        "inhalt": "# Bericht (Simulation)\n\n## Ergebnis\n\nAlles erledigt.\n\n## Nächste Schritte\n\n- Abnahme am Firmenrechner\n"
+      },
+      {
+        "tool": "plan_setzen",
+        "argumente": {
+          "schritte": [
+            {
+              "text": "Bericht schreiben",
+              "status": "erledigt"
+            },
+            {
+              "text": "Tabelle als CSV ablegen",
+              "status": "laeuft"
+            },
+            {
+              "text": "Dateien bereitstellen",
+              "status": "offen"
+            }
+          ]
+        }
+      },
+      {
+        "datei": "daten/objekte.csv",
+        "inhalt": "Objekt;Typ;Paket\nZCL_BEISPIEL;CLAS;$TMP\nZBC_REPORT;PROG;$TMP\n"
+      },
+      {
+        "tool": "plan_setzen",
+        "argumente": {
+          "schritte": [
+            {
+              "text": "Bericht schreiben",
+              "status": "erledigt"
+            },
+            {
+              "text": "Tabelle als CSV ablegen",
+              "status": "erledigt"
+            },
+            {
+              "text": "Dateien bereitstellen",
+              "status": "laeuft"
+            }
+          ]
+        }
+      },
+      {
+        "tool": "datei_bereitstellen",
+        "argumente": {
+          "pfad": "bericht.md",
+          "beschreibung": "Bericht mit Ergebnis und nächsten Schritten"
+        }
+      },
+      {
+        "tool": "datei_bereitstellen",
+        "argumente": {
+          "pfad": "daten/objekte.csv"
+        }
+      },
+      {
+        "tool": "plan_setzen",
+        "argumente": {
+          "schritte": [
+            {
+              "text": "Bericht schreiben",
+              "status": "erledigt"
+            },
+            {
+              "text": "Tabelle als CSV ablegen",
+              "status": "erledigt"
+            },
+            {
+              "text": "Dateien bereitstellen",
+              "status": "erledigt"
+            }
+          ]
+        }
+      },
+      {
+        "text": "*(Simulation)* Fertig: Der Bericht und die Objektliste stehen unten zum Download bereit."
+      }
+    ]
+  },
+  {
     "beschreibung": "Workflow starten: Der Agent ruft workflow_starten auf (Agenten-Seite: Workflow „Wöchentliche Jira-Ticket-Qualitätsprüfung“ zuordnen). Freigaben des Laufs erscheinen im Chat",
     "wennEnthaelt": [
       "workflow"

@@ -15,7 +15,7 @@ import type { ModellInfo } from "../../../gemeinsam/typen.ts";
 import { laufzeitName } from "../../gateway/gateway.ts";
 import { startAngaben } from "../../mcp/mcp-dienst.ts";
 import type { AgentenLaufzeit, AgentenSitzung, EreignisEmpfaenger, SitzungsEinstellungen } from "../laufzeit.ts";
-import { erstelleBerechtigungsPruefung, shellWerkzeuge } from "./berechtigungen.ts";
+import { erstelleBerechtigungsPruefung, liegtImOrdner, shellWerkzeuge } from "./berechtigungen.ts";
 import { uebersetze } from "./ereignisse-uebersetzen.ts";
 import { erstelleGatewayHooks } from "./gateway-hooks.ts";
 import { modellPreise, type PreisEinheit } from "./modell-preise.ts";
@@ -30,7 +30,7 @@ const umgebungsRegeln = [
   "- Dateien kannst du nur im Arbeitsverzeichnis lesen und schreiben. Die Ordner deiner Skills (references/, assets/, scripts/) darfst du lesen.",
   "- Manche Tool-Aufrufe brauchen eine Freigabe durch den Nutzer. Der Aufruf wartet dann, bis er entschieden hat – das ist normal. " +
     "Kündige ihn nicht vorher an und frag nicht zusätzlich um Erlaubnis. Wünscht der Nutzer Änderungen, bekommst du sie als " +
-    "Ergebnis und rufst das Tool angepasst erneut auf. Hat er verworfen, hör ohne weiteren Text auf. " +
+    "Ergebnis und rufst das Tool angepasst erneut auf. Hat er abgelehnt, mach ohne diesen Schritt weiter und sag am Ende, was fehlt. " +
     "Ist die Aufgabe mit dem freigegebenen Aufruf erledigt, genügt ein kurzer Satz.",
   // E-47: nur bei wirklich wichtigen Fragen, aber nicht so selten, dass das Ergebnis leidet.
   "- Rückfragen: Fehlt dir eine Information oder Entscheidung, die das Ergebnis wesentlich verändert und die du nicht " +
@@ -38,6 +38,9 @@ const umgebungsRegeln = [
     "Bündle mehrere Fragen in einer Rückfrage. Für Kleinigkeiten triff eine begründete Annahme und nenne sie im Ergebnis. " +
     "Rate aber nicht, wenn das Ergebnis an der Frage hängt – lieber einmal fragen als eine falsche Lösung abliefern.",
   "- Wird eine Aktion abgelehnt, nimm das hin und sage dem Nutzer, was du nicht tun konntest.",
+  "- Soll der Nutzer eine Datei bekommen, lege sie im Arbeitsverzeichnis an und stelle sie mit datei_bereitstellen bereit. " +
+    "Word-Dokumente erzeugst du mit word_erstellen (aus Markdown), Excel-Dateien mit excel_erstellen – beide stellen die Datei selbst bereit. " +
+    "Bei Aufgaben mit mehreren Schritten zeige deinen Plan mit plan_setzen und hake ab, was erledigt ist.",
 ].join("\n");
 
 /**
@@ -127,8 +130,12 @@ function sitzungsKonfiguration(einstellungen: SitzungsEinstellungen): SessionCon
       ? { skillDirectories: einstellungen.skillOrdner, disabledSkills: einstellungen.abgeschalteteSkills }
       : {}),
     excludedTools: [...shellWerkzeuge, ...verboten],
-    hooks: erstelleGatewayHooks(gateway),
-    onPermissionRequest: erstelleBerechtigungsPruefung(einstellungen.workspaceOrdner, gateway, einstellungen.skillLeseOrdner),
+    hooks: erstelleGatewayHooks(gateway, (pfad) => {
+      // Relativ gemeinte Pfade beziehen sich auf den Arbeitsordner; außerhalb lehnt die Berechtigungsprüfung ab
+      const absolut = path.resolve(einstellungen.workspaceOrdner, pfad);
+      if (liegtImOrdner(einstellungen.workspaceOrdner, absolut)) einstellungen.vorSchreiben?.(absolut);
+    }),
+    onPermissionRequest: erstelleBerechtigungsPruefung(einstellungen.workspaceOrdner, gateway, einstellungen.skillLeseOrdner, einstellungen.vorSchreiben),
   };
 }
 

@@ -77,6 +77,8 @@ class SimulationsSitzung implements AgentenSitzung {
   private auftragErteilt = false;
   /** Wie Copilot: Eine neue Sitzung bekommt nach der ersten Nachricht einen Titel */
   private titelOffen: boolean;
+  /** Erfundener Füllstand des Context Windows (Tokens) */
+  private kontext = 9_000;
 
   constructor(id: string, einstellungen: SitzungsEinstellungen, empfaenger: EreignisEmpfaenger, aufrufer: McpAufrufer, neu: boolean) {
     this.id = id;
@@ -98,7 +100,11 @@ class SimulationsSitzung implements AgentenSitzung {
     geschrieben += this.einstellungen.nurGespraech ? await this.antworteImGespraech(nachricht) : await this.spiele(nachricht);
     geschrieben += await this.beauftrageAgenten(text);
     await this.meldeBeispielergebnis(text);
-    this.empfaenger({ art: "verbrauch", ...erfundenerVerbrauch(modell, this.einstellungen.auftrag.length + text.length, geschrieben) });
+    const verbrauch = erfundenerVerbrauch(modell, this.einstellungen.auftrag.length + text.length, geschrieben);
+    this.empfaenger({ art: "verbrauch", ...verbrauch });
+    // Wie session.usage_info: Der Kontext wächst mit jeder Nachricht
+    this.kontext += verbrauch.eingabeTokens + verbrauch.ausgabeTokens;
+    this.empfaenger({ art: "kontext", aktuell: this.kontext, grenze: 128_000 });
     this.meldeTitel(nachricht);
   }
 
@@ -130,6 +136,12 @@ class SimulationsSitzung implements AgentenSitzung {
         this.empfaenger({ art: "tool_ende", aufrufId, erfolgreich, ergebnis });
         // Wie ein echtes Modell auf einen Änderungswunsch reagieren: mit dem Drehbuch dafür
         if (!erfolgreich && ergebnis.includes("wünscht Änderungen")) return geschrieben + (await this.spiele(ergebnis));
+        // Abgelehnt (E-158): wie ein echtes Modell ohne den Schritt zu Ende kommen und sagen, was fehlt
+        if (!erfolgreich && ergebnis.includes("abgelehnt")) {
+          const ende = `*(Simulation)* \`${schritt.tool}\` wurde abgelehnt und nicht ausgeführt. Den Rest habe ich ohne diesen Schritt erledigt; was davon abhing, bleibt offen.`;
+          await this.schreibe(ende);
+          return geschrieben + ende.length;
+        }
       } else {
         const { agentName, auftrag, abgeschalteteSkills } = this.einstellungen;
         const ausgabe = schritt.text
@@ -320,6 +332,7 @@ class SimulationsSitzung implements AgentenSitzung {
       this.empfaenger({ art: "tool_ende", aufrufId, erfolgreich: false, ergebnis: "Schreiben ist nur im Workspace-Ordner erlaubt." });
       return;
     }
+    this.einstellungen.vorSchreiben?.(ziel);
     fs.mkdirSync(path.dirname(ziel), { recursive: true });
     fs.writeFileSync(ziel, inhalt, "utf8");
     this.empfaenger({ art: "tool_ende", aufrufId, erfolgreich: true, ergebnis: `${datei} geschrieben (${inhalt.split("\n").length} Zeilen).` });

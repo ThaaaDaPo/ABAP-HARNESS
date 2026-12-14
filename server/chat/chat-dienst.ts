@@ -6,19 +6,19 @@
 // eines Laufs etwas dazu (Fortsetzung aus dem Postfach), wartet es in der Warteschlange.
 //
 // Freigaben und Rückfragen im Chat (E-54): Der Agent wartet mitten im Tool-Aufruf auf David. Hat
-// David entschieden, geht der Aufruf an genau der Stelle weiter.
+// David entschieden, geht der Aufruf an genau der Stelle weiter. Lehnt er ab, endet die Aufgabe nicht:
+// Der Agent erfährt es und macht ohne den Schritt weiter (E-158).
 //
 // Workflows: Agenten und Orchestratoren eines Laufs sind ebenfalls Aufgaben und laufen hier (arbeiteAn).
 // Ihre Freigaben warten genauso im Aufruf – entschieden wird im Postfach oder, wenn ein Agent den
-// Workflow im Chat gestartet hat, in diesem Chat (E-68). Lehnt David dort ab, endet nicht die Aufgabe:
-// Der Agent erfährt es als Ergebnis des Aufrufs und reagiert darauf.
+// Workflow im Chat gestartet hat, in diesem Chat (E-68).
 //
 // Aufträge im Chat: Ein Orchestrator (Agent, der andere beauftragen darf) gibt Agenten Aufträge. Jeder
 // beauftragte Agent arbeitet als eigene Aufgabe mit Herkunft "auftrag"; seine Freigaben erscheinen im
-// Chat des Orchestrators und werden wie im Workflow behandelt (Ablehnen → er reagiert selbst). Bricht
+// Chat des Orchestrators. Bricht
 // David den Chat ab oder löscht ihn, gilt das auch für die beauftragten Agenten – verschachtelt bis unten.
 import { randomUUID } from "node:crypto";
-import type { AufgabenStatus, Ereignis, LiveStand, ModellInfo, ModellWahl } from "../../gemeinsam/typen.ts";
+import type { AufgabenStatus, Ereignis, KontextStand, LiveStand, ModellInfo, ModellWahl } from "../../gemeinsam/typen.ts";
 import { holeAgent, standardAgentId } from "../agenten/agenten-ordner.ts";
 import { chatDesLaufs, istProbelauf } from "../datenbank/workflow-laeufe.ts";
 import * as aufgaben from "../datenbank/aufgaben.ts";
@@ -36,6 +36,7 @@ import { erstelleSkriptWerkzeug } from "../instructions/skript-werkzeug.ts";
 import { arbeitsordnerDer, loescheArbeitsordner } from "../arbeitsordner/arbeitsordner.ts";
 import { legeDateiAb, type Abgelegt } from "../dateien/ablage.ts";
 import { anhangsText } from "../dateien/anhang-text.ts";
+import { merkeVorher } from "../dateien/datei-staende.ts";
 import type { AgentenLaufzeit, AgentenSitzung, SitzungsEinstellungen } from "../laufzeit/laufzeit.ts";
 import { WartendeEntscheidungen, type NutzerEntscheidung } from "../postfach/entscheidungen.ts";
 import { erstellePlattformTools, type PlattformTool } from "../postfach/plattform-tools.ts";
@@ -87,14 +88,6 @@ export interface SitzungsVorgaben {
   ersetzeAuftrag: boolean;
 }
 
-/**
- * Workflow, Auftrag eines Orchestrators oder Lauf einer geplanten Aufgabe: Eine Ablehnung beendet nicht die
- * Aufgabe, der Agent reagiert selbst.
- */
-function reagiertSelbst(aufgabe: aufgaben.AufgabeIntern | null): boolean {
-  return !!aufgabe && (aufgabe.workflowLauf !== null || aufgabe.herkunft === "auftrag" || aufgabe.herkunft === "geplant");
-}
-
 /** Ergebnis eines Laufs für einen Workflow-Schritt */
 export interface SchrittAntwort {
   /** Letzte Antwort des Agenten */
@@ -119,8 +112,8 @@ export class ChatDienst {
   private sitzungsWahl = new Map<string, string>();
   /** Tool-Aufrufe im Chat, die auf Davids Entscheidung warten */
   private entscheidungen = new WartendeEntscheidungen();
-  /** Aufgaben, die nach dem Ende des Laufs als abgebrochen gelten (Vorschlag verworfen) */
-  private abgebrochenNachLauf = new Set<string>();
+  /** Füllstand des Context Windows je Chat, wie Copilot ihn zuletzt gemeldet hat (nur im Speicher) */
+  private kontextStaende = new Map<string, KontextStand>();
   /** Je laufendem Chat: Kennung des Laufs und Agent – damit der Verbrauch einer Nachricht zusammenbleibt */
   private laeufe = new Map<string, { lauf: string; agentId: string }>();
   private ergaenzungen: ChatErgaenzung[] = [];
@@ -205,6 +198,7 @@ export class ChatDienst {
 
     aufgaben.loescheAufgabe(this.db, aufgabeId);
     this.live.vergiss(aufgabeId);
+    this.kontextStaende.delete(aufgabeId);
     loescheArbeitsordner(this.einstellungen.workspaceOrdner, aufgabeId);
     for (const auftrag of aufgaben.holeAuftraegeDesChats(this.db, aufgabeId)) await this.loescheAufgabe(auftrag.id);
     meldeUebersicht({ bereich: "aufgaben" });
@@ -357,18 +351,13 @@ export class ChatDienst {
     }
     meldeUebersicht({ bereich: "postfach" });
 
-    // Verworfen im Chat: Wer wartet, soll nichts mehr schreiben – laufende Läufe gleich anhalten.
-    // Wartet der Aufruf in einem Workflow oder bei einem beauftragten Agenten, reagiert der Agent selbst
-    // auf die Ablehnung; der Chat, in dem entschieden wird, wartet ohnehin nur auf dessen Ende.
-    const ausWorkflow = reagiertSelbst(aufgaben.holeAufgabe(this.db, wartend.herkunftId));
-    const betroffen = ausWorkflow ? [] : [...new Set([aufgabeId, wartend.herkunftId])].filter((id) => this.laufend.has(id));
-    if (entscheidung.art === "verworfen") for (const id of betroffen) this.abgebrochenNachLauf.add(id);
+    // Abgelehnt: Der Agent erfährt es als Ergebnis seines Aufrufs und macht ohne den Schritt weiter – im Chat
+    // wie im Workflow (E-158). Anhalten geht über „Stopp“ (brecheAb), das hält die Sitzung selbst an.
     wartend.loese(entscheidung);
-    if (entscheidung.art === "verworfen") for (const id of betroffen) void this.sitzungen.get(id)?.abbrechen();
     // Hat der Agent mehrere Aufrufe gleichzeitig gestellt, wartet er ggf. noch auf die übrigen.
     if (this.laufend.has(aufgabeId)) this.setzeStatus(aufgabeId, this.wartetAufDavid(aufgabeId) ? "wartet" : "arbeitet");
     else this.aktualisiereStatus(aufgabeId);
-    if (wartend.herkunftId !== aufgabeId && this.laufend.has(wartend.herkunftId) && (entscheidung.art !== "verworfen" || ausWorkflow)) {
+    if (wartend.herkunftId !== aufgabeId && this.laufend.has(wartend.herkunftId)) {
       this.setzeStatus(wartend.herkunftId, "arbeitet");
     }
     return true;
@@ -532,7 +521,7 @@ export class ChatDienst {
       .finally(() => {
         this.laufend.delete(aufgabe.id);
         this.meldeLaufVerbrauch(aufgabe.id);
-        this.aktualisiereStatus(aufgabe.id, this.abgebrochenNachLauf.delete(aufgabe.id) ? "abgebrochen" : "bereit");
+        this.aktualisiereStatus(aufgabe.id);
         this.arbeiteWeiter();
       });
   }
@@ -670,16 +659,15 @@ export class ChatDienst {
   private sitzungsEinstellungen(aufgabe: aufgaben.AufgabeIntern, wahl: ModellWahl): SitzungsEinstellungen {
     const aufgabeId = aufgabe.id;
     const agent = this.agentDer(aufgabe);
-    // Freigaben und Rückfragen warten immer im Aufruf auf David (E-54). Im Workflow und bei Aufträgen
-    // beendet eine Ablehnung nicht die Aufgabe – der Agent reagiert selbst.
-    const selbst = reagiertSelbst(aufgabe);
+    // Freigaben und Rückfragen warten immer im Aufruf auf David (E-54). Eine Ablehnung beendet die Aufgabe
+    // nicht – der Agent macht ohne den Schritt weiter (E-158).
+    const arbeitsordner = this.arbeitsordner(aufgabeId);
     const probelauf = aufgabe.workflowLauf !== null && istProbelauf(this.db, aufgabe.workflowLauf);
     const kontext = {
       db: this.db,
       aufgabeId,
       melde: (ereignis: Ereignis) => this.melde(aufgabeId, ereignis),
       warteAufNutzer: (nr: number) => this.warteAufEntscheidung(aufgabeId, nr),
-      ...(selbst ? { reagiertSelbst: true } : {}),
     };
     const ordner = this.einstellungen.instructionsOrdner;
     const skills = skillsFuerSitzung(ordner, agent.skills);
@@ -688,10 +676,14 @@ export class ChatDienst {
     const zusatz = this.ergaenzungen.flatMap((e) => e.zusatzWerkzeuge(aufgabe));
     // Gilt immer, auch wenn die Vorgaben den Auftrag ersetzen – z. B. der Projektkontext
     const systemZusaetze = this.ergaenzungen.map((e) => e.systemZusatz?.(aufgabe) ?? null).filter(Boolean);
-    const arbeitsordner = this.arbeitsordner(aufgabeId);
     const gesperrt = (adresse: ToolAdresse) =>
       this.ergaenzungen.some((e) => e.gesperrteTools?.(aufgabeId).includes(`${adresse.server}/${adresse.tool}`) ?? false);
     const gateway = new ToolGateway({ ...kontext, agentId: agent.id, gesperrt, ...(probelauf ? { probelauf } : {}) });
+    // Stand vor der ersten Änderung merken – für Vorher/Nachher in der Spalte rechts im Chat
+    const vorSchreiben = (pfad: string) => {
+      const relativ = merkeVorher(this.db, aufgabeId, arbeitsordner, pfad);
+      if (relativ) this.melde(aufgabeId, { art: "datei_geaendert", pfad: relativ });
+    };
     return {
       agentName: agent.name,
       // Zugeordnete Instructions hängen hinter dem Auftrag – so sind sie eindeutig drin (auch in der Simulation sichtbar).
@@ -709,11 +701,21 @@ export class ChatDienst {
       mcpServer: holeAlleServer().filter((s) => agent.mcpServer.includes(s.schluessel)),
       gateway,
       // skript_ausfuehren nur, wenn der Agent Skills mit Skripten hat und es nicht verboten ist
-      plattformTools: [...erstellePlattformTools(kontext), ...erstelleSkriptWerkzeug({ skills: skills.zugeordnet, gateway, arbeitsordner }), ...zusatz],
+      plattformTools: [
+        ...erstellePlattformTools({ ...kontext, arbeitsordner, vorSchreiben }),
+        ...erstelleSkriptWerkzeug({ skills: skills.zugeordnet, gateway, arbeitsordner }),
+        ...zusatz,
+      ],
       skillOrdner: skills.ordner,
       abgeschalteteSkills: skills.abgeschaltet,
       skillLeseOrdner: skills.zugeordnet.map((s) => s.ordner),
+      vorSchreiben,
     };
+  }
+
+  /** Füllstand des Context Windows aus dem letzten Lauf; null, solange Copilot seit dem Start nichts gemeldet hat */
+  kontextStand(aufgabeId: string): KontextStand | null {
+    return this.kontextStaende.get(aufgabeId) ?? null;
   }
 
   private setzeStatus(aufgabeId: string, status: AufgabenStatus): void {
@@ -736,6 +738,7 @@ export class ChatDienst {
   /** Speichert das Ereignis (wenn nötig) und zeigt es live an. */
   melde(aufgabeId: string, ereignis: Ereignis): void {
     if (ereignis.art === "titel") return this.uebernimmTitel(aufgabeId, ereignis.titel);
+    if (ereignis.art === "kontext") this.kontextStaende.set(aufgabeId, { aktuell: ereignis.aktuell, grenze: ereignis.grenze });
     // Verbrauch eines Modellaufrufs: in die eigene Tabelle. Live gehen die Summe des laufenden Laufs an
     // den Chat und ein Hinweis an Verbrauchsseite und Ablauf-Baum; die Summe im Verlauf kommt am Ende des Laufs.
     if (ereignis.art === "verbrauch") {

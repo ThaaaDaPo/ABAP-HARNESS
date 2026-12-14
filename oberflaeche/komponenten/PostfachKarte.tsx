@@ -1,7 +1,8 @@
 // Ein Eintrag im Postfach: was der Agent vorschlägt, fragt oder gemeldet hat, und die passenden Aktionen.
 // Unter den Knöpfen steht jeweils, was passiert – damit klar ist, wann die KI wieder ins Spiel kommt.
 // Einträge aus Workflows: Es wartet nur die betroffene Aufgabe des Laufs im Aufruf (wie im Chat).
-// Ablehnen bricht dort nicht ab – der Agent erfährt es und reagiert darauf.
+// Ablehnen bricht nirgends ab – der Agent erfährt es und macht ohne den Schritt weiter (E-158).
+// Offene Freigaben im Chat zeigt die kompakte FreigabeKarte (E-157), nicht diese Karte.
 import { useState } from "react";
 import type { PostfachEintrag, PostfachStatus } from "../../gemeinsam/typen.ts";
 import { ArgumenteAnzeige } from "./ArgumenteAnzeige.tsx";
@@ -23,20 +24,13 @@ interface Eigenschaften {
   aktionen: PostfachAktionen;
   /** Eine Aktion für diesen Eintrag läuft gerade (Freigeben kann dauern) */
   beschaeftigt: boolean;
-  /**
-   * Im Chat (E-54): Der Agent wartet auf die Entscheidung. Den Änderungswunsch schreibt David in die
-   * Karte (E-55) oder ins normale Eingabefeld – beides geht an den wartenden Agenten.
-   */
-  imChat?: boolean;
-  /** Im Chat: der wirkliche Tool-Aufruf nach der Freigabe (Ergebnis oder Fehler) */
-  ausfuehrung?: { erfolgreich: boolean; ergebnis: string };
 }
 
 const statusTexte: Record<PostfachStatus, string> = {
   offen: "offen",
   fehlgeschlagen: "Ausführung fehlgeschlagen",
   freigegeben: "freigegeben",
-  verworfen: "verworfen",
+  verworfen: "abgelehnt",
   aenderung_angefordert: "Änderung angefordert",
   beantwortet: "beantwortet",
   zur_kenntnis: "zur Kenntnis genommen",
@@ -48,24 +42,13 @@ function artText(eintrag: PostfachEintrag): string {
   return "Freigabe nötig";
 }
 
-/** Was Freigeben und Verwerfen bzw. Ablehnen bewirken – je nachdem, wer wartet */
-function freigabeHinweis(eintrag: PostfachEintrag, imChat: boolean): string {
-  if (eintrag.geplantId !== null) {
-    return "Der Lauf einer geplanten Aufgabe wartet: Freigeben führt den Aufruf aus, der Agent macht mit dem Ergebnis weiter. Ablehnen: Der Aufruf unterbleibt, der Agent macht ohne diesen Schritt weiter. Einen Änderungswunsch schreibst du darunter.";
-  }
-  if (eintrag.workflowLauf !== null) {
-    return "Nur dieser Agent im Workflow wartet: Freigeben führt den Aufruf aus, er macht mit dem Ergebnis weiter. Ablehnen: Der Aufruf unterbleibt, der Agent erfährt es und reagiert darauf – der Lauf geht weiter. Einen Änderungswunsch schreibst du darunter.";
-  }
-  if (imChat) {
-    return "Freigeben führt den Aufruf aus. Verwerfen bricht ab. Ein Änderungswunsch – hier oder im Eingabefeld – lässt den Agenten neu vorlegen.";
-  }
-  return "Freigeben führt den Aufruf aus; danach macht der Agent mit dem Ergebnis weiter, sobald er frei ist. Verwerfen bricht die Aufgabe ab. Bei Änderungswünschen überarbeitet der Agent den Vorschlag.";
+/** Was Freigeben und Ablehnen bewirken */
+function freigabeHinweis(): string {
+  return "Freigeben führt den Aufruf aus, der Agent macht mit dem Ergebnis weiter. Ablehnen: Der Aufruf unterbleibt, der Agent macht ohne diesen Schritt weiter. Einen Änderungswunsch schreibst du darunter.";
 }
 
-export function PostfachKarte({ eintrag, aktionen, beschaeftigt, imChat = false, ausfuehrung }: Eigenschaften) {
+export function PostfachKarte({ eintrag, aktionen, beschaeftigt }: Eigenschaften) {
   const offen = eintrag.status === "offen" || eintrag.status === "fehlgeschlagen";
-  // Workflow und geplante Aufgabe: Ablehnen beendet nichts, der Agent reagiert selbst
-  const reagiertSelbst = eintrag.workflowLauf !== null || eintrag.geplantId !== null;
   const [antwortOffen, setAntwortOffen] = useState(false);
   const [text, setText] = useState("");
 
@@ -76,71 +59,26 @@ export function PostfachKarte({ eintrag, aktionen, beschaeftigt, imChat = false,
     setAntwortOffen(false);
   }
 
-  function verwirf() {
-    if (reagiertSelbst) {
-      const weiter = eintrag.workflowLauf !== null ? "der Workflow läuft weiter" : "der Lauf geht weiter";
-      if (confirm(`Eintrag #${eintrag.nr} ablehnen? Der Agent erfährt es und reagiert darauf; ${weiter}.`)) aktionen.verwerfen();
-      return;
-    }
-    if (confirm(`Eintrag #${eintrag.nr} verwerfen? Die Aufgabe „${eintrag.aufgabeTitel}“ wird damit abgebrochen.`)) aktionen.verwerfen();
-  }
+  // Ablehnen hält nichts an – deshalb ohne Rückfrage
+  const verwirf = aktionen.verwerfen;
 
   // Bei offenen Freigaben und Rückfragen ist das Antwortfeld immer da, sonst auf Knopfdruck.
-  // Im Chat nur beim Vorschlag (E-55); eine Rückfrage beantwortet David im normalen Eingabefeld.
   // Abgeschlossene Workflow-Einträge haben kein Antwortfeld – dort wartet niemand mehr.
-  const antwortImmerDa = offen && (imChat ? eintrag.art === "freigabe" : eintrag.art !== "meldung");
+  const antwortImmerDa = offen && eintrag.art !== "meldung";
   const antwortMoeglich = eintrag.workflowLauf === null || offen;
 
-  // Im Chat zählt, was beim wirklichen Aufruf herauskam; im Postfach das gespeicherte Ergebnis.
-  const ergebnis = eintrag.ergebnis ?? (ausfuehrung && eintrag.status === "freigegeben" ? ausfuehrung.ergebnis : null);
-  const fehlgeschlagen = eintrag.status === "fehlgeschlagen" || (eintrag.status === "freigegeben" && ausfuehrung?.erfolgreich === false);
-  const statusText = imChat && offen ? "wartet auf dich" : fehlgeschlagen ? statusTexte.fehlgeschlagen : statusTexte[eintrag.status];
+  const ergebnis = eintrag.ergebnis;
+  const fehlgeschlagen = eintrag.status === "fehlgeschlagen";
+  const statusText = statusTexte[eintrag.status];
   const antwortKnopf = eintrag.art === "freigabe" && offen ? "Änderungen anfordern" : "Antworten";
 
-  if (imChat && offen && eintrag.art === "freigabe") {
-    return (
-      <article className="freigabe-karte">
-        <header className="freigabe-kopf">
-          <Zeichen name="schild" groesse={15} />
-          <span>Freigabe nötig</span>
-          <span className="code freigabe-tool">{`${eintrag.server}-${eintrag.tool}`}</span>
-          {eintrag.status === "fehlgeschlagen" && <span className="karten-status fehlgeschlagen">Ausführung fehlgeschlagen</span>}
-        </header>
-        <ArgumenteAnzeige argumente={eintrag.argumente} />
-        {ergebnis && fehlgeschlagen && <pre className="fehler-text">{ergebnis}</pre>}
-        <div className="freigabe-aktionen">
-          <button className="knopf haupt" onClick={aktionen.freigeben} disabled={beschaeftigt}>
-            {beschaeftigt ? "Wird ausgeführt …" : eintrag.status === "fehlgeschlagen" ? "Erneut freigeben" : "Freigeben"}
-          </button>
-          <button className="knopf" onClick={verwirf} disabled={beschaeftigt}>
-            {reagiertSelbst ? "Ablehnen" : "Verwerfen"}
-          </button>
-          <input
-            className="freigabe-wunsch"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(taste) => {
-              if (taste.key === "Enter") {
-                taste.preventDefault();
-                schickeAntwort();
-              }
-            }}
-            placeholder="Oder: was soll der Agent ändern? (Enter)"
-            disabled={beschaeftigt}
-          />
-        </div>
-        <p className="hinweis">{freigabeHinweis(eintrag, imChat)}</p>
-      </article>
-    );
-  }
-
   return (
-    <article className={`postfach-karte${offen ? " offen" : ""}${imChat ? " im-chat" : ""}`}>
+    <article className={`postfach-karte${offen ? " offen" : ""}`}>
       <header className="karten-kopf">
         <span className="karten-nr">{eintrag.art === "freigabe" ? "Vorschlag " : ""}#{eintrag.nr}</span>
-        {(!imChat || offen) && <span className={`karten-art ${eintrag.art}`}>{imChat ? "Freigabe nötig" : artText(eintrag)}</span>}
-        <span className={`karten-status ${fehlgeschlagen ? "fehlgeschlagen" : eintrag.status}`}>{statusText}</span>
-        {!imChat && <span className="karten-zeit">{new Date(eintrag.erstelltAm).toLocaleString("de-DE")}</span>}
+        <span className={`karten-art ${eintrag.art}`}>{artText(eintrag)}</span>
+        <span className={`karten-status ${eintrag.status}`}>{statusText}</span>
+        <span className="karten-zeit">{new Date(eintrag.erstelltAm).toLocaleString("de-DE")}</span>
       </header>
 
       {aktionen.zeigeChat && (
@@ -171,8 +109,7 @@ export function PostfachKarte({ eintrag, aktionen, beschaeftigt, imChat = false,
           <pre>{ergebnis}</pre>
         </>
       )}
-      {/* Im Chat steht Davids Antwort schon als Nachricht darunter */}
-      {eintrag.antwort && !imChat && (
+      {eintrag.antwort && (
         <>
           <div className="tool-ueberschrift">Deine Antwort</div>
           <p className="karten-antwort">{eintrag.antwort}</p>
@@ -187,16 +124,16 @@ export function PostfachKarte({ eintrag, aktionen, beschaeftigt, imChat = false,
               {beschaeftigt ? "Wird ausgeführt …" : eintrag.status === "fehlgeschlagen" ? "Erneut freigeben" : "Freigeben"}
             </button>
             <button className="knopf" onClick={verwirf} disabled={beschaeftigt}>
-              {reagiertSelbst ? "Ablehnen" : "Verwerfen"}
+              Ablehnen
             </button>
           </div>
-          <p className="hinweis">{freigabeHinweis(eintrag, imChat)}</p>
+          <p className="hinweis">{freigabeHinweis()}</p>
         </>
       )}
       {offen && eintrag.art === "rueckfrage" && (
         <div className="knopfreihe">
           <button className="knopf" onClick={verwirf} disabled={beschaeftigt}>
-            {reagiertSelbst ? "Nicht beantworten" : "Verwerfen (Aufgabe abbrechen)"}
+            Nicht beantworten
           </button>
         </div>
       )}
@@ -212,7 +149,7 @@ export function PostfachKarte({ eintrag, aktionen, beschaeftigt, imChat = false,
           )}
         </div>
       )}
-      {!offen && !antwortOffen && !imChat && antwortMoeglich && (
+      {!offen && !antwortOffen && antwortMoeglich && (
         <div className="knopfreihe">
           <button className="knopf" onClick={() => setAntwortOffen(true)}>
             Antworten

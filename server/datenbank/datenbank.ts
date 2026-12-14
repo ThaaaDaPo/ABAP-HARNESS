@@ -54,6 +54,18 @@ export function oeffneDatenbank(datenOrdner: string): Datenbank {
     );
 
 
+    -- Dateien, die der Agent im Arbeitsordner eines Chats angelegt oder geändert hat: der Stand vor seiner
+    -- ersten Änderung (vorher NULL, wenn die Datei neu ist oder kein Text war). Den Stand nachher liest die
+    -- App von der Platte. Geht mit dem Chat.
+    CREATE TABLE IF NOT EXISTS datei_staende (
+      aufgabe_id  TEXT NOT NULL REFERENCES aufgaben(id),
+      pfad        TEXT NOT NULL,
+      neu         INTEGER NOT NULL,
+      vorher      TEXT,
+      geaendert_am TEXT NOT NULL,
+      PRIMARY KEY (aufgabe_id, pfad)
+    );
+
     -- Verbrauch je Modellaufruf (seit Schritt 4). lauf fasst die Aufrufe einer Nachricht zusammen.
     -- Bleibt stehen, wenn ein Chat gelöscht wird: Verbraucht ist verbraucht.
     CREATE TABLE IF NOT EXISTS verbrauch (

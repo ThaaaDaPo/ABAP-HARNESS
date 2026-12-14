@@ -35,6 +35,11 @@ export interface SitzungsEinstellungen {
    * Systemprompt von Copilot ganz (kürzer = schnellere Antwort, und er ist aufs Programmieren ausgelegt).
    */
   nurGespraech?: boolean;
+  /**
+   * Läuft, bevor der Agent mit seinen Datei-Werkzeugen eine Datei schreibt (absoluter Pfad). Die App merkt
+   * sich dann den Stand davor – für Vorher/Nachher in der Spalte rechts im Chat. Muss gleich zurückkehren.
+   */
+  vorSchreiben?: (pfad: string) => void;
 }
 
 /** Bekommt jedes Ereignis der Sitzung, sobald es passiert. */

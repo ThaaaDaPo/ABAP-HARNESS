@@ -1,23 +1,25 @@
 // Der Verlauf eines Chats, Runde für Runde (E-107):
 //   deine Nachricht
 //   Prozess – eine leise Zeile mit der aktuellen Aktion bzw. einer Zusammenfassung, aufklappbar
-//   was auf dich wartet – Vorschlag zum Freigeben oder der Fragedialog (E-52, E-110)
+//   was auf dich wartet – kompakte Freigabe oder der Fragedialog (E-157, E-110)
 //   die Antwort des Agenten (Markdown, E-59) – das Ergebnis, deutlich vom Prozess abgesetzt
+//   bereitgestellte Dateien zum Download (E-159)
 //   Code-Änderungen mit Keep/Undo (E-108)
 //   Fußzeile: Agent, Modell, Verbrauch, Kopieren
 // Dieselbe Komponente zeigt den Verlauf eines Agenten im Workflow (KiVerlauf) – dort nur zum Lesen.
 import { useEffect, useRef } from "react";
-import type { AdtEntwurf, AngehaengteDatei, AufgabenStatus, PostfachEintrag, VerbrauchSumme } from "../../gemeinsam/typen.ts";
-import { dateiAdresse } from "../api.ts";
+import type { AdtEntwurf, AngehaengteDatei, AufgabenStatus, BereitgestellteDatei, PostfachEintrag, VerbrauchSumme } from "../../gemeinsam/typen.ts";
+import { arbeitsdateiAdresse, dateiAdresse } from "../api.ts";
 import { groessenText } from "../dateien-lesen.ts";
 import { verbrauchText } from "../verbrauch-text.ts";
 import { AenderungsListe } from "./chat/AenderungsListe.tsx";
 import { FrageDialog } from "./chat/FrageDialog.tsx";
+import { FreigabeKarte } from "./chat/FreigabeKarte.tsx";
 import { ProzessAnzeige, type LiveStand } from "./chat/ProzessAnzeige.tsx";
 import { bildeRunden, type AnzeigeEreignis, type Runde } from "./chat/runden.ts";
 import { KopierKnopf } from "./KopierKnopf.tsx";
 import { Markdown } from "./Markdown.tsx";
-import { PostfachKarte, type PostfachAktionen } from "./PostfachKarte.tsx";
+import type { PostfachAktionen } from "./PostfachKarte.tsx";
 import { Zeichen } from "./Zeichen.tsx";
 
 /**
@@ -97,6 +99,24 @@ function Dateien({ aufgabeId, dateien }: { aufgabeId: string; dateien: Angehaeng
           </a>
         );
       })}
+    </div>
+  );
+}
+
+/** Dateien, die der Agent bereitgestellt hat – ein Klick lädt sie herunter */
+export function Downloads({ aufgabeId, dateien }: { aufgabeId: string; dateien: BereitgestellteDatei[] }) {
+  return (
+    <div className="downloads">
+      {dateien.map((d) => (
+        <a key={d.pfad} className="download" href={arbeitsdateiAdresse(aufgabeId, d.pfad)} title={d.beschreibung ?? d.pfad} download>
+          <Zeichen name="datei" groesse={16} />
+          <span className="download-text">
+            <span className="download-name">{d.name}</span>
+            <span className="download-info">{groessenText(d.groesse)}</span>
+          </span>
+          <Zeichen name="herunterladen" groesse={15} />
+        </a>
+      ))}
     </div>
   );
 }
@@ -183,13 +203,12 @@ export function Verlauf(e: Eigenschaften) {
               <ProzessAnzeige runde={anzeige} live={live} eintraege={eintraege} aufgabeId={aufgabeId} chatAktiv={laeuft} zeigeLauf={e.zeigeLauf} zeigeChat={e.zeigeChat} />
 
               {offeneFreigaben.map(({ schritt, eintrag }) => (
-                <PostfachKarte
+                <FreigabeKarte
                   key={eintrag.nr}
                   eintrag={eintrag}
                   aktionen={aktionen(eintrag)}
                   beschaeftigt={beschaeftigt === eintrag.nr}
                   ausfuehrung={schritt.ausfuehrung?.ende}
-                  imChat
                 />
               ))}
               {offeneFragen.map((eintrag) => (
@@ -207,6 +226,8 @@ export function Verlauf(e: Eigenschaften) {
                   <Markdown text={ausgabe} />
                 </div>
               )}
+
+              {runde.downloads.length > 0 && <Downloads aufgabeId={aufgabeId} dateien={runde.downloads} />}
 
               {runde.abschluss.map((a, j) => (
                 <div key={j} className={`abschluss ${a.art}`}>

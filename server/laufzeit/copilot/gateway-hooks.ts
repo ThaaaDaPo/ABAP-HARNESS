@@ -8,7 +8,10 @@ import { shellSperre } from "./berechtigungen.ts";
 
 type Hooks = Required<Pick<SessionHooks, "onPreToolUse" | "onPostToolUse">>;
 
-export function erstelleGatewayHooks(gateway: ToolGateway): Hooks {
+/** Eingebaute Datei-Werkzeuge von Copilot, die schreiben (create, edit, str_replace_editor, apply_patch …) */
+const schreibWerkzeug = /create|edit|write|str_replace|apply_patch/i;
+
+export function erstelleGatewayHooks(gateway: ToolGateway, vorSchreiben?: (pfad: string) => void): Hooks {
   return {
     onPreToolUse: async (eingabe, aufruf) => {
       const shell = await shellSperre(eingabe, aufruf);
@@ -17,7 +20,13 @@ export function erstelleGatewayHooks(gateway: ToolGateway): Hooks {
       // Kein MCP-Tool eines eingetragenen Servers: eingebautes Werkzeug, dafür ist die
       // Berechtigungsprüfung zuständig (Dateien nur im Workspace usw.).
       const adresse = gateway.zerlege(eingabe.toolName);
-      if (!adresse) return undefined;
+      if (!adresse) {
+        // Zusätzlich zur Berechtigungsprüfung: Stand vor dem Schreiben merken, falls Copilot dort nicht fragt.
+        // Doppelt schadet nicht – gemerkt wird nur der erste Stand je Datei.
+        const pfad = (eingabe.toolArgs as { path?: unknown } | null)?.path;
+        if (vorSchreiben && schreibWerkzeug.test(eingabe.toolName) && typeof pfad === "string" && pfad) vorSchreiben(pfad);
+        return undefined;
+      }
 
       // Bei "freigabe" wartet dieser Aufruf im Chat, bis David entschieden hat (E-54).
       const entscheidung = await gateway.vorAufruf(adresse, eingabe.toolArgs, eingabe.toolCallId);

@@ -11,6 +11,7 @@ import type { Datenbank } from "../datenbank/datenbank.ts";
 import { holeEreignisse } from "../datenbank/ereignisse.ts";
 import { summeDerAufgabe } from "../datenbank/verbrauch.ts";
 import { abgelegteDatei, entpacke } from "../dateien/ablage.ts";
+import { dateiImArbeitsordner, holeDateiStaende, holeDateiVergleich } from "../dateien/datei-staende.ts";
 import { Fehler } from "../fehler.ts";
 
 export function routenAufgaben(db: Datenbank, chat: ChatDienst, postfach: PostfachDienst): Router {
@@ -65,6 +66,7 @@ export function routenAufgaben(db: Datenbank, chat: ChatDienst, postfach: Postfa
       postfach: postfach.fuerAufgabe(aufgabe.id),
       verbrauch: summeDerAufgabe(db, aufgabe.id),
       live: chat.liveStand(aufgabe.id),
+      kontext: chat.kontextStand(aufgabe.id),
     };
     antwort.json(ergebnis);
   });
@@ -96,6 +98,22 @@ export function routenAufgaben(db: Datenbank, chat: ChatDienst, postfach: Postfa
   router.get("/:id/datei", (anfrage, antwort) => {
     if (!aufgaben.holeAufgabe(db, anfrage.params.id)) throw new Fehler(404, "Aufgabe nicht gefunden");
     antwort.download(abgelegteDatei(chat.arbeitsordner(anfrage.params.id), String(anfrage.query.pfad ?? "")));
+  });
+
+  // Eine Datei aus dem Arbeitsordner herunterladen – bereitgestellt oder vom Agenten geändert (Spalte rechts im Chat)
+  router.get("/:id/arbeitsdatei", (anfrage, antwort) => {
+    if (!aufgaben.holeAufgabe(db, anfrage.params.id)) throw new Fehler(404, "Aufgabe nicht gefunden");
+    antwort.download(dateiImArbeitsordner(chat.arbeitsordner(anfrage.params.id), String(anfrage.query.pfad ?? "")));
+  });
+
+  // Dateien, die der Agent in diesem Chat angelegt oder geändert hat, und Vorher/Nachher einer davon
+  router.get("/:id/dateistaende", (anfrage, antwort) => {
+    if (!aufgaben.holeAufgabe(db, anfrage.params.id)) throw new Fehler(404, "Aufgabe nicht gefunden");
+    antwort.json(holeDateiStaende(db, anfrage.params.id, chat.arbeitsordner(anfrage.params.id)));
+  });
+  router.get("/:id/dateivergleich", (anfrage, antwort) => {
+    if (!aufgaben.holeAufgabe(db, anfrage.params.id)) throw new Fehler(404, "Aufgabe nicht gefunden");
+    antwort.json(holeDateiVergleich(db, anfrage.params.id, chat.arbeitsordner(anfrage.params.id), String(anfrage.query.pfad ?? "")));
   });
 
   // Aufträge eines Orchestrators in diesem Chat als Ablauf-Baum (V-36), je Kennung aus auftrag_start

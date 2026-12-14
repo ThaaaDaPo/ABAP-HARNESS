@@ -5,9 +5,8 @@
 //
 // Freigabe im Chat (E-54): Der Aufruf wartet, bis David entschieden hat. Gibt er frei, läuft das
 // Tool ganz normal und der Agent bekommt das echte Ergebnis.
-// In Workflows wartet der Aufruf ebenso (E-72). Lehnt David dort ab, erfährt der Agent es als Ergebnis
-// des Aufrufs und reagiert darauf – der Lauf geht weiter (im Chat dagegen endet die Aufgabe). Ebenso bei
-// Agenten, die ein Orchestrator im Chat beauftragt hat.
+// In Workflows wartet der Aufruf ebenso (E-72). Lehnt David ab, erfährt der Agent es als Ergebnis des
+// Aufrufs und macht ohne diesen Schritt weiter – im Chat wie im Workflow (E-158). Anhalten geht über „Stopp“.
 // Probelauf eines Workflows: Was sonst ohne Rückfrage liefe (erlauben, melden), braucht eine Freigabe –
 // außer bei Tools, die laut Server nur lesen (MCP-Angabe readOnlyHint).
 // Der frühere Weg ohne Warten (Vorschlag ablegen, weiterarbeiten, E-44/E-45) ist ausgebaut: Jeder
@@ -45,8 +44,6 @@ export interface GatewayKontext {
    * Gateway bloß Regeln nachschlägt (Postfach-Dienst, Sprechen) – ein Aufruf mit Freigabe wird dort abgelehnt.
    */
   warteAufNutzer?: (nr: number) => Promise<NutzerEntscheidung>;
-  /** Workflow oder Auftrag eines Orchestrators: Eine Ablehnung beendet nicht die Aufgabe, der Agent soll darauf reagieren. */
-  reagiertSelbst?: boolean;
   /** Probelauf eines Workflows: jedes verändernde Tool nur mit Freigabe */
   probelauf?: boolean;
   /**
@@ -123,15 +120,12 @@ export class ToolGateway {
           return { ausfuehren: true };
         }
         if (entscheidung.art === "verworfen") {
-          if (this.kontext.reagiertSelbst) {
-            return {
-              ausfuehren: false,
-              grund:
-                `Nicht ausgeführt: Der Nutzer hat Vorschlag #${nr} abgelehnt. Wiederhole den Aufruf nicht und suche keinen anderen Weg dafür. ` +
-                `Mach ohne diesen Schritt weiter, soweit das sinnvoll ist, und sage in deinem Ergebnis deutlich, dass er abgelehnt wurde.`,
-            };
-          }
-          return { ausfuehren: false, grund: `Nicht ausgeführt: Der Nutzer hat Vorschlag #${nr} verworfen. Die Aufgabe ist abgebrochen.` };
+          return {
+            ausfuehren: false,
+            grund:
+              `Nicht ausgeführt: Der Nutzer hat Vorschlag #${nr} abgelehnt. Wiederhole den Aufruf nicht und suche keinen anderen Weg dafür. ` +
+              `Mach ohne diesen Schritt weiter, soweit das sinnvoll ist, und sage in deinem Ergebnis deutlich, dass er abgelehnt wurde.`,
+          };
         }
         return {
           ausfuehren: false,

@@ -384,23 +384,21 @@ button.nav-hinweis:hover { background: var(--schwebe); color: var(--text); }
 .schritt-hinweis.leise { color: var(--text-sehr-leise); }
 .schritt-block { padding: 6px 0; }
 
-/* Freigabe im Chat: kompakte Karte unter dem Prozess (E-52) */
-.freigabe-karte {
-  border: 1px solid rgba(229, 179, 99, 0.35);
-  background: var(--flaeche);
-  border-radius: 14px;
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  animation: einblenden 0.2s ease-out;
-}
-.freigabe-kopf { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--warnung); }
-.freigabe-tool { color: var(--text-leise); font-size: 12px; }
-.freigabe-aktionen { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+/* Freigabe im Chat: eine Zeile, was gesendet wird aufklappbar (E-157) */
+.freigabe { border: 1px solid var(--rand-stark); border-radius: 12px; background: var(--flaeche); overflow: hidden; animation: einblenden 0.2s ease-out; }
+.freigabe.fehlgeschlagen { border-color: rgba(240, 123, 123, 0.35); }
+.freigabe-zeile { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 4px; }
+.freigabe-kopf { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 8px; border: none; border-radius: 8px; background: none; text-align: left; }
+.freigabe-kopf:hover { background: var(--schwebe); }
+.freigabe-kopf > .zeichen { color: var(--warnung); }
+.freigabe.fehlgeschlagen .freigabe-kopf > .zeichen { color: var(--fehler); }
+.freigabe-name { font-size: 13px; color: var(--text); white-space: nowrap; }
+.freigabe-kurz { flex: 1; min-width: 0; font-size: 13px; color: var(--text-leise); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.freigabe-knoepfe { flex: none; display: flex; gap: 6px; }
 .freigabe-wunsch {
-  flex: 1;
-  min-width: 200px;
+  display: block;
+  width: calc(100% - 24px);
+  margin: 0 12px 10px;
   background: transparent;
   border: 1px solid var(--rand);
   border-radius: 8px;
@@ -408,7 +406,19 @@ button.nav-hinweis:hover { background: var(--schwebe); color: var(--text); }
   font-size: 13px;
 }
 .freigabe-wunsch:focus { outline: none; border-color: var(--rand-stark); }
-.freigabe-karte .argumente { font-size: 13px; }
+.freigabe-details { border-top: 1px solid var(--rand); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.freigabe-details pre { margin: 0; padding: 8px 10px; background: var(--code-flaeche); border-radius: 6px; white-space: pre-wrap; word-break: break-word; max-height: 300px; overflow-y: auto; font-size: 12.5px; font-family: var(--schrift-code); }
+
+/* Dateien, die der Agent bereitgestellt hat – unter der Antwort (E-159) */
+.downloads { display: flex; flex-wrap: wrap; gap: 8px; }
+.download { display: inline-flex; align-items: center; gap: 10px; min-width: 220px; max-width: 100%; padding: 8px 12px; border: 1px solid var(--rand); border-radius: 10px; background: var(--flaeche); color: var(--text); text-decoration: none; }
+.download:hover { background: var(--flaeche-2); }
+.download > .zeichen:first-child { color: var(--text-leise); }
+.download > .zeichen:last-child { margin-left: auto; color: var(--text-sehr-leise); }
+.download:hover > .zeichen:last-child { color: var(--text); }
+.download-text { display: flex; flex-direction: column; min-width: 0; }
+.download-name { font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.download-info { font-size: 11px; color: var(--text-leise); }
 
 /* Fragedialog (E-110) */
 .frage-dialog {
@@ -1399,3 +1409,45 @@ a.knopf { text-decoration: none; color: var(--text); }
 /* Aktionen an Ordnern im Skill erst beim Überfahren */
 .ordner-kopf .knopf-symbol { opacity: 0; transition: opacity 0.12s; }
 .ordner-kopf:hover .knopf-symbol, .ordner-kopf .knopf-symbol:focus-visible { opacity: 1; }
+
+/* ───────────── Spalte rechts im Chat (E-160) ───────────── */
+.chat-rahmen { display: flex; height: 100%; min-height: 0; }
+.chat-rahmen > .chat-seite { flex: 1; min-width: 0; position: relative; }
+.chat-spalte { width: 300px; flex: none; border-left: 1px solid var(--rand); overflow-y: auto; padding: 14px 10px 24px; display: flex; flex-direction: column; gap: 18px; }
+.spalte-leer { margin: 4px 8px; }
+.spalte-abschnitt h3 { display: flex; gap: 6px; align-items: baseline; margin: 0 0 4px; padding: 0 8px; font-size: 11.5px; font-weight: 500; letter-spacing: 0.5px; text-transform: uppercase; color: var(--text-sehr-leise); }
+.spalte-anzahl { font-weight: normal; }
+.spalte-zeile { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 8px; border: none; border-radius: 7px; background: none; color: var(--text-leise); font-size: 13px; text-align: left; text-decoration: none; }
+.spalte-zeile:hover { background: var(--schwebe); color: var(--text); }
+.spalte-zeile .kreisel { width: 14px; height: 14px; }
+.spalte-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text); }
+.spalte-ordner { color: var(--text-sehr-leise); }
+.spalte-zusatz { flex: none; font-size: 11.5px; }
+.spalte-zusatz .leise, .spalte-zusatz.leise { color: var(--text-sehr-leise); }
+.spalte-zusatz.fehler { color: var(--fehler); }
+.spalte-plan { list-style: none; margin: 0; padding: 2px 8px; display: flex; flex-direction: column; gap: 7px; font-size: 13px; }
+.spalte-plan li { display: flex; gap: 8px; align-items: flex-start; color: var(--text); }
+.spalte-plan li > .zeichen, .spalte-plan li > .kreisel { margin-top: 2px; flex: none; }
+.spalte-plan li > .kreisel { width: 14px; height: 14px; }
+.spalte-plan li.offen { color: var(--text-leise); }
+.spalte-plan li.offen > .zeichen { color: var(--text-sehr-leise); }
+.spalte-plan li.erledigt { color: var(--text-sehr-leise); text-decoration: line-through; }
+.spalte-plan li.erledigt > .zeichen { color: var(--ok); }
+.spalte-kontext, .spalte-verbrauch { padding: 2px 8px; font-size: 12px; color: var(--text-leise); }
+.spalte-balken { height: 4px; margin: 4px 0 6px; border-radius: 2px; background: var(--flaeche-3); overflow: hidden; }
+.spalte-balken > div { height: 100%; background: var(--text-leise); }
+.spalte-balken > div.voll { background: var(--warnung); }
+.spalten-knopf { position: relative; }
+.spalten-zahl { position: absolute; top: -4px; right: -5px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: var(--flaeche-3); color: var(--text); font-size: 10px; display: flex; align-items: center; justify-content: center; }
+
+/* Großansicht über dem Chat */
+.gross-ansicht { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; background: var(--hintergrund); animation: einblenden 0.15s ease-out; }
+.gross-kopf { flex: none; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 16px; border-bottom: 1px solid var(--rand); }
+.gross-titel { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--schrift-code); font-size: 13px; }
+.gross-koerper { flex: 1; min-height: 0; overflow: auto; padding: 16px; }
+.gross-koerper .nebeneinander-rahmen { max-height: none; }
+.gross-inhalt { border: 1px solid var(--rand); border-radius: 8px; background: var(--code-flaeche); overflow: hidden; }
+.gross-inhalt table { width: 100%; border-collapse: collapse; table-layout: fixed; font-family: var(--schrift-code); font-size: 12.5px; line-height: 1.55; }
+.gross-inhalt td { vertical-align: top; padding: 0 8px; }
+.gross-inhalt td.nr { width: 52px; text-align: right; color: var(--text-sehr-leise); user-select: none; }
+.gross-inhalt td.code { white-space: pre-wrap; overflow-wrap: anywhere; }

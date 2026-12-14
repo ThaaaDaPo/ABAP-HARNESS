@@ -12,7 +12,7 @@ import * as api from "../../api.ts";
 import { Nebeneinander } from "../Nebeneinander.tsx";
 import { Zeichen } from "../Zeichen.tsx";
 
-interface Teil {
+export interface Teil {
   datei: string;
   beschreibung: string;
   vorher: string;
@@ -20,7 +20,7 @@ interface Teil {
 }
 
 /** Was die Zeile über das Objekt weiß */
-interface ObjektAenderung {
+export interface ObjektAenderung {
   name: string;
   aenderungen: AdtAenderung[];
   teile: Teil[];
@@ -39,7 +39,7 @@ function zaehle(teile: Teil[]): { rein: number; raus: number } {
 }
 
 /** Fasst die Änderungen eines Objekts zusammen: je Teil der Stand vor der ersten und nach der letzten */
-function fasseZusammen(aenderungen: AdtAenderung[]): ObjektAenderung[] {
+export function fasseZusammen(aenderungen: AdtAenderung[]): ObjektAenderung[] {
   const jeObjekt = new Map<string, AdtAenderung[]>();
   for (const a of aenderungen) jeObjekt.set(a.objekt.name, [...(jeObjekt.get(a.objekt.name) ?? []), a]);
   return [...jeObjekt].map(([name, liste]) => {
@@ -54,7 +54,7 @@ function fasseZusammen(aenderungen: AdtAenderung[]): ObjektAenderung[] {
   });
 }
 
-function zustand(o: ObjektAenderung): "offen" | "behalten" | "zurueck" | "geloescht" {
+export function zustand(o: ObjektAenderung): "offen" | "behalten" | "zurueck" | "geloescht" {
   const angelegt = o.aenderungen.find((a) => a.art === "angelegt");
   if (angelegt?.zurueckgenommen) return "geloescht";
   if (o.aenderungen.every((a) => a.zurueckgenommen)) return "zurueck";
@@ -62,7 +62,7 @@ function zustand(o: ObjektAenderung): "offen" | "behalten" | "zurueck" | "geloes
   return "offen";
 }
 
-const zustandText = { behalten: "behalten", zurueck: "rückgängig gemacht", geloescht: "gelöscht" } as const;
+export const zustandText = { behalten: "behalten", zurueck: "rückgängig gemacht", geloescht: "gelöscht" } as const;
 
 interface ZeilenEigenschaften {
   name: string;

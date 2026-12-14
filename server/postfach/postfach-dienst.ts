@@ -5,7 +5,7 @@
 // wartenden Aufruf (ChatDienst.entscheide). Alles Folgende gilt, wenn niemand mehr wartet – im Chat,
 // wenn die App inzwischen neu gestartet wurde (Workflows warten nach dem Fortsetzen wieder selbst):
 //   freigeben  → die Plattform führt den gespeicherten Aufruf aus und setzt den Agenten mit dem Ergebnis fort
-//   verwerfen  → nicht ausgeführt, die Aufgabe ist abgebrochen, ohne KI
+//   verwerfen  → nicht ausgeführt; der Agent macht ohne diesen Schritt weiter (E-158), im Workflow endet die Aufgabe
 //   antworten  → Änderungswunsch bzw. Antwort auf die Rückfrage: der Agent macht damit weiter
 // Meldung: zur Kenntnis nehmen; antworten setzt den Agenten mit der Rückmeldung fort.
 import type { PostfachEintrag } from "../../gemeinsam/typen.ts";
@@ -109,9 +109,8 @@ export class PostfachDienst {
   }
 
   /**
-   * Nicht ausführen und die Aufgabe abbrechen – ohne KI. Bei Läufen geplanter Aufgaben bricht nichts ab:
-   * Der Agent erfährt die Ablehnung und macht ohne diesen Schritt weiter – auch wenn er nach einem Neustart
-   * nicht mehr im Aufruf wartet.
+   * Nicht ausführen. Der Agent erfährt die Ablehnung und macht ohne diesen Schritt weiter (E-158) – auch wenn er
+   * nach einem Neustart nicht mehr im Aufruf wartet. Nur bei Workflows ohne wartenden Agenten endet die Aufgabe.
    */
   verwerfen(nr: number): void {
     const eintrag = this.holeOffenen(nr, ["freigabe", "rueckfrage"]);
@@ -119,7 +118,7 @@ export class PostfachDienst {
     this.pruefeWorkflowWartet(eintrag);
     postfach.schliesseAb(this.db, nr, { status: "verworfen" });
     const was = eintrag.art === "freigabe" ? "Vorschlag" : "Rückfrage";
-    if (eintrag.geplantId !== null) {
+    if (eintrag.workflowLauf === null) {
       this.hinweis(eintrag, `${was} #${nr} abgelehnt. Der Agent macht ohne diesen Schritt weiter, sobald er frei ist.`);
       this.chat.setzeFortAusPostfach(
         eintrag.aufgabeId,

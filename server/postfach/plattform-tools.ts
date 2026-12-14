@@ -1,9 +1,15 @@
-// Eigene Tools der App, die jeder Agent bekommt. Sie gehören zum Postfach:
+// Eigene Tools der App, die jeder Agent bekommt:
 // - rueckfrage_stellen: stellt dem Nutzer eine Frage (E-47). Der Aufruf wartet auf Davids Antwort
 //                       und liefert sie als Ergebnis (E-54) – im Chat wie im Workflow. Im Chat erscheint
 //                       sie als Fragedialog: bis zu vier Fragen, je mit Antwortvorschlägen zum Anklicken (E-110).
+//                       Beantwortet David sie nicht, macht der Agent ohne Antwort weiter (E-158).
+// - plan_setzen:        der Plan des Agenten als Liste zum Abhaken – rechts in der Chat-Spalte (E-160)
+// - datei_bereitstellen: eine Datei aus dem Arbeitsordner zum Download im Chat (E-159)
+// - word_erstellen, excel_erstellen: Word- bzw. Excel-Datei erzeugen und bereitstellen (E-161, office-werkzeuge.ts)
 // Beide Laufzeiten (Copilot und Simulation) rufen dieselben Funktionen auf.
-import type { DialogFrage, Ereignis } from "../../gemeinsam/typen.ts";
+import type { DialogFrage, Ereignis, PlanSchritt } from "../../gemeinsam/typen.ts";
+import { stelleBereit } from "../dateien/bereitstellen.ts";
+import { erstelleOfficeWerkzeuge } from "../dateien/office-werkzeuge.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import * as postfach from "../datenbank/postfach.ts";
 import type { NutzerEntscheidung } from "./entscheidungen.ts";
@@ -23,12 +29,14 @@ export interface PlattformKontext {
   melde: (ereignis: Ereignis) => void;
   /** Wartet auf Davids Antwort (im Chat oder im Postfach). */
   warteAufNutzer: (nr: number) => Promise<NutzerEntscheidung>;
-  /** Workflow oder Auftrag eines Orchestrators: Eine verworfene Rückfrage beendet nicht die Aufgabe. */
-  reagiertSelbst?: boolean;
+  /** Arbeitsordner der Aufgabe – nur Dateien darin lassen sich bereitstellen */
+  arbeitsordner: string;
+  /** Stand einer Datei merken, bevor ein Werkzeug sie schreibt (Spalte rechts im Chat) */
+  vorSchreiben?: (pfad: string) => void;
 }
 
 export function erstellePlattformTools(kontext: PlattformKontext): PlattformTool[] {
-  return [rueckfrageStellen(kontext)];
+  return [rueckfrageStellen(kontext), planSetzen(kontext), dateiBereitstellen(kontext), ...erstelleOfficeWerkzeuge(kontext)];
 }
 
 /**
@@ -54,7 +62,7 @@ export function fragenText(fragen: DialogFrage[]): string {
   return fragen.map((f, i) => `${i + 1}. ${f.frage}`).join("\n");
 }
 
-function rueckfrageStellen({ db, aufgabeId, melde, warteAufNutzer, reagiertSelbst }: PlattformKontext): PlattformTool {
+function rueckfrageStellen({ db, aufgabeId, melde, warteAufNutzer }: PlattformKontext): PlattformTool {
   return {
     name: "rueckfrage_stellen",
     beschreibung:
@@ -91,10 +99,76 @@ function rueckfrageStellen({ db, aufgabeId, melde, warteAufNutzer, reagiertSelbs
       melde({ art: "postfach", postfachNr: nr, eintragsArt: "rueckfrage", toolName: "rueckfrage_stellen" });
       return warteAufNutzer(nr).then((entscheidung) => {
         if (entscheidung.art === "antwort") return `Antwort des Nutzers:\n${entscheidung.text}`;
-        return reagiertSelbst
-          ? "Der Nutzer hat die Rückfrage nicht beantwortet. Mach ohne Antwort weiter, soweit das sinnvoll ist, und nenne im Ergebnis, was offen bleibt."
-          : "Der Nutzer hat die Rückfrage verworfen. Die Aufgabe ist abgebrochen.";
+        return "Der Nutzer hat die Rückfrage nicht beantwortet. Mach ohne Antwort weiter, soweit das sinnvoll ist, und nenne im Ergebnis, was offen bleibt.";
       });
+    },
+  };
+}
+
+const planStatus = new Set<PlanSchritt["status"]>(["offen", "laeuft", "erledigt"]);
+
+/** Liest die Schritte aus den Argumenten; Unbekanntes wird „offen“ */
+export function leseSchritte(argumente: any): PlanSchritt[] {
+  const liste = Array.isArray(argumente?.schritte) ? argumente.schritte : [];
+  return liste.slice(0, 30).flatMap((s: any) => {
+    const text = String(s?.text ?? "").trim();
+    if (!text) return [];
+    return [{ text, status: planStatus.has(s?.status) ? s.status : "offen" }];
+  });
+}
+
+function planSetzen({ melde }: PlattformKontext): PlattformTool {
+  return {
+    name: "plan_setzen",
+    beschreibung:
+      "Zeigt dem Nutzer deinen Plan als Liste zum Abhaken. Nur bei Aufgaben mit mehreren Schritten. " +
+      "Rufe es am Anfang mit allen Schritten auf und danach jedes Mal mit der ganzen Liste, wenn du einen Schritt beginnst " +
+      "oder erledigt hast (höchstens ein Schritt „laeuft“).",
+    parameter: {
+      type: "object",
+      properties: {
+        schritte: {
+          type: "array",
+          description: "Der ganze Plan, in Reihenfolge",
+          items: {
+            type: "object",
+            properties: {
+              text: { type: "string", description: "Kurz, was in diesem Schritt passiert" },
+              status: { type: "string", enum: ["offen", "laeuft", "erledigt"] },
+            },
+            required: ["text", "status"],
+          },
+        },
+      },
+      required: ["schritte"],
+    },
+    fuehreAus(argumente) {
+      const schritte = leseSchritte(argumente);
+      if (schritte.length === 0) return "Fehler: Der Plan ist leer.";
+      melde({ art: "plan", schritte });
+      return `Plan aktualisiert (${schritte.filter((s) => s.status === "erledigt").length} von ${schritte.length} erledigt).`;
+    },
+  };
+}
+
+function dateiBereitstellen({ melde, arbeitsordner }: PlattformKontext): PlattformTool {
+  return {
+    name: "datei_bereitstellen",
+    beschreibung:
+      "Stellt dem Nutzer eine Datei aus deinem Arbeitsverzeichnis im Chat zum Download bereit. Lege die Datei vorher " +
+      "im Arbeitsverzeichnis an (z. B. Markdown, CSV, Text, Quelltext, JSON) und rufe dann dieses Werkzeug auf. " +
+      "Nur für Dateien, die der Nutzer haben möchte – nicht für Zwischenstände. Word und Excel erzeugst du mit " +
+      "word_erstellen bzw. excel_erstellen, die stellen ihre Datei selbst bereit.",
+    parameter: {
+      type: "object",
+      properties: {
+        pfad: { type: "string", description: "Pfad der Datei relativ zum Arbeitsverzeichnis, z. B. bericht.md" },
+        beschreibung: { type: "string", description: "Ein kurzer Satz, was in der Datei steht (optional)" },
+      },
+      required: ["pfad"],
+    },
+    fuehreAus(argumente) {
+      return stelleBereit(melde, arbeitsordner, String(argumente?.pfad ?? ""), String(argumente?.beschreibung ?? ""));
     },
   };
 }

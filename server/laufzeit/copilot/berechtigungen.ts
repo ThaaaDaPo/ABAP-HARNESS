@@ -68,8 +68,14 @@ export function ohneServerPraefix(server: string, toolName: string): string {
 /**
  * `leseOrdner`: weitere Ordner, die der Agent nur lesen darf – die Ordner seiner Skills (references/,
  * assets/, scripts/). Schreiben bleibt auf den Workspace-Ordner begrenzt.
+ * `vorSchreiben`: bekommt den Pfad, bevor ein erlaubtes Schreiben geschieht (Stand für Vorher/Nachher merken).
  */
-export function erstelleBerechtigungsPruefung(workspaceOrdner: string, gateway: GatewayAuskunft, leseOrdner: string[] = []): PermissionHandler {
+export function erstelleBerechtigungsPruefung(
+  workspaceOrdner: string,
+  gateway: GatewayAuskunft,
+  leseOrdner: string[] = [],
+  vorSchreiben?: (pfad: string) => void,
+): PermissionHandler {
   return (anfrage) => {
     switch (anfrage.kind) {
       case "read": {
@@ -82,10 +88,12 @@ export function erstelleBerechtigungsPruefung(workspaceOrdner: string, gateway: 
         );
       }
 
-      case "write":
-        return liegtImOrdner(workspaceOrdner, anfrage.resolvedPath ?? anfrage.fileName)
-          ? erlaubt
-          : abgelehnt(`Schreiben ist nur im Workspace-Ordner ${workspaceOrdner} erlaubt.`);
+      case "write": {
+        const pfad = anfrage.resolvedPath ?? anfrage.fileName;
+        if (!liegtImOrdner(workspaceOrdner, pfad)) return abgelehnt(`Schreiben ist nur im Workspace-Ordner ${workspaceOrdner} erlaubt.`);
+        vorSchreiben?.(path.resolve(workspaceOrdner, pfad));
+        return erlaubt;
+      }
 
       case "shell":
         return abgelehnt("Shell-Befehle sind in dieser Umgebung abgeschaltet.");
@@ -104,7 +112,7 @@ export function erstelleBerechtigungsPruefung(workspaceOrdner: string, gateway: 
       }
 
       case "custom-tool":
-        // Eigene Tools der App (Rückfrage, auf Freigabe warten) sind erlaubt.
+        // Eigene Tools der App (Rückfrage, Plan, Datei bereitstellen …) sind erlaubt.
         return erlaubt;
 
       default:

@@ -97,6 +97,14 @@ bis V-114 offen. Stand und Abnahme in [docs/16-geplante-aufgaben.md](docs/16-gep
 **Agenten, Instructions & Skills aufgeräumt (2026-12-14, E-156)**: nur Oberfläche – keine Erklärtexte mehr (Tooltips),
 Agent bekommt „Werkzeuge“ (MCP-Server, Workflows, Projekt-Werkzeuge), hinzufügen über die Leiste rechts, seltene
 Aktionen im „⋯“-Menü (`oberflaeche/komponenten/agent/`, `MehrMenue.tsx`).
+**Chat ausgebaut (2026-12-14, E-157 bis E-160)**: Freigabe-Karte kompakt (eine Zeile, Details aufklappbar,
+`chat/FreigabeKarte.tsx`); **Ablehnen bricht nicht mehr ab** – der Agent macht ohne den Schritt weiter (auch im
+Chat, Stopp hält an); Werkzeuge `datei_bereitstellen` (Download-Karte unter der Antwort) und `plan_setzen`; **Word und Excel erzeugen**
+(`word_erstellen` aus Markdown, `excel_erstellen`, ohne neues Paket, E-161);
+**Spalte rechts im Chat** (Knopf oben rechts): Plan, geänderte Dateien (Stand vor dem Schreiben in `datei_staende`,
+`server/dateien/datei-staende.ts`), ABAP-Objekte, Downloads, Agenten, Angehängtes, Projekt, Kontext; Klick öffnet
+die Großansicht über dem Chat mit Vorher | Vergleich | Nachher (`chat/ChatSpalte.tsx`, `chat/GrossAnsicht.tsx`).
+Vorschläge V-115 bis V-120, V-122 bis V-124 offen. Stand und Abnahme in [docs/20-chat-spalte.md](docs/20-chat-spalte.md).
 **MCP-Server in `mcp.json` (2026-12-13, E-139)**: eigene Server stehen in `daten/mcp.json` im Format von
 GitHub Copilot (`"servers": { … }`), Editor auf der Seite MCP-Server; nicht mehr in der Datenbank (Tabelle
 `mcp_server` wird beim ersten Start übernommen und gelöscht). ADT bleibt eingebaut, Tools nur im Speicher
@@ -145,7 +153,7 @@ Zuerst diese Dateien lesen, in dieser Reihenfolge:
    [13-luecken-geschlossen](docs/13-luecken-geschlossen.md), [14-oberflaeche-neu](docs/14-oberflaeche-neu.md),
    [15-projekte](docs/15-projekte.md), [16-geplante-aufgaben](docs/16-geplante-aufgaben.md),
    [17-skills-editor](docs/17-skills-editor.md), [18-agenten-als-dateien](docs/18-agenten-als-dateien.md),
-   [19-outlook](docs/19-outlook.md)
+   [19-outlook](docs/19-outlook.md), [20-chat-spalte](docs/20-chat-spalte.md)
 
 ## Referenzcode
 

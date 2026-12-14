@@ -8,13 +8,18 @@
 // Unter-Chats (ein Orchestrator hat den Agenten beauftragt) zeigt dieselbe Seite: Verlauf, Freigaben und
 // Abbrechen gehen, schreiben nicht – Nachrichten an den beauftragten Agenten laufen über seinen Auftraggeber.
 //
+// Rechts die Spalte (E-160, Knopf oben rechts): Plan, geänderte Dateien, ABAP-Objekte, Downloads, Agenten,
+// Angehängtes, Projektgedächtnis, Kontext. Ein Klick auf eine Datei zeigt sie groß über dem Chat.
+//
 // Chats in Projekten zeigen oben das Projekt (Klick öffnet die Projektseite) und „Stand sichern“: Der Agent
 // trägt ins Projektgedächtnis ein, was ein neuer Chat wissen muss – danach lässt sich kurz und günstig neu anfangen.
 import { useCallback, useEffect, useState } from "react";
 import type { Projekt } from "../../gemeinsam/projekt.ts";
-import type { AdtEntwurf, Agent, Aufgabe, AufgabenStatus, ModellInfo, PostfachEintrag, VerbrauchSumme, ModellWahl as Wahl } from "../../gemeinsam/typen.ts";
+import type { AdtEntwurf, Agent, Aufgabe, AufgabenStatus, DateiStand, KontextStand, ModellInfo, PostfachEintrag, VerbrauchSumme, ModellWahl as Wahl } from "../../gemeinsam/typen.ts";
 import * as api from "../api.ts";
 import { AgentWahl } from "../komponenten/chat/AgentWahl.tsx";
+import { ChatSpalte } from "../komponenten/chat/ChatSpalte.tsx";
+import { GrossAnsicht, type AnsichtsInhalt } from "../komponenten/chat/GrossAnsicht.tsx";
 import { ModellLeiste } from "../komponenten/chat/ModellLeiste.tsx";
 import type { AnzeigeEreignis } from "../komponenten/chat/runden.ts";
 import { SprachPanel } from "../komponenten/chat/SprachPanel.tsx";
@@ -44,6 +49,9 @@ interface Eigenschaften {
   zeigeProjekt: (id: string) => void;
 }
 
+/** Ob die Spalte rechts offen ist – gilt für alle Chats und bleibt nach dem Neuladen */
+const spalteSchluessel = "chat-spalte-offen";
+
 /** Was „Stand sichern“ schickt – steht wie jede Nachricht im Verlauf */
 const standSichernText =
   "Bitte sichere den Stand im Projektgedächtnis: Trag ein, was in diesem Chat entschieden, geklärt oder erledigt wurde " +
@@ -69,6 +77,17 @@ export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf
   /** Was die laufende Antwort bisher verbraucht hat (live, bis die Summe im Verlauf steht) */
   const [laufVerbrauch, setLaufVerbrauch] = useState<VerbrauchSumme | null>(null);
   const [sprechen, setSprechen] = useState(false);
+  /** Dateien, die der Agent in diesem Chat geändert hat (Spalte rechts) */
+  const [dateiStaende, setDateiStaende] = useState<DateiStand[]>([]);
+  const [kontext, setKontext] = useState<KontextStand | null>(null);
+  const [spalteOffen, setSpalteOffen] = useState(() => localStorage.getItem(spalteSchluessel) === "ja");
+  /** Was groß über dem Chat steht */
+  const [ansicht, setAnsicht] = useState<AnsichtsInhalt | null>(null);
+
+  function schalteSpalte() {
+    localStorage.setItem(spalteSchluessel, spalteOffen ? "nein" : "ja");
+    setSpalteOffen(!spalteOffen);
+  }
 
   // Modelle und Agenten ändern sich nicht, während die Seite offen ist; einmal laden reicht.
   useEffect(() => {
@@ -80,6 +99,10 @@ export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf
     // Ohne ADT-Anbindung gibt es keine Entwürfe – ein Fehler hier ist kein Fehler für David
     if (chatId) api.holeEntwuerfe(chatId).then(setEntwuerfe).catch(() => setEntwuerfe([]));
   }, 300);
+
+  const ladeDateiStaende = useGebuendelt(() => {
+    if (chatId) api.holeDateiStaende(chatId).then(setDateiStaende).catch(() => setDateiStaende([]));
+  }, 400);
 
   // Beim Wechsel des Chats den gespeicherten Verlauf laden; ein Gespräch gehört zu genau einem Chat
   useEffect(() => {
@@ -93,11 +116,16 @@ export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf
     setVerbrauch(null);
     setLaufVerbrauch(null);
     setSprechen(false);
+    setDateiStaende([]);
+    setKontext(null);
+    setAnsicht(null);
     if (!chatId) return;
+    ladeDateiStaende();
     api
       .holeAufgabe(chatId)
-      .then(({ aufgabe, ereignisse, postfach, verbrauch, live }) => {
+      .then(({ aufgabe, ereignisse, postfach, verbrauch, live, kontext }) => {
         setEreignisse(ereignisse);
+        setKontext(kontext);
         setEintraege(postfach);
         setStatus(aufgabe.status);
         setVerbrauch(verbrauch);
@@ -131,7 +159,14 @@ export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf
     if (ereignis.art === "lauf_verbrauch" || ereignis.art === "verbrauch_bisher") ladeVerbrauch();
     // Gespeichert, aktiviert, zurückgenommen: Entwürfe neu ermitteln
     if (ereignis.art.startsWith("adt_")) ladeEntwuerfe();
+    // Nach dem Schreiben steht der neue Stand auf der Platte
+    if (ereignis.art === "datei_geaendert" || ereignis.art === "tool_ende") ladeDateiStaende();
     switch (ereignis.art) {
+      case "kontext":
+        setKontext({ aktuell: ereignis.aktuell, grenze: ereignis.grenze });
+        break;
+      case "datei_geaendert":
+        break;
       case "verbrauch_bisher": {
         const { art: _art, ...summe } = ereignis;
         setLaufVerbrauch(summe);
@@ -211,7 +246,7 @@ export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf
   const hinweisEingabe = offene.some((e) => e.art === "rueckfrage")
     ? "Oder hier frei antworten …"
     : offene.some((e) => e.art === "freigabe")
-      ? "Änderungswunsch zum Vorschlag – oder oben freigeben bzw. verwerfen"
+      ? "Änderungswunsch – oder oben erlauben bzw. ablehnen"
       : undefined;
 
   /** True, wenn der Server die Nachricht angenommen hat (dann leert sich das Eingabefeld) */
@@ -242,106 +277,129 @@ export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf
     );
   }
 
+  const geaenderteDateien = dateiStaende.length;
+
   return (
-    <div className="chat-seite">
-      <header className="chat-kopf">
-        {projekt && (
-          <button className="knopf-klein projekt-marke" onClick={() => zeigeProjekt(projekt.id)} title="Zur Projektseite (Gedächtnis, Quellen, Links)">
-            <Zeichen name="ordner" groesse={12} /> {projekt.name}
-          </button>
-        )}
-        <span className="chat-kopf-titel">{aufgabe?.titel ?? ""}</span>
-        {unterChat && auftraggeber && (
-          <button className="knopf-klein" onClick={() => zeigeChat(auftraggeber.id)} title={`Zum Auftraggeber: ${auftraggeber.titel}`}>
-            Auftrag von „{auftraggeber.titel}“
-          </button>
-        )}
-        <span className="leiste-luecke" />
-        {projekt && !unterChat && (
-          <button
-            className="knopf-klein"
-            disabled={status === "arbeitet" || status === "eingereiht"}
-            onClick={() => void sende(standSichernText, [])}
-            title="Der Agent trägt ins Projektgedächtnis ein, was ein neuer Chat wissen muss. Danach kannst du einen neuen, kurzen Chat anfangen."
-          >
-            Stand sichern
-          </button>
-        )}
-        {verbrauch && verbrauch.aufrufe > 0 && (
-          <span className="leise-text" title={`${verbrauch.aufrufe} Modellaufrufe in diesem Chat`}>
-            {tokenText(verbrauch.eingabeTokens + verbrauch.ausgabeTokens)} Tokens · {creditText(verbrauch)}
-          </span>
-        )}
-      </header>
-
-      <Verlauf
-        aufgabeId={chatId}
-        ereignisse={ereignisse}
-        laufenderText={laufenderText}
-        denkText={denkText}
-        absicht={absicht}
-        laufVerbrauch={laufVerbrauch}
-        status={status}
-        eintraege={eintraege}
-        aktionen={aktionen}
-        beschaeftigt={beschaeftigt}
-        zeigeLauf={zeigeLauf}
-        entwuerfe={entwuerfe}
-        aenderungenGeaendert={ladeEntwuerfe}
-        zeigeChat={zeigeChat}
-      />
-
-      <div className="chat-unten">
-        {fehler && (
-          <div className="fehlerleiste" onClick={() => setFehler(null)}>
-            {fehler}
-          </div>
-        )}
-        {unterChat ? (
-          <div className="unter-chat-leiste">
-            <Zeichen name="agent" groesse={15} />
-            <span>
-              Unter-Chat: Diesen Agenten hat {auftraggeber ? `„${auftraggeber.titel}“` : "ein Orchestrator"} beauftragt. Schreiben geht über den
-              Auftraggeber; Freigaben und Abbrechen gehen auch hier.
+    <div className="chat-rahmen">
+      <div className="chat-seite">
+        {ansicht && <GrossAnsicht inhalt={ansicht} schliesse={() => setAnsicht(null)} />}
+        <header className="chat-kopf">
+          {projekt && (
+            <button className="knopf-klein projekt-marke" onClick={() => zeigeProjekt(projekt.id)} title="Zur Projektseite (Gedächtnis, Quellen, Links)">
+              <Zeichen name="ordner" groesse={12} /> {projekt.name}
+            </button>
+          )}
+          <span className="chat-kopf-titel">{aufgabe?.titel ?? ""}</span>
+          {unterChat && auftraggeber && (
+            <button className="knopf-klein" onClick={() => zeigeChat(auftraggeber.id)} title={`Zum Auftraggeber: ${auftraggeber.titel}`}>
+              Auftrag von „{auftraggeber.titel}“
+            </button>
+          )}
+          <span className="leiste-luecke" />
+          {projekt && !unterChat && (
+            <button
+              className="knopf-klein"
+              disabled={status === "arbeitet" || status === "eingereiht"}
+              onClick={() => void sende(standSichernText, [])}
+              title="Der Agent trägt ins Projektgedächtnis ein, was ein neuer Chat wissen muss. Danach kannst du einen neuen, kurzen Chat anfangen."
+            >
+              Stand sichern
+            </button>
+          )}
+          {verbrauch && verbrauch.aufrufe > 0 && !spalteOffen && (
+            <span className="leise-text" title={`${verbrauch.aufrufe} Modellaufrufe in diesem Chat`}>
+              {tokenText(verbrauch.eingabeTokens + verbrauch.ausgabeTokens)} Tokens · {creditText(verbrauch)}
             </span>
-            <span className="leiste-luecke" />
-            {(status === "arbeitet" || status === "wartet" || status === "eingereiht") && (
-              <button className="knopf" onClick={() => void api.brecheAb(chatId).catch((e) => setFehler(e.message))} title="Nur diesen Auftrag abbrechen – der Auftraggeber macht ohne ihn weiter">
-                <Zeichen name="stopp" groesse={12} /> Abbrechen
-              </button>
-            )}
-            {auftraggeber && (
-              <button className="knopf" onClick={() => zeigeChat(auftraggeber.id)}>
-                Zum Auftraggeber
-              </button>
-            )}
-          </div>
-        ) : (
-          <>
-            {sprechen && <SprachPanel key={`sprechen-${chatId}`} aufgabeId={chatId} schliesse={() => setSprechen(false)} />}
-            {/* Eigener key je Chat (Entwurf je Chat) – nicht derselbe wie beim Sprach-Panel daneben, sonst
-                verliert React die Zuordnung und das Panel bleibt stehen */}
-            <Eingabefeld
-              key={`eingabe-${chatId}`}
-              chatId={chatId}
-              status={status}
-              hinweis={hinweisEingabe}
-              sende={sende}
-              brecheAb={() => void api.brecheAb(chatId)}
-              sprechen={{ aktiv: sprechen, umschalten: () => setSprechen(!sprechen) }}
-              leiste={
-                aufgabe && (
-                  <>
-                    <AgentWahl agenten={agenten} agentId={aufgabe.agentId} waehle={(id) => void wechsleAgent(id)} agentArbeitet={status === "arbeitet"} />
-                    <ModellLeiste modelle={modelle} wahl={aufgabe.modellWahl} aendere={(w) => void aendereModell(w)} agentArbeitet={status === "arbeitet"} />
-                  </>
-                )
-              }
-            />
-          </>
-        )}
-        {!unterChat && <div className="eingabe-fuss leise-text">Enter sendet · Umschalt+Enter neue Zeile · Dateien hineinziehen oder einfügen</div>}
+          )}
+          <button className={`knopf-symbol gross spalten-knopf${spalteOffen ? " offen" : ""}`} onClick={schalteSpalte} title={spalteOffen ? "Spalte schließen" : "Dateien, Plan und mehr"}>
+            <Zeichen name="spalte" groesse={16} />
+            {geaenderteDateien > 0 && <span className="spalten-zahl">{geaenderteDateien}</span>}
+          </button>
+        </header>
+
+        <Verlauf
+          aufgabeId={chatId}
+          ereignisse={ereignisse}
+          laufenderText={laufenderText}
+          denkText={denkText}
+          absicht={absicht}
+          laufVerbrauch={laufVerbrauch}
+          status={status}
+          eintraege={eintraege}
+          aktionen={aktionen}
+          beschaeftigt={beschaeftigt}
+          zeigeLauf={zeigeLauf}
+          entwuerfe={entwuerfe}
+          aenderungenGeaendert={ladeEntwuerfe}
+          zeigeChat={zeigeChat}
+        />
+
+        <div className="chat-unten">
+          {fehler && (
+            <div className="fehlerleiste" onClick={() => setFehler(null)}>
+              {fehler}
+            </div>
+          )}
+          {unterChat ? (
+            <div className="unter-chat-leiste">
+              <Zeichen name="agent" groesse={15} />
+              <span>
+                Unter-Chat: Diesen Agenten hat {auftraggeber ? `„${auftraggeber.titel}“` : "ein Orchestrator"} beauftragt. Schreiben geht über den
+                Auftraggeber; Freigaben und Abbrechen gehen auch hier.
+              </span>
+              <span className="leiste-luecke" />
+              {(status === "arbeitet" || status === "wartet" || status === "eingereiht") && (
+                <button className="knopf" onClick={() => void api.brecheAb(chatId).catch((e) => setFehler(e.message))} title="Nur diesen Auftrag abbrechen – der Auftraggeber macht ohne ihn weiter">
+                  <Zeichen name="stopp" groesse={12} /> Abbrechen
+                </button>
+              )}
+              {auftraggeber && (
+                <button className="knopf" onClick={() => zeigeChat(auftraggeber.id)}>
+                  Zum Auftraggeber
+                </button>
+              )}
+            </div>
+          ) : (
+            <>
+              {sprechen && <SprachPanel key={`sprechen-${chatId}`} aufgabeId={chatId} schliesse={() => setSprechen(false)} />}
+              {/* Eigener key je Chat (Entwurf je Chat) – nicht derselbe wie beim Sprach-Panel daneben, sonst
+                  verliert React die Zuordnung und das Panel bleibt stehen */}
+              <Eingabefeld
+                key={`eingabe-${chatId}`}
+                chatId={chatId}
+                status={status}
+                hinweis={hinweisEingabe}
+                sende={sende}
+                brecheAb={() => void api.brecheAb(chatId)}
+                sprechen={{ aktiv: sprechen, umschalten: () => setSprechen(!sprechen) }}
+                leiste={
+                  aufgabe && (
+                    <>
+                      <AgentWahl agenten={agenten} agentId={aufgabe.agentId} waehle={(id) => void wechsleAgent(id)} agentArbeitet={status === "arbeitet"} />
+                      <ModellLeiste modelle={modelle} wahl={aufgabe.modellWahl} aendere={(w) => void aendereModell(w)} agentArbeitet={status === "arbeitet"} />
+                    </>
+                  )
+                }
+              />
+            </>
+          )}
+          {!unterChat && <div className="eingabe-fuss leise-text">Enter sendet · Umschalt+Enter neue Zeile · Dateien hineinziehen oder einfügen</div>}
+        </div>
       </div>
+      {spalteOffen && (
+        <ChatSpalte
+          aufgabeId={chatId}
+          ereignisse={ereignisse}
+          dateiStaende={dateiStaende}
+          entwuerfe={entwuerfe}
+          projektId={projekt?.id ?? null}
+          verbrauch={verbrauch}
+          kontext={kontext}
+          aktiv={status === "arbeitet" || status === "wartet"}
+          oeffne={setAnsicht}
+          zeigeChat={zeigeChat}
+        />
+      )}
     </div>
   );
 }

@@ -69,6 +69,12 @@ Die Dateien liegen im Arbeitsordner unter `eingaben/`. Bis 25 MB je Datei, 10 Da
 Workflows ebenso über ein Input-Feld „Datei“. Wird ein Chat gelöscht, geht sein Arbeitsordner mit; Reste
 früher gelöschter Chats räumt **Einrichtung → Arbeitsordner** auf.
 
+Umgekehrt stellt der Agent Dateien aus seinem Arbeitsordner mit `datei_bereitstellen` bereit: Sie stehen als
+Download unter seiner Antwort. Word- und Excel-Dateien erzeugt er mit `word_erstellen` (aus Markdown) und
+`excel_erstellen` (`server/dateien/word-schreiben.ts`, `excel-schreiben.ts`) – ohne zusätzliches Paket. Der Knopf oben rechts im Chat öffnet die **Spalte rechts** mit Plan, geänderten
+Dateien und ABAP-Objekten (Klick: groß mit Vorher | Vergleich | Nachher), Downloads, beauftragten Agenten,
+Angehängtem, Projektgedächtnis und Kontext – siehe [docs/20-chat-spalte.md](docs/20-chat-spalte.md).
+
 Antworten des Agenten und Abschnitte eines Workflow-Ergebnisses lassen sich über ⧉ kopieren (Markdown;
 Tabellen so, dass sie sich in Excel einfügen lassen).
 

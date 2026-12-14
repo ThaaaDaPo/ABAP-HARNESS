@@ -61,7 +61,7 @@ test("Chat: Eine Nachricht, während der Agent wartet, ist der Änderungswunsch"
   assert.equal(gesendet.length, 1, "geht an den wartenden Aufruf, nicht als neue Nachricht");
 });
 
-test("Chat: Verwerfen lehnt ab, hält den Lauf an und bricht die Aufgabe ab", async () => {
+test("Chat: Ablehnen hält nichts an – der Agent erfährt es und macht ohne den Schritt weiter (E-158)", async () => {
   const merke: string[] = [];
   const { chat, postfach, status, abbrueche } = aufbauen(seiteAnlegen(merke));
   const { id } = await chat.neueAufgabe();
@@ -69,8 +69,20 @@ test("Chat: Verwerfen lehnt ab, hält den Lauf an und bricht die Aufgabe ab", as
   await warteBis(() => status(id) === "wartet");
 
   postfach.verwerfen(1);
-  await warteBis(() => status(id) === "abgebrochen");
-  assert.match(merke[0], /verworfen/);
+  await warteBis(() => status(id) === "bereit");
+  assert.match(merke[0], /abgelehnt[\s\S]*Mach ohne diesen Schritt weiter/);
+  assert.equal(postfach.fuerAufgabe(id)[0].status, "verworfen");
+  assert.equal(abbrueche(), 0, "die Sitzung läuft weiter");
+});
+
+test("Chat: Stopp während einer Freigabe hält den Lauf weiterhin an", async () => {
+  const { chat, status, abbrueche } = aufbauen(seiteAnlegen());
+  const { id } = await chat.neueAufgabe();
+  chat.nimmNachrichtAn(id, "Lege die Seite an");
+  await warteBis(() => status(id) === "wartet");
+
+  await chat.brecheAb(id);
+  await warteBis(() => status(id) === "bereit");
   assert.equal(abbrueche(), 1);
 });
 
@@ -127,7 +139,7 @@ test("Es gibt kein auf_freigabe_warten mehr – der Aufruf wartet selbst", async
   const { id } = await chat.neueAufgabe();
   chat.nimmNachrichtAn(id, "hallo");
   await warteBis(() => status(id) === "bereit");
-  assert.deepEqual(namen, ["rueckfrage_stellen"]);
+  assert.deepEqual(namen, ["rueckfrage_stellen", "plan_setzen", "datei_bereitstellen", "word_erstellen", "excel_erstellen"]);
 });
 
 test("Chat: Während der Agent in einem Chat wartet, läuft ein anderer; die Freigabe geht sofort weiter", async () => {

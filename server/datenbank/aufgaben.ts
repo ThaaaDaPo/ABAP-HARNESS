@@ -226,9 +226,9 @@ export function setzeAgent(db: Datenbank, id: string, agentId: string): void {
   db.prepare(`UPDATE aufgaben SET agent_id = ? WHERE id = ?`).run(agentId, id);
 }
 
-/** Löscht die Aufgabe mit Verlauf, Postfach-Einträgen und Warteschlange. */
+/** Löscht die Aufgabe mit Verlauf, Postfach-Einträgen, Warteschlange und Dateiständen. */
 export function loescheAufgabe(db: Datenbank, id: string): void {
-  for (const tabelle of ["ereignisse", "postfach", "warteschlange"]) {
+  for (const tabelle of ["ereignisse", "postfach", "warteschlange", "datei_staende"]) {
     db.prepare(`DELETE FROM ${tabelle} WHERE aufgabe_id = ?`).run(id);
   }
   db.prepare(`DELETE FROM aufgaben WHERE id = ?`).run(id);

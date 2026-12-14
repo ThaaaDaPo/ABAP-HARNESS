@@ -72,6 +72,10 @@ export function uebersetze(ereignis: SessionEvent): Ereignis[] {
     case "session.title_changed":
       return ereignis.data.title.trim() ? [{ art: "titel", titel: ereignis.data.title }] : [];
 
+    // Füllstand des Context Windows – rechts in der Chat-Spalte
+    case "session.usage_info":
+      return [{ art: "kontext", aktuell: ereignis.data.currentTokens, grenze: ereignis.data.tokenLimit }];
+
     case "session.error":
       return [{ art: "fehler", meldung: ereignis.data.message }];
 
