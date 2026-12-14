@@ -13,12 +13,12 @@
 //
 // Chats in Projekten zeigen oben das Projekt (Klick öffnet die Projektseite) und „Stand sichern“: Der Agent
 // trägt ins Projektgedächtnis ein, was ein neuer Chat wissen muss – danach lässt sich kurz und günstig neu anfangen.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Projekt } from "../../gemeinsam/projekt.ts";
 import type { AdtEntwurf, Agent, Aufgabe, AufgabenStatus, DateiStand, KontextStand, ModellInfo, PostfachEintrag, VerbrauchSumme, ModellWahl as Wahl } from "../../gemeinsam/typen.ts";
 import * as api from "../api.ts";
 import { AgentWahl } from "../komponenten/chat/AgentWahl.tsx";
-import { ChatSpalte } from "../komponenten/chat/ChatSpalte.tsx";
+import { ausDemVerlauf, ChatSpalte, spaltenInhalt } from "../komponenten/chat/ChatSpalte.tsx";
 import { GrossAnsicht, type AnsichtsInhalt } from "../komponenten/chat/GrossAnsicht.tsx";
 import { ModellLeiste } from "../komponenten/chat/ModellLeiste.tsx";
 import type { AnzeigeEreignis } from "../komponenten/chat/runden.ts";
@@ -49,9 +49,6 @@ interface Eigenschaften {
   zeigeProjekt: (id: string) => void;
 }
 
-/** Ob die Spalte rechts offen ist – gilt für alle Chats und bleibt nach dem Neuladen */
-const spalteSchluessel = "chat-spalte-offen";
-
 /** Was „Stand sichern“ schickt – steht wie jede Nachricht im Verlauf */
 const standSichernText =
   "Bitte sichere den Stand im Projektgedächtnis: Trag ein, was in diesem Chat entschieden, geklärt oder erledigt wurde " +
@@ -80,14 +77,20 @@ export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf
   /** Dateien, die der Agent in diesem Chat geändert hat (Spalte rechts) */
   const [dateiStaende, setDateiStaende] = useState<DateiStand[]>([]);
   const [kontext, setKontext] = useState<KontextStand | null>(null);
-  const [spalteOffen, setSpalteOffen] = useState(() => localStorage.getItem(spalteSchluessel) === "ja");
+  /** Spalte rechts: zu, bis etwas hineinkommt (spaltenInhalt); danach auf- und zuklappbar */
+  const [spalteOffen, setSpalteOffen] = useState(false);
   /** Was groß über dem Chat steht */
   const [ansicht, setAnsicht] = useState<AnsichtsInhalt | null>(null);
 
-  function schalteSpalte() {
-    localStorage.setItem(spalteSchluessel, spalteOffen ? "nein" : "ja");
-    setSpalteOffen(!spalteOffen);
-  }
+  const ausVerlauf = useMemo(() => ausDemVerlauf(ereignisse), [ereignisse]);
+  const inhalt = spaltenInhalt(ausVerlauf, dateiStaende, entwuerfe);
+  // Kommt etwas Neues in die Spalte, geht sie auf – auch nachdem David sie zugeklappt hat. Beim Wechsel des
+  // Chats beginnt die Zählung von vorn (siehe unten), ein Chat mit Inhalt öffnet sie also gleich.
+  const gezaehlt = useRef(0);
+  useEffect(() => {
+    if (inhalt > gezaehlt.current) setSpalteOffen(true);
+    gezaehlt.current = inhalt;
+  }, [inhalt]);
 
   // Modelle und Agenten ändern sich nicht, während die Seite offen ist; einmal laden reicht.
   useEffect(() => {
@@ -119,6 +122,8 @@ export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf
     setDateiStaende([]);
     setKontext(null);
     setAnsicht(null);
+    setSpalteOffen(false);
+    gezaehlt.current = 0;
     if (!chatId) return;
     ladeDateiStaende();
     api
@@ -311,7 +316,7 @@ export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf
               {tokenText(verbrauch.eingabeTokens + verbrauch.ausgabeTokens)} Tokens · {creditText(verbrauch)}
             </span>
           )}
-          <button className={`knopf-symbol gross spalten-knopf${spalteOffen ? " offen" : ""}`} onClick={schalteSpalte} title={spalteOffen ? "Spalte schließen" : "Dateien, Plan und mehr"}>
+          <button className={`knopf-symbol gross spalten-knopf${spalteOffen ? " offen" : ""}`} onClick={() => setSpalteOffen(!spalteOffen)} title={spalteOffen ? "Spalte schließen" : "Dateien, Plan und mehr"}>
             <Zeichen name="spalte" groesse={16} />
             {geaenderteDateien > 0 && <span className="spalten-zahl">{geaenderteDateien}</span>}
           </button>
@@ -389,7 +394,7 @@ export function ChatSeite({ aufgabe, chatId, neuerChat, chatGeaendert, zeigeLauf
       {spalteOffen && (
         <ChatSpalte
           aufgabeId={chatId}
-          ereignisse={ereignisse}
+          aus={ausVerlauf}
           dateiStaende={dateiStaende}
           entwuerfe={entwuerfe}
           projektId={projekt?.id ?? null}

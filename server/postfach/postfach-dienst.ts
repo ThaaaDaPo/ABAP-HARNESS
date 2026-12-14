@@ -12,7 +12,7 @@ import type { PostfachEintrag } from "../../gemeinsam/typen.ts";
 import type { ChatDienst } from "../chat/chat-dienst.ts";
 import { meldeUebersicht } from "../chat/live-verteiler.ts";
 import { standardAgentId } from "../agenten/agenten-ordner.ts";
-import { holeAufgabe } from "../datenbank/aufgaben.ts";
+import { holeAufgabe, umgebungDer } from "../datenbank/aufgaben.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import { eingebautServer } from "../../gemeinsam/eingebaut.ts";
 import { fuehreAufrufAus, skriptServer, type SkriptAufruf } from "../instructions/skript-werkzeug.ts";
@@ -20,6 +20,7 @@ import { holeServer } from "../mcp/server-liste.ts";
 import * as postfach from "../datenbank/postfach.ts";
 import { laufStatus } from "../datenbank/workflow-laeufe.ts";
 import { Fehler } from "../fehler.ts";
+import { mitKontext } from "./kontext.ts";
 import { laufzeitName, ToolGateway } from "../gateway/gateway.ts";
 import type { McpAufrufer } from "../mcp/mcp-aufrufer.ts";
 
@@ -40,9 +41,9 @@ export class PostfachDienst {
     return postfach.holeAlleEintraege(this.db);
   }
 
-  /** Was ins Postfach gehört: Einträge aus Workflows, die ohne David laufen. */
+  /** Was ins Postfach gehört: Einträge aus Workflows und geplanten Aufgaben, die ohne David laufen – mit ihrem Kontext. */
   fuerWorkflows(): PostfachEintrag[] {
-    return postfach.holeWorkflowEintraege(this.db);
+    return mitKontext(this.db, postfach.holeWorkflowEintraege(this.db));
   }
 
   /** Was im Chat angezeigt und dort freigegeben wird. */
@@ -67,7 +68,8 @@ export class PostfachDienst {
     // Hat David das Tool inzwischen verboten, gilt das auch für alte Vorschläge – nach den Regeln
     // des Agenten, der die Aufgabe gerade bearbeitet.
     const agentId = holeAufgabe(this.db, eintrag.aufgabeId)?.agentId ?? standardAgentId;
-    const gateway = new ToolGateway({ db: this.db, agentId, aufgabeId: eintrag.aufgabeId, melde: () => {} });
+    const umgebung = umgebungDer(this.db, eintrag.aufgabeId);
+    const gateway = new ToolGateway({ db: this.db, agentId, aufgabeId: eintrag.aufgabeId, melde: () => {}, umgebung });
     if (gateway.regel(eintrag) === "verbieten") {
       throw new Fehler(409, `Das Tool ${laufzeitName(eintrag)} ist inzwischen verboten. Bitte verwerfen oder die Regel ändern.`);
     }
@@ -141,6 +143,13 @@ export class PostfachDienst {
     this.holeOffenen(nr, ["meldung"]);
     postfach.schliesseAb(this.db, nr, { status: "zur_kenntnis" });
     meldeUebersicht({ bereich: "postfach" });
+  }
+
+  /** „Alle gelesen“: alle offenen Meldungen im Postfach zur Kenntnis nehmen */
+  alleMeldungenGelesen(): void {
+    const offen = postfach.holeWorkflowEintraege(this.db).filter((e) => e.art === "meldung" && e.status === "offen");
+    for (const e of offen) postfach.schliesseAb(this.db, e.nr, { status: "zur_kenntnis" });
+    if (offen.length > 0) meldeUebersicht({ bereich: "postfach" });
   }
 
   /**

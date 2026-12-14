@@ -1,7 +1,8 @@
-// Werkzeuge, mit denen Agenten Word- und Excel-Dateien erzeugen (E-161). Sie schreiben in den Arbeitsordner
-// und stellen die Datei gleich im Chat zum Download bereit – ein Aufruf statt zwei.
-// - word_erstellen:  Markdown → .docx (word-schreiben.ts)
-// - excel_erstellen: Tabellenblätter → .xlsx (excel-schreiben.ts)
+// Werkzeuge, mit denen Agenten Word-, Excel- und PowerPoint-Dateien erzeugen (E-161, E-169). Sie schreiben in
+// den Arbeitsordner und stellen die Datei gleich im Chat zum Download bereit – ein Aufruf statt zwei.
+// - word_erstellen:       Markdown → .docx (word-schreiben.ts)
+// - excel_erstellen:      Tabellenblätter → .xlsx (excel-schreiben.ts)
+// - powerpoint_erstellen: Folien mit Titel und Markdown → .pptx (powerpoint-schreiben.ts)
 import fs from "node:fs";
 import path from "node:path";
 import type { Ereignis } from "../../gemeinsam/typen.ts";
@@ -9,6 +10,7 @@ import type { PlattformTool } from "../postfach/plattform-tools.ts";
 import { stelleBereit } from "./bereitstellen.ts";
 import { relativImOrdner } from "./datei-staende.ts";
 import { tabellenZuXlsx, type Blatt, type Zelle } from "./excel-schreiben.ts";
+import { folienZuPptx, type Folie } from "./powerpoint-schreiben.ts";
 import { markdownZuDocx } from "./word-schreiben.ts";
 
 export interface OfficeKontext {
@@ -21,6 +23,7 @@ export interface OfficeKontext {
 /** Mehr nimmt ein Aufruf nicht an – schützt vor versehentlich riesigen Dateien */
 const hoechstensZeichen = 1_000_000;
 const hoechstensZellen = 200_000;
+const hoechstensFolien = 200;
 
 /** Pfad im Arbeitsordner mit der richtigen Endung; null, wenn er hinausführt */
 function zielPfad(arbeitsordner: string, pfad: unknown, endung: string, standard: string): string | null {
@@ -122,6 +125,52 @@ function excelErstellen(kontext: OfficeKontext): PlattformTool {
   };
 }
 
+function powerpointErstellen(kontext: OfficeKontext): PlattformTool {
+  return {
+    name: "powerpoint_erstellen",
+    beschreibung:
+      "Erstellt eine PowerPoint-Präsentation (.pptx, 16:9) in deinem Arbeitsverzeichnis und stellt sie dem Nutzer im Chat zum Download bereit. " +
+      "Mit titel beginnt sie mit einer Titelfolie. Jede Folie hat einen Titel und Inhalt als Markdown: Aufzählungen und nummerierte Listen " +
+      "(auch eingerückt), Absätze, ### Zwischenüberschriften, Tabellen (| a | b |), Codeblöcke, Zitate (>), **fett**, *kursiv*, `Code`. " +
+      "Eine Folie ohne Inhalt wird eine Abschnittsfolie. Die Schrift wird kleiner, je mehr auf einer Folie steht – halte Folien knapp " +
+      "(etwa bis 7 Punkte) und verteile mehr auf mehrere Folien. Keine Bilder, keine Sprechernotizen.",
+    parameter: {
+      type: "object",
+      properties: {
+        pfad: { type: "string", description: "Dateiname relativ zum Arbeitsverzeichnis, z. B. vorstellung.pptx" },
+        titel: { type: "string", description: "Titel der Titelfolie (optional; ohne Titel keine Titelfolie)" },
+        untertitel: { type: "string", description: "Untertitel der Titelfolie, z. B. Datum oder Anlass (optional)" },
+        folien: {
+          type: "array",
+          description: "Die Folien nach der Titelfolie",
+          items: {
+            type: "object",
+            properties: {
+              titel: { type: "string", description: "Überschrift der Folie" },
+              inhalt: { type: "string", description: "Inhalt als Markdown (leer = Abschnittsfolie)" },
+            },
+            required: ["titel"],
+          },
+        },
+        beschreibung: { type: "string", description: "Ein kurzer Satz, was in der Präsentation steht (optional)" },
+      },
+      required: ["pfad", "folien"],
+    },
+    fuehreAus(argumente) {
+      const roh: unknown[] = Array.isArray(argumente?.folien) ? argumente.folien : [];
+      const folien: Folie[] = roh.map((f: any) => (typeof f === "string" ? { titel: f } : { titel: String(f?.titel ?? ""), inhalt: String(f?.inhalt ?? "") }));
+      const titel = String(argumente?.titel ?? "");
+      if (folien.length === 0 && !titel.trim()) return "Fehler: Keine Folien angegeben.";
+      if (folien.length > hoechstensFolien) return `Fehler: Höchstens ${hoechstensFolien} Folien je Präsentation.`;
+      const zeichen = folien.reduce((s, f) => s + f.titel.length + (f.inhalt?.length ?? 0), 0);
+      if (zeichen > hoechstensZeichen) return `Fehler: Höchstens ${hoechstensZeichen.toLocaleString("de-DE")} Zeichen je Präsentation.`;
+      const relativ = zielPfad(kontext.arbeitsordner, argumente?.pfad, ".pptx", "praesentation.pptx");
+      if (!relativ) return "Fehler: Die Datei muss im Arbeitsverzeichnis liegen.";
+      return schreibe(kontext, relativ, folienZuPptx(folien, titel, String(argumente?.untertitel ?? "")), argumente?.beschreibung);
+    },
+  };
+}
+
 export function erstelleOfficeWerkzeuge(kontext: OfficeKontext): PlattformTool[] {
-  return [wordErstellen(kontext), excelErstellen(kontext)];
+  return [wordErstellen(kontext), excelErstellen(kontext), powerpointErstellen(kontext)];
 }

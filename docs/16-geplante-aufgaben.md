@@ -5,6 +5,7 @@ Firmenrechner steht aus – die Checkliste steht unten.**
 Grundlage: Auftrag David vom 2026-12-13, Entscheidungen E-132 bis E-138, Vorschläge V-64 bis V-75.
 **Am Abend umgebaut (E-153 bis E-155, V-110 bis V-114)**: Seite ohne Seitenleiste mit Zähler neuer Ausgaben,
 Freigabe im Chat des Laufs oder im Postfach, Tools je Aufgabe wegnehmen.
+**Aufgeräumt am 2026-12-14 (E-165)**: nur Oberfläche – ohne Erklärtexte, Läufe wie Karten im Postfach.
 
 ## Wozu
 
@@ -21,16 +22,17 @@ nachgeholt** (E-132, wie E-70).
 ## Bedienung
 
 - **Navigation → Geplante Aufgaben** (nach Workflows). Keine Seitenleiste (E-153): **mittig alle Aufgaben** untereinander,
-  oben rechts **Neue Aufgabe**. Je Zeile Name, Zeitplan oder „pausiert“, Agent und nächster Lauf. Rechts in der Zeile: ein
-  Kreisel (ein Lauf arbeitet), „wartet auf dich“ (Freigabe oder Rückfrage offen), ein Fehlerpunkt (letzter Lauf
-  fehlgeschlagen), „!“ (Hinweis, z. B. „ausgelassen“) und der **rote Punkt mit Zähler**: so viele beendete Läufe hast du
-  noch nicht angesehen (V-110). Dieselbe Zahl steht rot in der Navigation (V-112).
-- Ein Klick auf eine Aufgabe zeigt sie mit **allen ihren Läufen**; „Alle geplanten Aufgaben“ führt zurück. Sobald die
-  Läufe da sind, gelten die beendeten als angesehen; auf der offenen Seite bleiben sie mit **„neu“** markiert (V-111).
-- **Neue Aufgabe / Bearbeiten**: Name, Prompt, Agent (ohne Sprachassistent), Projekt (optional), **Tools in dieser
-  Aufgabe**, Modell mit Thinking Effort und Context Window, Zeitplan, „Aktiv“. Aufklappbar steht dort, **was der Agent
-  zusätzlich bekommt** (der Hinweis unten, E-114). Anlegen geht nur hier, nicht im Chat (E-134).
-- **Tools in dieser Aufgabe** (E-155): je MCP-Server des Agenten seine Tools mit Haken und seiner Regel. Abgewählte Tools
+  oben rechts **Neue Aufgabe**. Je Zeile ein Symbol (lila Uhr, bei pausierten eine Pause), Name, Zeitplan und Agent, rechts
+  der nächste Lauf bzw. „pausiert“. Davor, was Aufmerksamkeit braucht: ein Kreisel (ein Lauf arbeitet), „wartet auf dich“
+  (Freigabe oder Rückfrage offen), ein Fehlerpunkt (letzter Lauf fehlgeschlagen), „!“ (Hinweis, z. B. „ausgelassen“); ganz
+  rechts der **rote Punkt mit Zähler**: so viele beendete Läufe hast du noch nicht angesehen (V-110). Dieselbe Zahl steht
+  rot in der Navigation (V-112). Erklärungen stehen nur im Tooltip (E-165).
+- Ein Klick auf eine Aufgabe zeigt sie mit **allen ihren Läufen**; der Pfeil links oben führt zurück. Sobald die
+  Läufe da sind, gelten die beendeten als angesehen; auf der offenen Seite bleiben sie mit einem **Punkt** markiert (V-111).
+- **Neue Aufgabe / Bearbeiten** (Stift): Name, Prompt, Agent (ohne Sprachassistent), Projekt (optional), **Tools**
+  (aufklappbar), Modell mit Thinking Effort und Context Window, Zeitplan mit „Aktiv“ in einer Zeile. Aufklappbar steht dort
+  der **mitgeschickte Hinweis** (E-114). Anlegen geht nur hier, nicht im Chat (E-134).
+- **Tools** (E-155): je MCP-Server des Agenten seine Tools mit Haken und seiner Regel. Abgewählte Tools
   bekommt der Agent in den Läufen nicht – sie gelten wie „verbieten“, gleich welche Regel er hat. „Nur lesende“ lässt nur
   Tools an, die laut Server nichts ändern (z. B. beim Outlook-MCP alle Lese-Tools), „Alle“ macht alles wieder an. Beim
   Agenten verbotene Tools stehen ausgegraut da. Ein anderer Agent leert die Auswahl (V-113).
@@ -39,17 +41,17 @@ nachgeholt** (E-132, wie E-70).
   - **Uhrzeit** an gewählten Wochentagen.
   - **Intervall**, alle 1 bis 10 080 Minuten. Der erste Lauf kommt einen vollen Abstand nach dem Start
     der App bzw. nach dem Speichern. Ändert sich der Abstand, zählt er neu.
-- **Übersicht der Aufgabe**: oben die Knöpfe **Jetzt ausführen** (gesperrt, solange ein Lauf arbeitet oder wartet),
-  **Bearbeiten**, **Pausieren/Aktivieren** und **Löschen**. Darunter stehen Zeitplan, nächster Lauf, Agent, gesperrte
-  Tools, Projekt und der letzte Lauf, dann der Prompt (aufklappbar).
-- **Läufe** (E-137, E-153): der neueste oben. Jede Karte zeigt Zeit, Stand („läuft“,
-  „wartet auf dich“, „fertig“, „fehlgeschlagen“, „abgebrochen“), „neu“, ob er von Hand gestartet wurde, und den
-  Verbrauch. Die **Antwort steht groß**, der **Ablauf ist aufklappbar** (Tool-Aufrufe wie im Chat). Wartet
-  ein Lauf, stehen dort **„Im Chat freigeben“** und **„Zum Postfach“** (E-154). Dazu gibt es Kopieren
-  und Löschen je Lauf. Es werden 30 Läufe geladen, „Ältere zeigen“ lädt weitere (V-74).
+- **Übersicht der Aufgabe** (E-165): im Kopf **Ausführen** (gesperrt, solange ein Lauf arbeitet oder wartet), der Stift
+  zum **Bearbeiten** und „⋯“ mit **Pausieren/Fortsetzen** und **Löschen**; pausierte Aufgaben tragen die Marke „pausiert“.
+  Darunter eine leise Zeile mit Zeitplan, nächstem Lauf, Agent · Modell, Projekt (Klick öffnet es) und der Zahl gesperrter
+  Tools (Namen im Tooltip), dann der Prompt als Zitat – drei Zeilen, ein Klick zeigt alles.
+- **Läufe** (E-137, E-153, E-165): der neueste oben und gleich aufgeklappt, gebaut wie die Karten im Postfach. Zugeklappt
+  eine Zeile: Symbol des Stands (Kreisel, Schild „wartet“, Haken, Warnung, Kreuz), Zeit, erste Zeile des Ergebnisses und
+  der Stand, wenn er nicht „fertig“ ist. Wartet ein Lauf, steht **„Öffnen“** gleich in der Zeile (E-154). Aufgeklappt die
+  **Antwort**, dann **Öffnen**, Kopieren, **Ablauf** (Tool-Aufrufe wie im Chat), „von Hand“, „weitergeschrieben“, der
+  Verbrauch und Löschen. Es werden 30 Läufe geladen, „Ältere zeigen“ lädt weitere (V-74).
 - **Öffnen** zeigt den Lauf als Chat, in dem du **weiterschreiben** und **freigeben** kannst, oben mit der Leiste
-  „Zurück zur Aufgabe“, einem Link zum Postfach und den gesperrten Tools. Danach zeigt die Karte die letzte Antwort mit
-  dem Vermerk, dass weitergeschrieben wurde (V-65).
+  zurück zur Aufgabe und der Zahl gesperrter Tools (Namen im Tooltip). Die Freigaben stehen auch im Postfach.
 - **Benachrichtigungen**: Wartet ein Lauf oder ist er fertig, fehlgeschlagen oder abgebrochen, kommt
   eine Windows-Benachrichtigung (wie bei Workflows, unten links einschalten). Ein Klick öffnet den Lauf.
 
@@ -61,7 +63,7 @@ Die Chats der Läufe stehen **nicht** in der Seitenleiste bei den Chats, auch ni
 Bei einem geplanten Lauf ist David nicht dabei. Deshalb landen Freigaben und Rückfragen im **Postfach**,
 nicht im Chat. Der Agent wartet im Tool-Aufruf (E-54), bis David im Postfach entscheidet. Die Karte im Postfach
 nennt den Lauf („Chat: Name · Zeit“), und ein Klick darauf öffnet ihn auf der Seite der geplanten Aufgabe.
-Öffnet David den Lauf als Chat („Im Chat freigeben“ an der Karte), stehen Freigaben und Rückfragen dort wie in jedem
+Öffnet David den Lauf als Chat („Öffnen“ in der Zeile des Laufs), stehen Freigaben und Rückfragen dort wie in jedem
 Chat, und er kann sie dort erledigen (E-154). Wo er entscheidet, ist gleich: Postfach und Chat zeigen denselben Eintrag.
 
 **Ablehnen** beendet den Lauf nicht: Der Agent erfährt die Ablehnung und **macht ohne diesen Schritt
@@ -92,7 +94,7 @@ Aufgabe gesperrt. Suche keinen anderen Weg dafür.“
 ## Was die App von sich aus tut
 
 - **Läuft oder wartet der letzte Lauf noch**, entfällt der nächste Start. An der Aufgabe steht dann
-  „… ausgelassen: Der letzte Lauf lief noch oder wartete auf dich.“ (V-67) „Jetzt ausführen“ ist in dieser
+  „… ausgelassen: Der letzte Lauf lief noch oder wartete auf dich.“ (V-67) „Ausführen“ ist in dieser
   Zeit gesperrt.
 - **Einmalig**: Nach dem Start durch den Zeitplan ist die Aufgabe pausiert. Ein Zeitpunkt in der
   Vergangenheit lässt sich nicht aktiv speichern (V-68).
@@ -150,7 +152,7 @@ beantwortet“ lautet: Das ist das Drehbuch, kein Fehler.
 
 1. `npm install` (keine neuen Pakete), `npm start`. **Geplante Aufgaben → Neue Aufgabe**: „Was steht
    heute an?“ an einen einfachen Agenten, Zeitplan **Intervall 5 Minuten**. Foto der Seite.
-2. **Jetzt ausführen** → Karte „läuft“, dann „fertig“ mit der Antwort groß? „Ablauf“ aufklappen → Tools
+2. **Ausführen** → Karte „läuft“, dann „fertig“ mit der Antwort groß? „Ablauf“ aufklappen → Tools
    wie im Chat? Unter „Chats“ in der Seitenleiste steht der Lauf **nicht**?
 3. **Öffnen** → Steht unter der ersten Nachricht „mitgeschickt“ mit dem Hinweis? Eine Frage nachschieben
    → Antwort kommt, die Karte zeigt die neue Antwort mit dem Vermerk „weitergeschrieben“?
@@ -165,11 +167,11 @@ beantwortet“ lautet: Das ist das Drehbuch, kein Fehler.
 9. Aufgabe im Projekt → kennt der Lauf das Projekt („mitgeschickt: Projektkontext“)?
 10. Einen Lauf löschen, dann die ganze Aufgabe löschen → weg, samt Arbeitsordnern?
 11. **Seite ohne Leiste** (E-153): Stehen alle Aufgaben mittig untereinander? Foto. Nach einem fertigen Lauf: roter Punkt
-    mit „1“ an der Aufgabe und rot „1“ in der Navigation? Aufgabe anklicken → alle Läufe, der neue mit „neu“; zurück →
+    mit „1“ an der Aufgabe und rot „1“ in der Navigation? Aufgabe anklicken → alle Läufe, der neue mit Punkt; zurück →
     Punkt und Zahl in der Navigation weg?
-12. **Freigabe im Chat** (E-154): Aufgabe mit Freigabe (wie Punkt 5) → Karte zeigt „Im Chat freigeben“ und „Zum Postfach“?
-    „Im Chat freigeben“ → Freigabe-Karte im Chat, **Freigeben** → der Agent macht weiter, der Eintrag im Postfach ist erledigt?
-13. **Tools wegnehmen** (E-155): Aufgabe mit dem Mail-Agenten (Outlook-MCP), unter „Tools in dieser Aufgabe“ **Nur lesende**
+12. **Freigabe im Chat** (E-154): Aufgabe mit Freigabe (wie Punkt 5) → Zeile des Laufs zeigt „wartet auf dich“ und „Öffnen“?
+    „Öffnen“ → Freigabe-Karte im Chat, **Freigeben** → der Agent macht weiter, der Eintrag im Postfach ist erledigt?
+13. **Tools wegnehmen** (E-155): Aufgabe mit dem Mail-Agenten (Outlook-MCP), unter „Tools“ **Nur lesende**
     → `mail_senden`, `entwurf_erstellen` usw. ohne Haken? Prompt „Schreib mir eine Mail mit der Zusammenfassung“ → der Agent
     sendet nicht, im Ablauf kein `outlook-mail_senden` (bzw. abgelehnt „in dieser Aufgabe gesperrt“), keine Freigabe im
     Postfach? Übersicht und Leiste im Lauf nennen die gesperrten Tools?

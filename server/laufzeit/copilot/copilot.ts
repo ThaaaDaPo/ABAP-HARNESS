@@ -39,7 +39,7 @@ const umgebungsRegeln = [
     "Rate aber nicht, wenn das Ergebnis an der Frage hängt – lieber einmal fragen als eine falsche Lösung abliefern.",
   "- Wird eine Aktion abgelehnt, nimm das hin und sage dem Nutzer, was du nicht tun konntest.",
   "- Soll der Nutzer eine Datei bekommen, lege sie im Arbeitsverzeichnis an und stelle sie mit datei_bereitstellen bereit. " +
-    "Word-Dokumente erzeugst du mit word_erstellen (aus Markdown), Excel-Dateien mit excel_erstellen – beide stellen die Datei selbst bereit. " +
+    "Word-Dokumente erzeugst du mit word_erstellen (aus Markdown), Excel-Dateien mit excel_erstellen, Präsentationen mit powerpoint_erstellen – alle stellen die Datei selbst bereit. " +
     "Bei Aufgaben mit mehreren Schritten zeige deinen Plan mit plan_setzen und hake ab, was erledigt ist.",
 ].join("\n");
 
@@ -248,15 +248,6 @@ export class CopilotLaufzeit implements AgentenLaufzeit {
       // ohne Preise weiter
     }
     return liste.filter((m) => m.policy?.state !== "disabled").map((m) => alsModellInfo(m, einheiten.get(m.id)));
-  }
-
-  async anmeldung(): Promise<{ angemeldet: boolean | null; text: string }> {
-    try {
-      const status = await (await this.holeClient()).getAuthStatus();
-      return { angemeldet: true, text: `Angemeldet${status.login ? ` als ${status.login}` : ""}${status.host ? ` (${status.host})` : ""}.` };
-    } catch (fehler) {
-      return { angemeldet: false, text: (fehler as Error).message };
-    }
   }
 
   async beenden(): Promise<void> {

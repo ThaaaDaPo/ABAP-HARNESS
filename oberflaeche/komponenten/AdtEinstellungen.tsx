@@ -1,10 +1,11 @@
 // Einstellungen des eingebauten ADT-MCP (Seite MCP-Server → ADT): SAP-Adresse, Mandant, Pakete …
-// und die SSO-Anmeldung. Benutzer und Passwort gibt es bewusst nicht – angemeldet wird nur per SSO
+// und die SSO-Anmeldung. Erklärungen stehen im Tooltip der Felder. Benutzer und Passwort gibt es bewusst nicht – angemeldet wird nur per SSO
 // über Edge (E-63).
 import { useCallback, useEffect, useState } from "react";
 import type { AdtKonfiguration, AdtUebersicht } from "../../gemeinsam/typen.ts";
 import * as api from "../api.ts";
 import { useUebersicht } from "../live/useUebersicht.ts";
+import { Gegenstelle } from "./mcp/Gegenstelle.tsx";
 
 /** Listen stehen im Formular als Text, eine Angabe je Komma */
 const alsText = (liste: string[]) => liste.join(", ");
@@ -65,26 +66,19 @@ export function AdtEinstellungen() {
           });
         }}
       >
-        <fieldset className="feld">
-          <legend className="feld-titel">Gegenstelle</legend>
-          <label className="haken">
-            <input type="radio" checked={!sap} onChange={() => setze({ gegenstelle: "simulation" })} />
-            Übungssystem – ohne SAP, zum Ausprobieren
-          </label>
-          <label className="haken">
-            <input type="radio" checked={sap} onChange={() => setze({ gegenstelle: "sap" })} />
-            SAP-System
-          </label>
-        </fieldset>
+        <Gegenstelle
+          optionen={[
+            { wert: "simulation", text: "Übungssystem", titel: "Ohne SAP, zum Ausprobieren" },
+            { wert: "sap", text: "SAP-System" },
+          ]}
+          wert={entwurf.gegenstelle}
+          aendere={(gegenstelle) => setze({ gegenstelle })}
+        />
 
         {sap && (
           <>
-            <label>
+            <label title="Die Seite, die Edge zur SSO-Anmeldung öffnet, z. B. https://sap-entwicklung.firma.de:44300/sap/bc/adt/. ADT benutzt davon Protokoll, Host und Port.">
               SAP-Adresse
-              <span className="hinweis">
-                Die Seite, die Edge zur SSO-Anmeldung öffnet, z. B. https://sap-entwicklung.firma.de:44300/sap/bc/adt/. ADT benutzt davon
-                Protokoll, Host und Port.
-              </span>
               <input value={entwurf.url} onChange={(e) => setze({ url: e.target.value })} placeholder="https://…" />
             </label>
             <div className="formular-zeile">
@@ -100,45 +94,36 @@ export function AdtEinstellungen() {
           </>
         )}
 
-        <label>
+        <label title="Anlegen, speichern und aktivieren nur hier – technisch erzwungen. Lesen geht überall. Mehrere mit Komma.">
           Pakete, in denen der Agent ändern darf
-          <span className="hinweis">Anlegen, speichern und aktivieren nur hier – technisch erzwungen. Lesen geht überall.</span>
           <input value={alsText(entwurf.pakete)} onChange={(e) => setze({ pakete: alsListe(e.target.value) })} placeholder="$TMP" />
         </label>
 
         {sap && (
           <>
-            <label>
+            <label title="Leer = Standardvariante des Systems">
               ATC-Prüfvariante
-              <span className="hinweis">Leer = Standardvariante des Systems.</span>
-              <input value={entwurf.atcVariante} onChange={(e) => setze({ atcVariante: e.target.value })} />
+              <input value={entwurf.atcVariante} onChange={(e) => setze({ atcVariante: e.target.value })} placeholder="Standard" />
             </label>
-            <label className="haken">
+            <label
+              className="haken"
+              title="Edge läuft dann unsichtbar mit einem eigenen Profil der App und wählt das Zertifikat selbst. Geht das nicht, öffnet sich Edge wie bisher zum Anmelden."
+            >
               <input type="checkbox" checked={entwurf.hintergrund} onChange={(e) => setze({ hintergrund: e.target.checked })} />
               Im Hintergrund anmelden
-              <span className="hinweis">
-                Edge läuft dann unsichtbar mit einem eigenen Profil der App und wählt das Zertifikat selbst. Geht das nicht, öffnet sich
-                Edge wie bisher zum Anmelden.
-              </span>
             </label>
             <details className="erweitert">
               <summary>Anmeldung (erweitert)</summary>
-              <label>
+              <label title="Nur nötig, wenn du mehrere Zertifikate hast: der Aussteller (CN) des richtigen, z. B. „Firma Issuing CA“. Leer = das erste passende.">
                 Aussteller des Zertifikats
-                <span className="hinweis">
-                  Nur nötig, wenn du mehrere Zertifikate hast: der Aussteller (CN) des richtigen, z. B. „Firma Issuing CA“. Leer = das
-                  erste passende.
-                </span>
                 <input value={entwurf.zertifikatAussteller} onChange={(e) => setze({ zertifikatAussteller: e.target.value })} />
               </label>
-              <label>
+              <label title="Daran erkennt die App, dass die Anmeldung in Edge fertig ist. * = beliebige Fortsetzung.">
                 Anmelde-Cookies
-                <span className="hinweis">Daran erkennt die App, dass die Anmeldung in Edge fertig ist. * = beliebige Fortsetzung.</span>
                 <input value={alsText(entwurf.cookieNamen)} onChange={(e) => setze({ cookieNamen: alsListe(e.target.value) })} />
               </label>
-              <label>
+              <label title="Leer = an den üblichen Stellen suchen">
                 Pfad zu Edge
-                <span className="hinweis">Leer = an den üblichen Stellen suchen.</span>
                 <input
                   value={entwurf.edgePfad}
                   onChange={(e) => setze({ edgePfad: e.target.value })}
@@ -149,28 +134,26 @@ export function AdtEinstellungen() {
           </>
         )}
 
-        <div className="knopfreihe">
-          <button type="submit" className="knopf haupt" disabled={beschaeftigt || !geaendert}>
-            Speichern
-          </button>
-          {geaendert && (
-            <button type="button" className="knopf" onClick={() => setEntwurf(uebersicht.konfiguration)} disabled={beschaeftigt}>
+        {geaendert && (
+          <div className="knopfreihe" title="Gilt ab der nächsten Nachricht">
+            <button type="submit" className="knopf haupt" disabled={beschaeftigt}>
+              Speichern
+            </button>
+            <button type="button" className="knopf leise" onClick={() => setEntwurf(uebersicht.konfiguration)} disabled={beschaeftigt}>
               Verwerfen
             </button>
-          )}
-          {geaendert && <span className="hinweis">Gilt nach dem Speichern ab der nächsten Nachricht.</span>}
-        </div>
+          </div>
+        )}
       </form>
 
       {uebersicht.konfiguration.gegenstelle === "sap" && (
         <div className={`anmeldung ${anmeldung.zustand}`}>
-          <div>
+          <div title="Nur per SSO über Edge – Benutzer und Passwort gibt es hier nicht.">
             <strong>SAP-Anmeldung: {zustandText[anmeldung.zustand]}</strong>
             <div className="hinweis">
               {anmeldung.text}
               {anmeldung.seit && ` Seit ${new Date(anmeldung.seit).toLocaleTimeString("de-DE")}.`}
             </div>
-            <div className="hinweis">Nur per SSO über Edge – Benutzer und Passwort gibt es hier nicht.</div>
           </div>
           <div className="knopfreihe">
             <button className="knopf" onClick={() => fuehreAus(api.adtAnmelden)} disabled={beschaeftigt || anmeldung.zustand === "laeuft"}>
@@ -198,7 +181,7 @@ export function AdtEinstellungen() {
           {testErgebnis && <div className="hinweis">{testErgebnis}</div>}
         </div>
       )}
-      {beschaeftigt && <div className="denkt">Einen Moment … (geht Edge auf, bitte dort anmelden)</div>}
+      {beschaeftigt && <div className="hinweis">Einen Moment … (geht Edge auf, bitte dort anmelden)</div>}
       {fehler && <div className="fehlerleiste">{fehler}</div>}
     </section>
   );

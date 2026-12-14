@@ -15,6 +15,22 @@ export function routenGeplant(dienst: GeplantDienst): Router {
     antwort.json({ anzahl: dienst.anzahlNeue() });
   });
 
+  // „Fertig“ im Postfach: beendete Läufe aller geplanten Aufgaben
+  router.get("/fertig", (_anfrage, antwort) => {
+    antwort.json(dienst.fertigeLaeufe());
+  });
+
+  // Alle beendeten Läufe als gesehen vermerken („Alle gelesen“ im Postfach)
+  router.post("/laeufe/gesehen", (_anfrage, antwort) => {
+    dienst.markiereLaufGesehen();
+    antwort.json({ gesehen: true });
+  });
+
+  router.post("/laeufe/:aufgabeId/gesehen", (anfrage, antwort) => {
+    dienst.markiereLaufGesehen(anfrage.params.aufgabeId);
+    antwort.json({ gesehen: true });
+  });
+
   router.post("/", async (anfrage, antwort) => {
     antwort.status(201).json(await dienst.legeAn(anfrage.body));
   });

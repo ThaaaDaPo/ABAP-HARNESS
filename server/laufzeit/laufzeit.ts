@@ -66,8 +66,6 @@ export interface AgentenLaufzeit {
   loescheSitzung(sitzungId: string): Promise<void>;
   /** Die Modelle, die zur Wahl stehen. Kann leer sein (dann nur automatische Auswahl). */
   modelle(): Promise<ModellInfo[]>;
-  /** Für die Einrichtungsseite: Ist die Laufzeit angemeldet? null = nicht nötig (Simulation). */
-  anmeldung(): Promise<{ angemeldet: boolean | null; text: string }>;
   beenden(): Promise<void>;
 }
 

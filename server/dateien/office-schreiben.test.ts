@@ -1,4 +1,4 @@
-// Prüft Word- und Excel-Dateien, die Agenten erzeugen (E-161): gültiges ZIP mit den nötigen Teilen, und der
+// Prüft Word-, Excel- und PowerPoint-Dateien, die Agenten erzeugen (E-161): gültiges ZIP mit den nötigen Teilen, und der
 // Office-Leser der App findet den Inhalt wieder. Läuft ohne Copilot: npm test
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -10,6 +10,7 @@ import { holeDateiStaende } from "./datei-staende.ts";
 import { spalte, tabellenZuXlsx } from "./excel-schreiben.ts";
 import { officeText } from "./office.ts";
 import { erstelleOfficeWerkzeuge, leseZeilen } from "./office-werkzeuge.ts";
+import { bloecke, folienZuPptx, passendeGroesse } from "./powerpoint-schreiben.ts";
 import { markdownZuDocx, zerlegeText } from "./word-schreiben.ts";
 import { leseZip } from "./zip.ts";
 
@@ -93,7 +94,39 @@ test("Excel: Zeilen als Objekte werden zu Kopfzeile und Werten", () => {
   ]);
 });
 
-test("word_erstellen und excel_erstellen schreiben in den Arbeitsordner und stellen bereit", async () => {
+test("PowerPoint: Titelfolie, Inhalt mit Liste und Tabelle, Abschnittsfolie – der Office-Leser liest es wieder", () => {
+  const daten = folienZuPptx(
+    [
+      { titel: "Ausgangslage", inhalt: "- Punkt **eins** & <zwei>\n  - eingerückt\n1. Erster\n\n| Objekt | Typ |\n|---|---|\n| ZCL_A | Klasse |" },
+      { titel: "Teil 2" },
+    ],
+    "Konzept",
+    "Dezember 2026",
+  );
+  const namen = leseZip(daten).map((e) => e.name);
+  for (const teil of ["[Content_Types].xml", "ppt/presentation.xml", "ppt/theme/theme1.xml", "ppt/slideMasters/slideMaster1.xml", "ppt/slideLayouts/slideLayout1.xml", "ppt/slides/slide3.xml"]) {
+    assert.ok(namen.includes(teil), teil);
+  }
+  assert.ok(!namen.includes("ppt/slides/slide4.xml"));
+
+  const gelesen = officeText(daten);
+  assert.equal(gelesen?.art, "praesentation");
+  assert.match(gelesen!.text, /## Folie 1\nKonzept\nDezember 2026/);
+  for (const stueck of ["Ausgangslage", "Punkt eins & <zwei>", "eingerückt", "Erster", "ZCL_A", "## Folie 3\nTeil 2"]) assert.ok(gelesen!.text.includes(stueck), `fehlt: ${stueck}`);
+  const folie = leseZip(daten).find((e) => e.name === "ppt/slides/slide2.xml")!.lies().toString("utf8");
+  assert.match(folie, /<a:buChar char="•"\/>/);
+  assert.match(folie, /<a:buAutoNum type="arabicPeriod"\/>/);
+  assert.match(folie, /<a:tbl>/);
+  assert.match(folie, /&amp; &lt;zwei&gt;/);
+});
+
+test("PowerPoint: viel Inhalt bekommt eine kleinere Schrift", () => {
+  assert.equal(passendeGroesse(bloecke("- kurz\n- knapp")), 24);
+  const viel = Array.from({ length: 25 }, (_, i) => `- Punkt ${i} mit etwas mehr Text, damit die Zeile auch Platz braucht`).join("\n");
+  assert.ok(passendeGroesse(bloecke(viel)) < 18);
+});
+
+test("word_erstellen, excel_erstellen und powerpoint_erstellen schreiben in den Arbeitsordner und stellen bereit", async () => {
   const { chat, db } = aufbauen();
   const { id } = await chat.neueAufgabe();
   const ordner = chat.arbeitsordner(id);
@@ -106,15 +139,17 @@ test("word_erstellen und excel_erstellen schreiben in den Arbeitsordner und stel
   assert.match(await werkzeug("word_erstellen").fuehreAus({ pfad: "berichte/konzept", inhalt: "# Hallo" }), /berichte\/konzept\.docx steht/);
   assert.equal(officeText(fs.readFileSync(path.join(ordner, "berichte", "konzept.docx")))?.text, "Hallo");
   assert.match(await werkzeug("excel_erstellen").fuehreAus({ pfad: "liste.csv", blaetter: [{ name: "A", zeilen: [["x"], [1]] }] }), /liste\.xlsx steht/);
+  assert.match(await werkzeug("powerpoint_erstellen").fuehreAus({ pfad: "folien", titel: "T", folien: [{ titel: "A", inhalt: "- x" }] }), /folien\.pptx steht/);
   assert.deepEqual(
     gemeldet.map((e) => (e.art === "datei_bereitgestellt" ? e.datei.pfad : e.art)),
-    ["berichte/konzept.docx", "liste.xlsx"],
+    ["berichte/konzept.docx", "liste.xlsx", "folien.pptx"],
   );
-  assert.equal(gemerkt.length, 2);
+  assert.equal(gemerkt.length, 3);
 
   assert.match(await werkzeug("word_erstellen").fuehreAus({ pfad: "../aussen.docx", inhalt: "x" }), /^Fehler/);
   assert.match(await werkzeug("word_erstellen").fuehreAus({ pfad: "leer.docx", inhalt: " " }), /^Fehler: Der Inhalt ist leer/);
   assert.match(await werkzeug("excel_erstellen").fuehreAus({ pfad: "leer.xlsx", blaetter: [] }), /^Fehler: Keine Zeilen/);
+  assert.match(await werkzeug("powerpoint_erstellen").fuehreAus({ pfad: "leer.pptx", folien: [] }), /^Fehler: Keine Folien/);
 
   // In der Spalte rechts: Word-Text lesbar (über den Chat-Dienst gemerkt)
   const { merkeVorher } = await import("./datei-staende.ts");

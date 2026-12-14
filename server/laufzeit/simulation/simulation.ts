@@ -444,10 +444,6 @@ export class SimulationsLaufzeit implements AgentenLaufzeit {
     return simulierteModelle;
   }
 
-  async anmeldung(): Promise<{ angemeldet: boolean | null; text: string }> {
-    return { angemeldet: null, text: "Nicht nötig – die Simulation spricht nicht mit Copilot." };
-  }
-
   // Die MCP-Verbindungen gehören dem Aufrufer und werden beim Herunterfahren dort geschlossen.
   async beenden(): Promise<void> {}
 }

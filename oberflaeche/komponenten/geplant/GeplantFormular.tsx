@@ -1,5 +1,5 @@
-// Geplante Aufgabe anlegen oder bearbeiten: Name, Prompt, Agent, gesperrte Tools, Modell, Projekt, Zeitplan, aktiv.
-// Unten steht, was die App dem Agenten mit dem Prompt mitschickt (E-114).
+// Geplante Aufgabe anlegen oder bearbeiten: Name, Prompt, Agent, Projekt, gesperrte Tools, Modell, Zeitplan, aktiv.
+// Erklärungen nur im Tooltip (E-156). Aufklappbar steht, was die App dem Agenten mit dem Prompt mitschickt (E-114).
 import { useState } from "react";
 import type { GeplanteAufgabe, GeplanteAufgabeDaten } from "../../../gemeinsam/geplant.ts";
 import { geplantHinweis } from "../../../gemeinsam/geplant.ts";
@@ -8,6 +8,7 @@ import type { Agent, ModellInfo } from "../../../gemeinsam/typen.ts";
 import * as api from "../../api.ts";
 import { ModellWahl } from "../ModellWahl.tsx";
 import { ZeitplanFelder } from "../ZeitplanFelder.tsx";
+import { Zeichen } from "../Zeichen.tsx";
 import { ToolSperre } from "./ToolSperre.tsx";
 
 interface Eigenschaften {
@@ -36,6 +37,9 @@ function neueDaten(agenten: Agent[]): GeplanteAufgabeDaten {
   };
 }
 
+/** Was beim Zeitplan gilt – im Tooltip statt als Text unter den Feldern */
+const zeitplanTitel = "Nur solange die App läuft. Verpasste Zeitpunkte werden nicht nachgeholt. Läuft oder wartet der letzte Lauf noch, entfällt der nächste Start. Einmalige Aufgaben sind nach dem Lauf pausiert.";
+
 export function GeplantFormular({ vorher, agenten, modelle, projekte, gespeichert, abbrechen }: Eigenschaften) {
   const [daten, setDaten] = useState<GeplanteAufgabeDaten>(() => (vorher ? { ...vorher } : neueDaten(agenten)));
   const [fehler, setFehler] = useState<string | null>(null);
@@ -56,12 +60,17 @@ export function GeplantFormular({ vorher, agenten, modelle, projekte, gespeicher
 
   return (
     <div className="formular">
-      <h2>{vorher ? "Geplante Aufgabe bearbeiten" : "Neue geplante Aufgabe"}</h2>
+      <header className="geplant-kopf">
+        <button className="knopf-symbol gross" onClick={abbrechen} disabled={speichert} title="Abbrechen" aria-label="Abbrechen">
+          <Zeichen name="pfeilLinks" groesse={16} />
+        </button>
+        <h2>{vorher ? vorher.name : "Neue Aufgabe"}</h2>
+      </header>
       {fehler && <div className="fehlerleiste">{fehler}</div>}
 
       <label>
         Name
-        <input value={daten.name} onChange={(e) => setze({ name: e.target.value })} placeholder="z. B. Morgen-Check Transporte" maxLength={80} autoFocus={!vorher} />
+        <input value={daten.name} onChange={(e) => setze({ name: e.target.value })} placeholder="Morgen-Check Transporte" maxLength={80} autoFocus={!vorher} />
       </label>
 
       <label>
@@ -71,12 +80,12 @@ export function GeplantFormular({ vorher, agenten, modelle, projekte, gespeicher
           rows={7}
           value={daten.prompt}
           onChange={(e) => setze({ prompt: e.target.value })}
-          placeholder="Was der Agent bei jeder Ausführung tun soll – so, wie du es im Chat schreiben würdest."
+          placeholder="Was der Agent bei jedem Lauf tun soll"
         />
       </label>
 
       <div className="formular-zeile">
-        <label>
+        <label title="Mit seinen Tools, Regeln, Skills und Instructions">
           Agent
           <select value={daten.agentId} onChange={(e) => setze({ agentId: e.target.value, gesperrteTools: [] })}>
             {!agenten.some((a) => a.id === daten.agentId) && <option value={daten.agentId}>{daten.agentId} (gibt es nicht mehr)</option>}
@@ -86,9 +95,8 @@ export function GeplantFormular({ vorher, agenten, modelle, projekte, gespeicher
               </option>
             ))}
           </select>
-          <span className="hinweis">Mit seinen Tools, Regeln, Skills und Instructions.</span>
         </label>
-        <label>
+        <label title="Im Projekt kennt der Agent dessen Gedächtnis">
           Projekt
           <select value={daten.projektId ?? ""} onChange={(e) => setze({ projektId: e.target.value || null })}>
             <option value="">Ohne Projekt</option>
@@ -98,7 +106,6 @@ export function GeplantFormular({ vorher, agenten, modelle, projekte, gespeicher
               </option>
             ))}
           </select>
-          <span className="hinweis">Im Projekt kennt der Agent dessen Gedächtnis.</span>
         </label>
       </div>
 
@@ -115,28 +122,22 @@ export function GeplantFormular({ vorher, agenten, modelle, projekte, gespeicher
 
       <fieldset className="feld">
         <legend className="feld-titel">Zeitplan</legend>
-        <ZeitplanFelder
-          einmalig
-          klasse="zeitplan ohne-einzug"
-          plan={daten.zeitplan}
-          setze={(zeitplan) => setze({ zeitplan, ...(zeitplan.art === "einmalig" && daten.zeitplan.art !== "einmalig" ? { aktiv: true } : {}) })}
-        />
-        <span className="hinweis">
-          Nur solange die App läuft. Verpasste Zeitpunkte werden nicht nachgeholt. Läuft oder wartet der letzte Lauf noch, entfällt der nächste Start.
-          {daten.zeitplan.art === "einmalig" && " Nach dem Lauf ist die Aufgabe pausiert."}
-        </span>
-        <label className="haken-zeile">
-          <input type="checkbox" checked={daten.aktiv} onChange={(e) => setze({ aktiv: e.target.checked })} /> Aktiv
-          <span className="hinweis"> – pausiert startet nichts nach Zeitplan, „Jetzt ausführen“ geht trotzdem</span>
-        </label>
+        <div className="geplant-zeitplan" title={zeitplanTitel}>
+          <ZeitplanFelder
+            einmalig
+            klasse="zeitplan ohne-einzug"
+            plan={daten.zeitplan}
+            setze={(zeitplan) => setze({ zeitplan, ...(zeitplan.art === "einmalig" && daten.zeitplan.art !== "einmalig" ? { aktiv: true } : {}) })}
+          />
+          <label className="haken-zeile" title="Pausiert startet nichts nach Zeitplan – „Ausführen“ geht trotzdem">
+            <input type="checkbox" checked={daten.aktiv} onChange={(e) => setze({ aktiv: e.target.checked })} /> Aktiv
+          </label>
+        </div>
       </fieldset>
 
       <details className="erweitert">
-        <summary>Was die App dem Agenten mit dem Prompt mitschickt</summary>
+        <summary>Mitgeschickter Hinweis</summary>
         <pre className="mitgeschickt-vorschau">{`[Hinweis der App: ${geplantHinweis(daten.name.trim() || "…")}]`}</pre>
-        <p className="hinweis">
-          Freigaben und Rückfragen eines Laufs warten im Postfach. Lehnst du dort ab, macht der Agent ohne diesen Schritt weiter.
-        </p>
       </details>
 
       <div className="knopfreihe">

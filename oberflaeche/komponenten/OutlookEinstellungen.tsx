@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { OutlookKonfiguration, OutlookUebersicht } from "../../gemeinsam/typen.ts";
 import * as api from "../api.ts";
+import { Gegenstelle } from "./mcp/Gegenstelle.tsx";
 
 export function OutlookEinstellungen() {
   const [uebersicht, setUebersicht] = useState<OutlookUebersicht | null>(null);
@@ -39,23 +40,22 @@ export function OutlookEinstellungen() {
   return (
     <section className="adt-einstellungen">
       <div className="formular">
-        <fieldset className="feld">
-          <legend className="feld-titel">Gegenstelle</legend>
-          <label className="haken">
-            <input type="radio" checked={!outlook} onChange={() => waehle("simulation")} disabled={beschaeftigt} />
-            Übungspostfach – ohne Outlook, zum Ausprobieren (es geht nichts hinaus)
-          </label>
-          <label className="haken">
-            <input type="radio" checked={outlook} onChange={() => waehle("outlook")} disabled={beschaeftigt} />
-            Outlook – das klassische Outlook auf diesem Rechner, über COM
-          </label>
-        </fieldset>
+        <Gegenstelle
+          optionen={[
+            { wert: "simulation", text: "Übungspostfach", titel: "Ohne Outlook, zum Ausprobieren – es geht nichts hinaus" },
+            {
+              wert: "outlook",
+              text: "Outlook",
+              titel:
+                "Das klassische Outlook auf diesem Rechner, über COM (PowerShell), ohne Anmeldung – mit dem Postfach, das in Outlook offen ist. " +
+                "Das neue Outlook hat keine COM-Schnittstelle. Zeigt Outlook beim ersten Zugriff eine Sicherheitsabfrage („Ein Programm versucht …“), dort zulassen.",
+            },
+          ]}
+          wert={uebersicht.konfiguration.gegenstelle}
+          aendere={waehle}
+          deaktiviert={beschaeftigt}
+        />
         {outlook && !uebersicht.windows && <div className="fehlerleiste">COM gibt es nur unter Windows – hier geht nur das Übungspostfach.</div>}
-        <p className="hinweis">
-          Die App steuert Outlook über PowerShell, ohne Anmeldung und ohne Passwort – mit dem Postfach, das in Outlook offen ist. Das neue
-          Outlook hat keine COM-Schnittstelle. Zeigt Outlook beim ersten Zugriff eine Sicherheitsabfrage („Ein Programm versucht …“), dort
-          zulassen. Gesendet wird mit dem Tool mail_senden; was ein Agent ohne Rückfrage darf, steht auf der Seite Agenten.
-        </p>
         <div className="knopfreihe">
           <button
             className="knopf"
@@ -66,7 +66,7 @@ export function OutlookEinstellungen() {
           </button>
         </div>
       </div>
-      {beschaeftigt && <div className="denkt">Einen Moment …</div>}
+      {beschaeftigt && <div className="hinweis">Einen Moment …</div>}
       {testErgebnis && <div className="hinweis">{testErgebnis}</div>}
       {fehler && <div className="fehlerleiste mehrzeilig">{fehler}</div>}
     </section>

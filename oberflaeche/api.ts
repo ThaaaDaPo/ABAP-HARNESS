@@ -10,7 +10,6 @@ import type {
   AgentDaten,
   Aufgabe,
   AufgabeMitVerlauf,
-  EinrichtungsBericht,
   HochgeladeneDatei,
   InstructionsUebersicht,
   McpUebersicht,
@@ -20,13 +19,13 @@ import type {
   OutlookUebersicht,
   PostfachEintrag,
   ServerRegeln,
+  Umgebung,
   SprachAgentInfo,
   SprachStatus,
   StatusAntwort,
   ToolRegel,
   VerbrauchSumme,
   VerbrauchUebersicht,
-  VerwaisteArbeitsordner,
   DateiStand,
   DateiVergleich,
 } from "../gemeinsam/typen.ts";
@@ -39,7 +38,7 @@ import type {
 } from "../gemeinsam/workflow/typen.ts";
 
 import type { Projekt, ProjektAnsicht, ProjektDaten } from "../gemeinsam/projekt.ts";
-import type { GeplanteAufgabe, GeplanteAufgabeDaten, GeplanterLauf } from "../gemeinsam/geplant.ts";
+import type { FertigerLauf, GeplanteAufgabe, GeplanteAufgabeDaten, GeplanterLauf } from "../gemeinsam/geplant.ts";
 
 async function anfrage<T>(pfad: string, optionen: RequestInit = {}): Promise<T> {
   const antwort = await fetch(`/api${pfad}`, {
@@ -171,11 +170,14 @@ export const loescheAgent = (id: string) => anfrage(`/agenten/${id}`, { method: 
 
 export const holeRegelnDesAgenten = (id: string) => anfrage<ServerRegeln[]>(`/agenten/${id}/regeln`);
 
-/** tool "*" = Standardregel des Servers; regel "standard" = eigene Regel des Tools entfernen */
-export const setzeToolRegel = (agentId: string, server: string, tool: string, regel: ToolRegel | "standard") =>
+/**
+ * tool "*" = Standardregel des Servers; regel "standard" = eigene Regel des Tools entfernen (bei der
+ * Standardregel des Hintergrunds: wie im Chat). umgebung "hintergrund" = geplante Aufgaben und Workflows.
+ */
+export const setzeToolRegel = (agentId: string, server: string, tool: string, regel: ToolRegel | "standard", umgebung: Umgebung = "chat") =>
   anfrage<ServerRegeln[]>(`/agenten/${agentId}/regeln/${server}/${encodeURIComponent(tool)}`, {
     method: "PUT",
-    body: JSON.stringify({ regel }),
+    body: JSON.stringify({ regel, umgebung }),
   });
 
 // Instructions und Skills
@@ -225,15 +227,9 @@ export const importiere = (dateien: { pfad: string; base64: string }[], optionen
     body: JSON.stringify({ dateien, ...optionen }),
   });
 
-// Verbrauch und Einrichtung
+// Verbrauch
 
 export const holeVerbrauch = () => anfrage<VerbrauchUebersicht>("/verbrauch");
-
-/** mcpStarten: die MCP-Server dabei wirklich starten (kann dauern) */
-export const pruefeEinrichtung = (mcpStarten: boolean) => anfrage<EinrichtungsBericht>(`/einrichtung${mcpStarten ? "?mcp=starten" : ""}`);
-
-export const holeVerwaisteArbeitsordner = () => anfrage<VerwaisteArbeitsordner>("/arbeitsordner/verwaist");
-export const raeumeArbeitsordnerAuf = () => anfrage<VerwaisteArbeitsordner>("/arbeitsordner/aufraeumen", { method: "POST" });
 
 // Postfach. Jede Aktion liefert die vollständige, aktuelle Liste zurück.
 
@@ -246,6 +242,15 @@ export const freigeben = (nr: number) => anfrage<PostfachEintrag[]>(`/postfach/$
 export const verwerfen = (nr: number) => anfrage<PostfachEintrag[]>(`/postfach/${nr}/verwerfen`, { method: "POST" });
 
 export const zurKenntnis = (nr: number) => anfrage<PostfachEintrag[]>(`/postfach/${nr}/zur-kenntnis`, { method: "POST" });
+
+export const alleMeldungenGelesen = () => anfrage<PostfachEintrag[]>("/postfach/meldungen/gelesen", { method: "POST" });
+
+/** „Fertig“ im Postfach: beendete Läufe geplanter Aufgaben */
+export const holeFertigeLaeufe = () => anfrage<FertigerLauf[]>("/geplant/fertig");
+
+/** Ohne Id: alle beendeten Läufe */
+export const markiereLaufGesehen = (aufgabeId?: string) =>
+  anfrage(aufgabeId ? `/geplant/laeufe/${aufgabeId}/gesehen` : "/geplant/laeufe/gesehen", { method: "POST" });
 
 export const antworten = (nr: number, text: string) =>
   anfrage<PostfachEintrag[]>(`/postfach/${nr}/antworten`, { method: "POST", body: JSON.stringify({ text }) });

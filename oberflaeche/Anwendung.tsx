@@ -10,7 +10,6 @@ import { benachrichtige, benachrichtigeGeplant } from "./live/benachrichtigung.t
 import { useUebersicht } from "./live/useUebersicht.ts";
 import { AgentenSeite } from "./seiten/AgentenSeite.tsx";
 import { ChatSeite } from "./seiten/ChatSeite.tsx";
-import { EinrichtungSeite } from "./seiten/EinrichtungSeite.tsx";
 import { GeplantSeite } from "./seiten/GeplantSeite.tsx";
 import { InstructionsSeite } from "./seiten/InstructionsSeite.tsx";
 import { McpSeite } from "./seiten/McpSeite.tsx";
@@ -245,14 +244,12 @@ export function Anwendung() {
             projekte={projekte}
             zeigeProjekt={zeigeProjekt}
             zeigeLauf={zeigeLauf}
-            zeigePostfach={() => setSeite("postfach")}
           />
         )}
         {seite === "agenten" && <AgentenSeite />}
         {seite === "instructions" && <InstructionsSeite />}
         {seite === "mcp" && <McpSeite />}
         {seite === "verbrauch" && <VerbrauchSeite />}
-        {seite === "einrichtung" && <EinrichtungSeite />}
         {seite === "postfach" && <PostfachSeite zeigeChat={zeigeChat} zeigeLauf={zeigeLauf} zeigeGeplant={zeigeGeplant} />}
       </main>
     </div>

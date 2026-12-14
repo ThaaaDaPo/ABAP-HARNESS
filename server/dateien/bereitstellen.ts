@@ -1,5 +1,5 @@
 // Eine Datei aus dem Arbeitsordner im Chat zum Download anbieten (E-159) – gebraucht von datei_bereitstellen
-// sowie word_erstellen und excel_erstellen, die ihre Datei gleich mit bereitstellen.
+// sowie word_erstellen, excel_erstellen und powerpoint_erstellen, die ihre Datei gleich mit bereitstellen.
 import fs from "node:fs";
 import path from "node:path";
 import type { Ereignis } from "../../gemeinsam/typen.ts";

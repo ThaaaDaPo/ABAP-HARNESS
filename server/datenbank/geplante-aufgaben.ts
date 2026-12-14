@@ -161,6 +161,29 @@ export function markiereGesehen(db: Datenbank, geplantId: string): number {
   );
 }
 
+/** Beendete Läufe aller geplanten Aufgaben, neueste zuerst, mit dem Namen ihrer Aufgabe – für „Fertig“ im Postfach */
+export function holeBeendeteLaeufe(db: Datenbank, anzahl: number): (LaufZeile & { name: string })[] {
+  const zeilen = db
+    .prepare(
+      `SELECT ${laufSpalten}, g.name FROM geplante_laeufe l JOIN aufgaben a ON a.id = l.aufgabe_id JOIN geplante_aufgaben g ON g.id = l.geplant_id
+       WHERE ${beendetSql} ORDER BY l.gestartet_am DESC, l.rowid DESC LIMIT ?`,
+    )
+    .all(anzahl) as unknown as (LaufRoh & { name: string })[];
+  return zeilen.map((z) => ({ ...laufAusZeile(z), name: z.name }));
+}
+
+/** Einen beendeten Lauf als gesehen vermerken (bzw. alle, ohne `aufgabeId`). Liefert die Anzahl. */
+export function markiereLaufGesehen(db: Datenbank, aufgabeId?: string): number {
+  return Number(
+    db
+      .prepare(
+        `UPDATE geplante_laeufe SET gesehen = 1 WHERE gesehen = 0${aufgabeId ? " AND aufgabe_id = ?" : ""}
+         AND aufgabe_id IN (SELECT a.id FROM aufgaben a WHERE ${beendetSql})`,
+      )
+      .run(...(aufgabeId ? [aufgabeId] : [])).changes,
+  );
+}
+
 export function loescheLaufZeile(db: Datenbank, aufgabeId: string): void {
   db.prepare(`DELETE FROM geplante_laeufe WHERE aufgabe_id = ?`).run(aufgabeId);
 }

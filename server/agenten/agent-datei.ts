@@ -19,6 +19,8 @@
 //     adt/*: freigabe
 //     adt/aktivieren: melden
 //     eingebaut/plan_setzen: verbieten       ← eingebaute Werkzeuge der App (E-162)
+//   regeln-hintergrund:                      ← in geplanten Aufgaben und Workflows (E-168); fehlt etwas, gilt regeln:
+//     adt/*: freigabe
 //   ---
 //   Auftrag (Systemprompt) …
 //
@@ -30,7 +32,7 @@ import { leseListe, leseZuordnung, listenZeilen, zuordnungsZeilen } from "../../
 import { fuegeKopfAn, kopfZeilen, leseKopfWerte, setzeKopfWert, setzeKopfZeilen, trenneKopf } from "../../gemeinsam/markdown/kopf.ts";
 import { eingebautServer } from "../../gemeinsam/eingebaut.ts";
 import { alleProjektWerkzeuge } from "../../gemeinsam/projekt.ts";
-import type { AgentDaten, ToolRegel } from "../../gemeinsam/typen.ts";
+import type { AgentDaten, ToolRegel, Umgebung } from "../../gemeinsam/typen.ts";
 
 export const agentEndung = ".agent.md";
 
@@ -46,10 +48,19 @@ export function istRegel(wert: unknown): wert is ToolRegel {
   return alleRegeln.includes(wert as ToolRegel);
 }
 
-/** Regeln je "server/tool"; "server/*" ist die Standardregel des Servers */
+/**
+ * Regeln je "server/tool"; "server/*" ist die Standardregel des Servers. Die Regeln für geplante Aufgaben und
+ * Workflows stehen in derselben Liste mit dem Vorsatz "hintergrund:" – in der Datei unter regeln-hintergrund:.
+ */
 export type Regeln = Record<string, ToolRegel>;
 
-export const regelSchluessel = (server: string, tool: string) => `${server}/${tool}`;
+export const hintergrundVorsatz = "hintergrund:";
+
+export const regelSchluessel = (server: string, tool: string, umgebung: Umgebung = "chat") =>
+  `${umgebung === "hintergrund" ? hintergrundVorsatz : ""}${server}/${tool}`;
+
+/** Schlüssel ohne Vorsatz ("hintergrund:adt/*" → "adt/*") */
+export const ohneVorsatz = (schluessel: string) => (schluessel.startsWith(hintergrundVorsatz) ? schluessel.slice(hintergrundVorsatz.length) : schluessel);
 
 export interface GelesenerAgent {
   daten: AgentDaten;
@@ -87,6 +98,10 @@ export function leseAgent(text: string, id: string, alleServer: string[]): Geles
   for (const [schluessel, regel] of Object.entries(regelZeilen ? leseZuordnung(regelZeilen) : {})) {
     if (serverVon(schluessel) && istRegel(regel)) regeln[schluessel] = regel;
   }
+  const hintergrundZeilen = kopfZeilen(innen, "regeln-hintergrund");
+  for (const [schluessel, regel] of Object.entries(hintergrundZeilen ? leseZuordnung(hintergrundZeilen) : {})) {
+    if (serverVon(schluessel) && istRegel(regel)) regeln[hintergrundVorsatz + schluessel] = regel;
+  }
   if (projektTools !== null) Object.assign(regeln, { ...projektRegeln(projektTools), ...regeln });
   return {
     daten: {
@@ -108,7 +123,7 @@ export function leseAgent(text: string, id: string, alleServer: string[]): Geles
     },
     regeln,
     tools,
-    mitRegeln: regelZeilen !== null,
+    mitRegeln: regelZeilen !== null || hintergrundZeilen !== null,
   };
 }
 
@@ -158,8 +173,14 @@ export function schreibeAgent(vorher: string | null, daten: AgentDaten, regeln: 
   innen = setzeKopfZeilen(innen, "max-auftraege", daten.maxAuftraege === standardAuftraege ? null : [`max-auftraege: ${daten.maxAuftraege}`]);
   // Steht jetzt in regeln: (leseAgent hat die Liste umgewandelt)
   innen = setzeKopfZeilen(innen, "projekt-tools", null);
-  const sortiert = Object.fromEntries(Object.entries(regeln).sort(([a], [b]) => a.localeCompare(b)));
-  innen = setzeKopfZeilen(innen, "regeln", Object.keys(sortiert).length > 0 ? zuordnungsZeilen("regeln", sortiert) : null);
+  const block = (schluessel: string, eintraege: [string, ToolRegel][]) =>
+    setzeKopfZeilen(innen, schluessel, eintraege.length > 0 ? zuordnungsZeilen(schluessel, Object.fromEntries(eintraege.sort(([a], [b]) => a.localeCompare(b)))) : null);
+  const alle = Object.entries(regeln);
+  innen = block("regeln", alle.filter(([k]) => !k.startsWith(hintergrundVorsatz)));
+  innen = block(
+    "regeln-hintergrund",
+    alle.filter(([k]) => k.startsWith(hintergrundVorsatz)).map(([k, r]): [string, ToolRegel] => [ohneVorsatz(k), r]),
+  );
 
   const auftrag = daten.auftrag.trim();
   const text = fuegeKopfAn(innen, auftrag ? `\n${auftrag}\n` : "\n");

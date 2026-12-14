@@ -1,85 +1,92 @@
-// Ein Lauf einer geplanten Aufgabe: wann, Stand, das Ergebnis groß (Markdown), der Ablauf
-// aufklappbar. „Öffnen“ zeigt den Lauf als Chat zum Weiterschreiben. Wartet er auf eine Freigabe oder
-// Rückfrage, geht das im Chat des Laufs (dort stehen die Karten wie in jedem Chat) oder im Postfach.
+// Ein Lauf einer geplanten Aufgabe – gebaut wie eine Karte im Postfach: zugeklappt eine Zeile mit Stand, Zeit und
+// der ersten Zeile des Ergebnisses; aufgeklappt das Ergebnis, „Öffnen“ (der Lauf als Chat zum Weiterschreiben),
+// Kopieren, der Ablauf und Löschen. Wartet der Lauf auf eine Freigabe oder Rückfrage, steht „Öffnen“ gleich in der
+// Zeile – im Chat des Laufs stehen die Karten wie in jedem Chat (oder im Postfach).
 import { useState } from "react";
-import type { GeplanterLauf } from "../../../gemeinsam/geplant.ts";
+import type { GeplanterLauf, LaufStand } from "../../../gemeinsam/geplant.ts";
 import { creditText } from "../../verbrauch-text.ts";
 import { KiVerlauf } from "../KiVerlauf.tsx";
 import { KopierKnopf } from "../KopierKnopf.tsx";
 import { Markdown } from "../Markdown.tsx";
-import { Zeichen } from "../Zeichen.tsx";
+import { ersteZeile } from "../postfach/texte.ts";
+import { Zeichen, type ZeichenName } from "../Zeichen.tsx";
 import { standKlasse, standText, zeitText } from "./texte.ts";
+
+const zeichen: Record<Exclude<LaufStand, "laeuft">, ZeichenName> = { wartet: "schild", fertig: "haken", fehler: "warnung", abgebrochen: "kreuz" };
 
 interface Eigenschaften {
   lauf: GeplanterLauf;
   /** Beendet und beim Ansehen noch nicht gesehen */
   neu: boolean;
+  /** Der neueste Lauf ist gleich aufgeklappt */
+  anfangsOffen: boolean;
   oeffnen: () => void;
   loeschen: () => void;
-  zumPostfach: () => void;
 }
 
-export function LaufKarte({ lauf, neu, oeffnen, loeschen, zumPostfach }: Eigenschaften) {
+export function LaufKarte({ lauf, neu, anfangsOffen, oeffnen, loeschen }: Eigenschaften) {
+  const [auf, setAuf] = useState(anfangsOffen);
   // Den Ablauf erst laden, wenn er aufgeklappt wird – sonst holte jede Karte ihren ganzen Verlauf
   const [ablaufOffen, setAblaufOffen] = useState(false);
   const imGang = lauf.stand === "laeuft" || lauf.stand === "wartet";
+  const text = lauf.ergebnis ?? lauf.meldung ?? "";
 
   return (
-    <article className={`geplant-lauf-karte ${lauf.stand}${neu ? " neu" : ""}`}>
-      <header className="karten-kopf">
-        <span className="geplant-lauf-zeit">{zeitText(lauf.gestartetAm)}</span>
-        <span className={`lauf-status ${standKlasse[lauf.stand]}`}>{standText[lauf.stand]}</span>
-        {neu && <span className="neu-marke">neu</span>}
-        {lauf.ausloeser === "manuell" && <span className="leise-text">von Hand gestartet</span>}
-        <span className="leiste-luecke" />
-        {lauf.verbrauch.aufrufe > 0 && <span className="leise-text">{creditText(lauf.verbrauch)}</span>}
-        {lauf.ergebnis && <KopierKnopf text={lauf.ergebnis} titel="Ergebnis kopieren" />}
-        <button className="knopf-klein" onClick={oeffnen} title="Den Lauf als Chat öffnen – dort kannst du weiterschreiben">
-          Öffnen
+    <article className={`pf-karte geplant-lauf-karte ${lauf.stand}${imGang ? " offen" : ""}${neu ? " ungelesen" : ""}`}>
+      <div className="pf-kopf">
+        <button className="pf-aufklappen" onClick={() => setAuf(!auf)} aria-expanded={auf}>
+          <span className={`pf-symbol ${lauf.stand}`}>{lauf.stand === "laeuft" ? <span className="kreisel klein" /> : <Zeichen name={zeichen[lauf.stand]} groesse={14} />}</span>
+          <span className="pf-titel">
+            <span className="pf-name" title={new Date(lauf.gestartetAm).toLocaleString("de-DE")}>
+              {zeitText(lauf.gestartetAm)}
+            </span>
+            {!auf && text && <span className="pf-kurz">{ersteZeile(text)}</span>}
+          </span>
         </button>
-        {!imGang && (
-          <button className="symbol-knopf" onClick={loeschen} title="Diesen Lauf löschen (Verlauf und Arbeitsordner)" aria-label="Lauf löschen">
-            <Zeichen name="papierkorb" groesse={14} />
+        {lauf.stand !== "fertig" && <span className={`lauf-status ${standKlasse[lauf.stand]}`}>{standText[lauf.stand]}</span>}
+        {lauf.stand === "wartet" && (
+          <button className="knopf klein haupt" onClick={oeffnen} title={lauf.offenImPostfach > 1 ? `${lauf.offenImPostfach} Entscheidungen offen` : "Freigeben oder antworten"}>
+            Öffnen
           </button>
         )}
-      </header>
+      </div>
 
-      {lauf.stand === "wartet" && (
-        <div className="warnleiste-klein geplant-wartet">
-          <span>
-            {lauf.offenImPostfach > 1 ? `Wartet auf ${lauf.offenImPostfach} Entscheidungen.` : "Wartet auf deine Entscheidung."} Freigeben oder antworten kannst du im
-            Chat des Laufs oder im Postfach.
-          </span>
-          <span className="leiste-luecke" />
-          <button className="knopf-klein haupt" onClick={oeffnen} title="Den Lauf als Chat öffnen – dort stehen die Freigaben und Rückfragen">
-            Im Chat freigeben
-          </button>
-          <button className="knopf-klein" onClick={zumPostfach}>
-            Zum Postfach
-          </button>
+      {auf && (
+        <div className="pf-inhalt">
+          {lauf.ergebnis && (
+            <div className="antwort">
+              <Markdown text={lauf.ergebnis} />
+            </div>
+          )}
+          {lauf.meldung && (lauf.stand === "fehler" || lauf.stand === "abgebrochen") && <div className="fehler-klein">{lauf.meldung}</div>}
+          {lauf.stand === "laeuft" && !lauf.ergebnis && <p className="leise-text">Der Agent arbeitet …</p>}
+          {!imGang && !lauf.ergebnis && !lauf.meldung && <p className="leise-text">Keine Antwort.</p>}
+
+          <div className="pf-aktionen">
+            <button className="knopf klein" onClick={oeffnen} title="Als Chat öffnen und weiterschreiben">
+              Öffnen
+            </button>
+            {lauf.ergebnis && <KopierKnopf text={lauf.ergebnis} titel="Ergebnis kopieren" />}
+            <button className={ablaufOffen ? "knopf klein leise aktiv" : "knopf klein leise"} onClick={() => setAblaufOffen(!ablaufOffen)} aria-expanded={ablaufOffen}>
+              Ablauf
+            </button>
+            <span className="leiste-luecke" />
+            {lauf.ausloeser === "manuell" && <span className="pf-leise">von Hand</span>}
+            {lauf.weitergeschrieben && (
+              <span className="pf-leise" title="Oben steht die letzte Antwort, der ganze Verlauf unter „Öffnen“">
+                weitergeschrieben
+              </span>
+            )}
+            {lauf.verbrauch.aufrufe > 0 && <span className="pf-leise">{creditText(lauf.verbrauch)}</span>}
+            {!imGang && (
+              <button className="symbol-knopf" onClick={loeschen} title="Lauf löschen (Verlauf und Arbeitsordner)" aria-label="Lauf löschen">
+                <Zeichen name="papierkorb" groesse={14} />
+              </button>
+            )}
+          </div>
+          {ablaufOffen && <KiVerlauf aufgabeId={lauf.aufgabeId} />}
         </div>
       )}
-      {lauf.stand === "laeuft" && !lauf.ergebnis && (
-        <p className="leise-text">
-          <span className="kreisel klein" /> Der Agent arbeitet …{" "}
-          <button className="karten-chat" onClick={oeffnen}>
-            zusehen
-          </button>
-        </p>
-      )}
-      {lauf.ergebnis && (
-        <div className="antwort">
-          <Markdown text={lauf.ergebnis} />
-        </div>
-      )}
-      {lauf.meldung && (lauf.stand === "fehler" || lauf.stand === "abgebrochen") && <div className="fehler-klein">{lauf.meldung}</div>}
-      {!imGang && !lauf.ergebnis && !lauf.meldung && <p className="leer">Keine Antwort.</p>}
-      {lauf.weitergeschrieben && <p className="hinweis">Du hast im Lauf weitergeschrieben – oben steht die letzte Antwort, der ganze Verlauf unter „Öffnen“.</p>}
-
-      <details className="geplant-ablauf" onToggle={(e) => setAblaufOffen((e.target as HTMLDetailsElement).open)}>
-        <summary>Ablauf</summary>
-        {ablaufOffen && <KiVerlauf aufgabeId={lauf.aufgabeId} />}
-      </details>
     </article>
   );
 }

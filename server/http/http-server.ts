@@ -9,14 +9,12 @@ import type { Datenbank } from "../datenbank/datenbank.ts";
 import { projektOrdner, type Einstellungen } from "../einstellungen.ts";
 import { Fehler } from "../fehler.ts";
 import { verbrauchsUebersicht } from "../datenbank/verbrauch.ts";
-import { pruefeEinrichtung } from "../einrichtung/pruefungen.ts";
 import type { AgentenLaufzeit } from "../laufzeit/laufzeit.ts";
 import type { AenderungenDienst } from "../adt/aenderungen-dienst.ts";
 import type { SsoAnmeldung } from "../adt/sso-anmeldung.ts";
 import { routenAdt } from "./routen-adt.ts";
 import { routenOutlook } from "./routen-outlook.ts";
 import { routenAgenten } from "./routen-agenten.ts";
-import { routenArbeitsordner } from "./routen-arbeitsordner.ts";
 import { routenAufgaben } from "./routen-aufgaben.ts";
 import { routenInstructions } from "./routen-instructions.ts";
 import { routenMcp } from "./routen-mcp.ts";
@@ -68,19 +66,11 @@ export async function erstelleHttpServer(
   app.use("/api/workflows", routenWorkflows(workflows, einstellungen.workflowOrdner, chat, einstellungen.workspaceOrdner));
   app.use("/api/workflow-laeufe", routenLaeufe(workflows, db));
   app.use("/api/sprache", routenSprache(sprache));
-  app.use("/api/arbeitsordner", routenArbeitsordner(db, einstellungen.workspaceOrdner));
   app.use("/api/projekte", routenProjekte(projekte));
   app.use("/api/geplant", routenGeplant(geplant));
 
   app.get("/api/verbrauch", (_anfrage, antwort) => {
     antwort.json(verbrauchsUebersicht(db));
-  });
-
-  // Einrichtung prüfen. ?mcp=starten startet die MCP-Server dabei wirklich (kann dauern).
-  app.get("/api/einrichtung", async (anfrage, antwort) => {
-    const bericht = await pruefeEinrichtung(einstellungen, db, laufzeit, adt.sso, anfrage.query.mcp === "starten");
-    bericht.pruefungen.push(sprache.pruefung());
-    antwort.json(bericht);
   });
 
   // Live-Hinweise für alle Fenster: Aufgaben oder Postfach haben sich geändert

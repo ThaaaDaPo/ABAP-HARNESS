@@ -68,6 +68,21 @@ export interface GeplanterLauf {
   verbrauch: VerbrauchSumme;
 }
 
+/** Ein beendeter Lauf, wie das Postfach ihn unter „Fertig“ zeigt */
+export interface FertigerLauf {
+  aufgabeId: string;
+  geplantId: string;
+  /** Name der geplanten Aufgabe */
+  name: string;
+  agent: string | null;
+  gestartetAm: string;
+  stand: Extract<LaufStand, "fertig" | "fehler" | "abgebrochen">;
+  ergebnis: string | null;
+  meldung: string | null;
+  /** Noch nicht angesehen */
+  neu: boolean;
+}
+
 /**
  * Was die App mit dem Prompt eines Laufs mitschickt – steht im Lauf unter der Nachricht („mitgeschickt“,
  * E-114) und auf der Seite beim Bearbeiten.

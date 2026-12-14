@@ -1,5 +1,5 @@
 // Eingebaute Werkzeuge (E-162): Werkzeuge der App, die jeder Agent ohne Zutun bekommt – Rückfrage, Plan,
-// Download, Word/Excel und im Projekt die Projekt-Werkzeuge. Sie haben Regeln wie die Tools eines MCP-Servers
+// Download, Word/Excel/PowerPoint und im Projekt die Projekt-Werkzeuge. Sie haben Regeln wie die Tools eines MCP-Servers
 // (Schlüssel „eingebaut“, z. B. regeln: eingebaut/plan_setzen: verbieten), aber anders als dort ist
 // „Erlauben“ voreingestellt: Sie ändern nichts außerhalb des Chats – außer projekt_schreiben/-ersetzen.
 //
@@ -14,7 +14,7 @@ export const eingebautServer = "eingebaut";
 /** Gilt, solange für die eingebauten Werkzeuge nichts eingestellt ist */
 export const eingebautStandardRegel: ToolRegel = "erlauben";
 
-export const allgemeineWerkzeuge = ["rueckfrage_stellen", "plan_setzen", "datei_bereitstellen", "word_erstellen", "excel_erstellen"] as const;
+export const allgemeineWerkzeuge = ["rueckfrage_stellen", "plan_setzen", "datei_bereitstellen", "word_erstellen", "excel_erstellen", "powerpoint_erstellen"] as const;
 
 export const alleEingebauten: readonly string[] = [...allgemeineWerkzeuge, ...alleProjektWerkzeuge];
 

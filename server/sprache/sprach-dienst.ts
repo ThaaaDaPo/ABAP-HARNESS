@@ -6,7 +6,7 @@
 // Der Verbrauch wird gespeichert (Seite „Verbrauch“, Agent „Sprachassistent“).
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import type { AufgabenStatus, Ereignis, Pruefung, SprachAgentInfo, SprachEreignis, SprachStatus } from "../../gemeinsam/typen.ts";
+import type { AufgabenStatus, Ereignis, SprachAgentInfo, SprachEreignis, SprachStatus } from "../../gemeinsam/typen.ts";
 import type { ChatAuftraege } from "../beauftragung/chat-auftraege.ts";
 import type { ChatDienst } from "../chat/chat-dienst.ts";
 import { aendereAgent, holeAgent } from "../agenten/agenten-ordner.ts";
@@ -102,21 +102,6 @@ export class SprachDienst {
       fehler: this.ladeFehler,
       modellOrdner: this.modellOrdner,
       agent: holeAgent(sprachAgentId)!,
-    };
-  }
-
-  /** Für die Einrichtungsseite */
-  pruefung(): Pruefung {
-    const status = this.status();
-    const fehlend = status.modelle.filter((m) => m.zustand !== "vorhanden");
-    if (status.fehler) return { titel: "Sprechen", ok: false, text: status.fehler, hinweis: "Details im Chat über das Mikrofon unten im Eingabefeld." };
-    if (fehlend.length === 0) return { titel: "Sprechen", ok: true, text: `Modelle für Erkennung und Stimme liegen in ${status.modellOrdner}.` };
-    const laedt = fehlend.some((m) => m.zustand === "laedt" || m.zustand === "entpackt");
-    return {
-      titel: "Sprechen",
-      ok: laedt ? null : false,
-      text: `${laedt ? "Wird geladen" : "Es fehlen"}: ${fehlend.map((m) => m.titel).join(", ")}.`,
-      hinweis: "Im Chat über das Mikrofon lässt sich das Laden neu starten; dort steht auch, wie es von Hand geht.",
     };
   }
 

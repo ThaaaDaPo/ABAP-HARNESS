@@ -1,6 +1,7 @@
-// Alle geplanten Aufgaben mittig untereinander (seit 2026-12-13 ohne Seitenleiste). Je Zeile Name, Zeitplan,
-// Agent und nächster Lauf; rechts, was Aufmerksamkeit braucht: ein Lauf arbeitet (Kreisel), wartet auf dich,
-// ein Hinweis („!“) und der rote Punkt mit der Zahl neuer Ausgaben – beendete Läufe, die du noch nicht angesehen hast.
+// Alle geplanten Aufgaben mittig untereinander (seit 2026-12-13 ohne Seitenleiste). Je Zeile Name, Zeitplan und
+// Agent; rechts, was Aufmerksamkeit braucht – ein Lauf arbeitet (Kreisel), wartet auf dich, ist fehlgeschlagen,
+// ein Hinweis („!“) – dann der nächste Lauf und der rote Zähler neuer Ausgaben (beendete, noch nicht angesehene Läufe).
+// Erklärungen nur im Tooltip (E-156).
 import type { GeplanteAufgabe } from "../../../gemeinsam/geplant.ts";
 import type { Agent } from "../../../gemeinsam/typen.ts";
 import { Zeichen } from "../Zeichen.tsx";
@@ -17,26 +18,30 @@ interface Eigenschaften {
 export function AufgabenListe({ liste, geladen, agenten, waehle, neu }: Eigenschaften) {
   return (
     <section className="geplant-mitte">
-      <div className="server-kopf">
-        <h2>Geplante Aufgaben</h2>
-        <button className="knopf haupt" onClick={neu}>
-          <Zeichen name="plus" groesse={12} /> Neue Aufgabe
+      <header className="geplant-kopf">
+        <h2 title="Ein Agent erledigt einen Prompt nach Zeitplan – nur solange die App läuft, Verpasstes wird nicht nachgeholt">Geplante Aufgaben</h2>
+        <button className="knopf klein" onClick={neu}>
+          <Zeichen name="plus" groesse={13} /> Neue Aufgabe
         </button>
-      </div>
-      <p className="hinweis">
-        Ein Agent erledigt einen Prompt nach Zeitplan. Jede Ausführung ist ein eigener Chat; ein roter Punkt zeigt neue Ausgaben. Freigaben und Rückfragen
-        erledigst du im Chat des Laufs oder im Postfach. Läuft nur, solange die App läuft – Verpasstes wird nicht nachgeholt.
-      </p>
+      </header>
 
-      {geladen && liste.length === 0 && <p className="leer">Noch keine geplanten Aufgaben.</p>}
+      {geladen && liste.length === 0 && (
+        <div className="geplant-leer">
+          <Zeichen name="uhr" groesse={22} />
+          <span>Keine geplanten Aufgaben</span>
+        </div>
+      )}
+
       <div className="geplant-zeilen">
         {liste.map((g) => (
-          <button key={g.id} className="geplant-zeile" onClick={() => waehle(g.id)}>
+          <button key={g.id} className={g.aktiv ? "geplant-zeile" : "geplant-zeile pausiert"} onClick={() => waehle(g.id)}>
+            <span className="geplant-zeile-symbol">
+              <Zeichen name={g.aktiv ? "uhr" : "pause"} groesse={14} />
+            </span>
             <span className="geplant-zeile-text">
               <span className="geplant-zeile-name">{g.name}</span>
               <span className="geplant-zeile-angaben">
-                {g.aktiv ? zeitplanText(g.zeitplan) : "pausiert"} · {agenten.find((a) => a.id === g.agentId)?.name ?? g.agentId}
-                {g.naechsteAusfuehrung && ` · nächster Lauf ${zeitText(g.naechsteAusfuehrung)}`}
+                {zeitplanText(g.zeitplan)} · {agenten.find((a) => a.id === g.agentId)?.name ?? g.agentId}
               </span>
             </span>
             {g.letzterLauf?.stand === "laeuft" && <span className="kreisel klein" title="Ein Lauf arbeitet" />}
@@ -51,6 +56,9 @@ export function AufgabenListe({ liste, geladen, agenten, waehle, neu }: Eigensch
                 !
               </span>
             )}
+            <span className="geplant-zeile-zeit" title={g.aktiv ? "Nächster Lauf" : "Startet nicht nach Zeitplan"}>
+              {g.aktiv ? (g.naechsteAusfuehrung ? zeitText(g.naechsteAusfuehrung) : "–") : "pausiert"}
+            </span>
             {g.neueAusgaben > 0 && (
               <span className="neu-zaehler" title={`${g.neueAusgaben} neue Ausgabe(n), noch nicht angesehen`}>
                 {g.neueAusgaben}

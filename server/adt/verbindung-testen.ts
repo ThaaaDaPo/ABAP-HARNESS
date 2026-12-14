@@ -1,4 +1,4 @@
-// „Verbindung testen“ (Seite MCP-Server → ADT und Einrichtung): mit dem SSO-Cookie bei ADT anmelden
+// „Verbindung testen“ (Seite MCP-Server → ADT): mit dem SSO-Cookie bei ADT anmelden
 // und fragen, wer man ist. So sieht David vor dem ersten Agenten-Lauf, ob Adresse, Mandant und
 // Anmeldung stimmen. Gleicher Weg wie im ADT-MCP (sap-gegenstelle.ts) und im Prüfpaket.
 import type { AdtKonfiguration } from "../../gemeinsam/typen.ts";

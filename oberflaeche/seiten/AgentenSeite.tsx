@@ -1,4 +1,5 @@
-// Agenten-Seite: links die Agenten, in der Mitte der gewählte mit den Freigabe-Regeln seiner Werkzeuge, rechts
+// Agenten-Seite: links die Agenten – oben die eingebauten (Standard, Sprachassistent), darunter die
+// hinzugefügten mit Import und „+“ –, in der Mitte der gewählte mit den Freigabe-Regeln seiner Werkzeuge, rechts
 // die Leiste, über die alles zugeordnet wird: Werkzeuge (Tools einzeln an/aus), Skills, Instructions und Agenten. Jeder Agent ist eine Datei agents/<id>.agent.md im Instructions-Ordner
 // (E-145) – im Format von GitHub Copilot, deshalb Import/Export und zwei Ansichten: „Formular“ und „Markdown“.
 import { useEffect, useState } from "react";
@@ -12,6 +13,9 @@ import { MehrMenue } from "../komponenten/MehrMenue.tsx";
 import { Zeichen } from "../komponenten/Zeichen.tsx";
 
 type Modus = "formular" | "markdown";
+
+/** Bringt die App mit, lassen sich nicht löschen: der Standard-Agent und der Sprachassistent */
+const istFest = (id: string) => id === "standard" || id === "sprache";
 const modusSchluessel = "agenten-modus";
 const leisteSchluessel = "agenten-leiste";
 
@@ -68,7 +72,26 @@ export function AgentenSeite() {
   }
 
   const aktuell = agenten.find((a) => a.id === gewaehlt) ?? null;
-  const fest = aktuell?.id === "standard" || aktuell?.id === "sprache";
+  const fest = aktuell ? istFest(aktuell.id) : false;
+
+  const eintrag = (a: Agent) => (
+    <button
+      key={a.id}
+      className={a.id === gewaehlt ? "listen-eintrag zweizeilig aktiv" : "listen-eintrag zweizeilig"}
+      onClick={() => {
+        setGewaehlt(a.id);
+        setFehler(null);
+        setMeldung(null);
+      }}
+      title={a.id === "sprache" ? "Die Stimme im Chat (Mikrofon)" : undefined}
+    >
+      <span className="listen-name">
+        {a.name}
+        {a.id === "standard" && <span className="marke">Standard</span>}
+      </span>
+      {a.beschreibung && <span className="listen-unterzeile">{a.beschreibung}</span>}
+    </button>
+  );
 
   function loesche(agent: Agent) {
     if (!confirm(`Agent „${agent.name}“ löschen? Seine Chats übernimmt der Standard-Agent.`)) return;
@@ -86,42 +109,30 @@ export function AgentenSeite() {
   return (
     <div className="zweispaltig">
       <aside className="seiten-liste">
-        <div className="liste-kopf">
-          <span>Agenten</span>
-          <span className="leiste-luecke" />
-          <AgentImport
-            deaktiviert={beschaeftigt}
-            meldeFehler={setFehler}
-            importiert={(id, verworfen) =>
-              aendere(async () => {
-                setGewaehlt(id);
-                // Sichtbar machen, was der Import weggelassen hat (E-114)
-                setMeldung(verworfen.length > 0 ? `Importiert. Nicht übernommen, weil die App es nicht kennt: ${verworfen.join(", ")}` : "Importiert.");
-              })
-            }
-          />
-          <button className="knopf-symbol gross" onClick={legeAn} disabled={beschaeftigt} title="Neuer Agent">
-            <Zeichen name="plus" groesse={16} />
-          </button>
+        <div className="listen-titel erster">Eingebaut</div>
+        {agenten.filter((a) => istFest(a.id)).map(eintrag)}
+
+        <div className="listen-titel mit-knopf">
+          <span className="listen-titel-text">Hinzugefügt</span>
+          <span className="listen-knoepfe">
+            <AgentImport
+              deaktiviert={beschaeftigt}
+              meldeFehler={setFehler}
+              importiert={(id, verworfen) =>
+                aendere(async () => {
+                  setGewaehlt(id);
+                  // Sichtbar machen, was der Import weggelassen hat (E-114)
+                  setMeldung(verworfen.length > 0 ? `Importiert. Nicht übernommen, weil die App es nicht kennt: ${verworfen.join(", ")}` : "Importiert.");
+                })
+              }
+            />
+            <button className="knopf-symbol" onClick={legeAn} disabled={beschaeftigt} title="Neuer Agent">
+              <Zeichen name="plus" groesse={14} />
+            </button>
+          </span>
         </div>
-        {agenten.map((a) => (
-          <button
-            key={a.id}
-            className={a.id === gewaehlt ? "listen-eintrag zweizeilig aktiv" : "listen-eintrag zweizeilig"}
-            onClick={() => {
-              setGewaehlt(a.id);
-              setFehler(null);
-              setMeldung(null);
-            }}
-            title={a.id === "sprache" ? "Die Stimme im Chat (Mikrofon)" : undefined}
-          >
-            <span className="listen-name">
-              {a.name}
-              {a.id === "standard" && <span className="marke">Standard</span>}
-            </span>
-            {a.beschreibung && <span className="listen-unterzeile">{a.beschreibung}</span>}
-          </button>
-        ))}
+        {agenten.filter((a) => !istFest(a.id)).map(eintrag)}
+        {agenten.length > 0 && agenten.every((a) => istFest(a.id)) && <p className="leer klein">Noch keine</p>}
       </aside>
 
       <section className="agent-seite">

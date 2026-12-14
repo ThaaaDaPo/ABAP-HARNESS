@@ -139,7 +139,7 @@ test("Es gibt kein auf_freigabe_warten mehr – der Aufruf wartet selbst", async
   const { id } = await chat.neueAufgabe();
   chat.nimmNachrichtAn(id, "hallo");
   await warteBis(() => status(id) === "bereit");
-  assert.deepEqual(namen, ["rueckfrage_stellen", "plan_setzen", "datei_bereitstellen", "word_erstellen", "excel_erstellen"]);
+  assert.deepEqual(namen, ["rueckfrage_stellen", "plan_setzen", "datei_bereitstellen", "word_erstellen", "excel_erstellen", "powerpoint_erstellen"]);
 });
 
 test("Chat: Während der Agent in einem Chat wartet, läuft ein anderer; die Freigabe geht sofort weiter", async () => {

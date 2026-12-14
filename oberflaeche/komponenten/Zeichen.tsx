@@ -46,6 +46,7 @@ const pfade = {
   suche: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M21 21l-4.3-4.3",
   spalte: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M15 3v18",
   kreis: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
+  neuLaden: "M21 12a9 9 0 1 1-2.64-6.36 M21 3v6h-6",
 } as const;
 
 export type ZeichenName = keyof typeof pfade;

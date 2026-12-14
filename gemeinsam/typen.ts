@@ -268,6 +268,13 @@ export interface LiveStand {
  */
 export type ToolRegel = "erlauben" | "melden" | "freigabe" | "verbieten";
 
+/**
+ * Wo ein Agent arbeitet – danach richtet sich die Regel (gemeinsam/regeln.ts):
+ * - chat:        im Chat und als dort beauftragter Agent; David sitzt meist davor
+ * - hintergrund: in einer geplanten Aufgabe oder einem Workflow (auch dort beauftragte Agenten)
+ */
+export type Umgebung = "chat" | "hintergrund";
+
 export type PostfachArt = "freigabe" | "meldung" | "rueckfrage";
 
 /**
@@ -310,6 +317,26 @@ export interface PostfachEintrag {
   workflowLauf: number | null;
   /** Gehört zum Lauf dieser geplanten Aufgabe (oder einem darin beauftragten Agenten). Sonst null. */
   geplantId: string | null;
+  /** Nur auf der Postfach-Seite: woher der Eintrag kommt und was der Agent gerade tat */
+  kontext?: PostfachKontext;
+}
+
+/**
+ * Aus welchem Zusammenhang ein Agent ein Tool aufruft bzw. fragt – damit David im Postfach versteht,
+ * warum ein Eintrag da ist, ohne den Lauf zu öffnen. Steht so im Verlauf der Aufgabe; nichts davon ist KI-erzeugt.
+ */
+export interface PostfachKontext {
+  quelle: { art: "geplant"; name: string } | { art: "workflow"; name: string; lauf: number } | { art: "chat"; name: string };
+  /** Der Agent, der das Tool aufrufen will bzw. fragt */
+  agent: string | null;
+  /** Ein anderer Agent hat ihn beauftragt (Orchestrator): dessen Name */
+  beauftragtVon: string | null;
+  /** Die letzte Nachricht an den Agenten vor dem Aufruf: Prompt, Auftrag oder Eingabe des Workflow-Schritts (gekürzt) */
+  auftrag: string | null;
+  /** Was der Agent zuletzt geschrieben oder gedacht hat, bevor er das Tool aufrief (gekürzt) */
+  anlass: string | null;
+  /** Tools, die er seit dieser Nachricht schon aufgerufen hat (höchstens die letzten acht); ok = null: ohne Ergebnis */
+  vorher: { tool: string; ok: boolean | null }[];
 }
 
 /**
@@ -402,6 +429,11 @@ export interface ServerRegeln {
   standardRegel: ToolRegel;
   /** Eigene Regeln je Tool-Name */
   regeln: Record<string, ToolRegel>;
+  /**
+   * Regeln für geplante Aufgaben und Workflows. Was hier fehlt, gilt wie im Chat (standardRegel null =
+   * „wie im Chat“). Ein im Chat ausgeschaltetes Tool (verbieten) ist auch hier aus.
+   */
+  hintergrund: { standardRegel: ToolRegel | null; regeln: Record<string, ToolRegel> };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -519,33 +551,6 @@ export interface VerbrauchUebersicht {
   jeModell: ({ name: string } & VerbrauchSumme)[];
   /** Monat als "2026-11" */
   jeMonat: ({ name: string } & VerbrauchSumme)[];
-}
-
-// ---------------------------------------------------------------------------------------------
-// Einrichtung (Schritt 4) – nur prüfen und anzeigen (E-60)
-// ---------------------------------------------------------------------------------------------
-
-export interface Pruefung {
-  titel: string;
-  /** true = in Ordnung, false = Fehler, null = nur Hinweis */
-  ok: boolean | null;
-  text: string;
-  /** Was zu tun ist, wenn etwas nicht stimmt */
-  hinweis?: string;
-}
-
-/** Antwort von GET /api/einrichtung */
-export interface EinrichtungsBericht {
-  pruefungen: Pruefung[];
-  /** Die Einstellungen, wie die App sie gerade benutzt (nur zur Anzeige) */
-  einstellungen: { name: string; wert: string }[];
-}
-
-/** Arbeitsordner ohne Aufgabe (von früher gelöschten Chats), Antwort von /api/arbeitsordner/… */
-export interface VerwaisteArbeitsordner {
-  anzahl: number;
-  /** Zusammen, in Bytes */
-  bytes: number;
 }
 
 /** Antwort von GET /api/status */

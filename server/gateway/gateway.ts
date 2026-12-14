@@ -7,18 +7,20 @@
 // Tool ganz normal und der Agent bekommt das echte Ergebnis.
 // In Workflows wartet der Aufruf ebenso (E-72). Lehnt David ab, erfährt der Agent es als Ergebnis des
 // Aufrufs und macht ohne diesen Schritt weiter – im Chat wie im Workflow (E-158). Anhalten geht über „Stopp“.
+// Je Tool gibt es zwei Regeln (E-168): im Chat und für geplante Aufgaben/Workflows („hintergrund“) – welche
+// gilt, sagt `umgebung` im Kontext (aufgaben.ts, umgebungDer).
 // Probelauf eines Workflows: Was sonst ohne Rückfrage liefe (erlauben, melden), braucht eine Freigabe –
 // außer bei Tools, die laut Server nur lesen (MCP-Angabe readOnlyHint).
 // Der frühere Weg ohne Warten (Vorschlag ablegen, weiterarbeiten, E-44/E-45) ist ausgebaut: Jeder
 // Aufruf wartet, im Chat wie im Workflow.
 import { eingebautServer, nurLesendeEingebaute } from "../../gemeinsam/eingebaut.ts";
-import type { Ereignis, ToolRegel } from "../../gemeinsam/typen.ts";
+import type { Ereignis, ToolRegel, Umgebung } from "../../gemeinsam/typen.ts";
 import { hatServer } from "../agenten/agenten-ordner.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import { skriptServer } from "../instructions/skript-werkzeug.ts";
 import { holeServer } from "../mcp/server-liste.ts";
 import { legeAb, schliesseAb } from "../datenbank/postfach.ts";
-import { regelFuer } from "../agenten/tool-regeln.ts";
+import { regelFuer as regelVon } from "../agenten/tool-regeln.ts";
 import type { NutzerEntscheidung } from "../postfach/entscheidungen.ts";
 
 /** Welches Tool auf welchem Server gemeint ist. */
@@ -47,6 +49,8 @@ export interface GatewayKontext {
   warteAufNutzer?: (nr: number) => Promise<NutzerEntscheidung>;
   /** Probelauf eines Workflows: jedes verändernde Tool nur mit Freigabe */
   probelauf?: boolean;
+  /** Welche der beiden Regeln gilt; fehlt = Chat */
+  umgebung?: Umgebung;
   /**
    * Tools, die dieser Aufgabe weggenommen sind (Lauf einer geplanten Aufgabe): Sie gelten wie „verbieten“,
    * gleich welche Regel der Agent hat. Wird bei jedem Aufruf neu gefragt, Änderungen wirken also sofort.
@@ -80,16 +84,17 @@ export class ToolGateway {
 
   regel(adresse: ToolAdresse): ToolRegel {
     if (this.kontext.gesperrt?.(adresse)) return "verbieten";
+    const regelFuer = (server: string) => regelVon(this.kontext.agentId, server, adresse.tool, this.kontext.umgebung ?? "chat");
     // skript_ausfuehren ist ein Werkzeug der App, kein MCP-Server – Regel wie bei Tools, voreingestellt Freigabe.
     // Ein Skript kann alles ändern, deshalb im Probelauf immer mit Freigabe.
     if (adresse.server === skriptServer) {
-      const regel = regelFuer(this.kontext.agentId, skriptServer, adresse.tool);
+      const regel = regelFuer(skriptServer);
       return this.kontext.probelauf && regel !== "verbieten" ? "freigabe" : regel;
     }
     // Eingebaute Werkzeuge (E-162): Regel wie bei Tools, voreingestellt Erlauben. Im Probelauf braucht,
-    // was etwas ändert (Projektgedächtnis, Word/Excel), eine Freigabe.
+    // was etwas ändert (Projektgedächtnis, Word/Excel/PowerPoint), eine Freigabe.
     if (adresse.server === eingebautServer) {
-      const regel = regelFuer(this.kontext.agentId, eingebautServer, adresse.tool);
+      const regel = regelFuer(eingebautServer);
       const aendert = !nurLesendeEingebaute.includes(adresse.tool);
       return this.kontext.probelauf && aendert && (regel === "erlauben" || regel === "melden") ? "freigabe" : regel;
     }
@@ -98,7 +103,7 @@ export class ToolGateway {
     if (!server) return "verbieten";
     // Ebenso ein Server, den der Agent nicht benutzen darf (Agenten-Seite).
     if (!hatServer(this.kontext.agentId, adresse.server)) return "verbieten";
-    const regel = regelFuer(this.kontext.agentId, adresse.server, adresse.tool);
+    const regel = regelFuer(adresse.server);
     if (this.kontext.probelauf && (regel === "erlauben" || regel === "melden")) {
       // Unbekannte Tools (nie ausgelesen) gelten als verändernd – im Zweifel lieber fragen.
       const nurLesend = server.tools.find((t) => t.name === adresse.tool)?.nurLesend === true;

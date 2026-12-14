@@ -1,6 +1,6 @@
 // Ein Lauf einer geplanten Aufgabe als Chat – dieselbe Chat-Seite wie sonst, also mit Weiterschreiben,
 // Freigaben (die auch im Postfach stehen), Abbrechen und Unter-Chats beauftragter Agenten. Oben eine Leiste
-// zurück zur Aufgabe, mit den Tools, die der Aufgabe weggenommen sind (E-114: nichts versteckt).
+// zurück zur Aufgabe, mit der Zahl der Tools, die der Aufgabe weggenommen sind (Namen im Tooltip, E-114).
 // Die Läufe stehen nicht in der Chat-Liste; deshalb lädt die Ansicht ihre Aufgabe selbst.
 import { useEffect, useState } from "react";
 import type { Projekt } from "../../../gemeinsam/projekt.ts";
@@ -22,10 +22,9 @@ interface Eigenschaften {
   projekte: Projekt[];
   zeigeProjekt: (id: string) => void;
   zeigeLauf: (nr: number) => void;
-  zeigePostfach: () => void;
 }
 
-export function GeplanterLaufChat({ aufgabeId, name, gesperrteTools, zurueck, oeffne, projekte, zeigeProjekt, zeigeLauf, zeigePostfach }: Eigenschaften) {
+export function GeplanterLaufChat({ aufgabeId, name, gesperrteTools, zurueck, oeffne, projekte, zeigeProjekt, zeigeLauf }: Eigenschaften) {
   const [aufgabe, setAufgabe] = useState<Aufgabe | null>(null);
   const [auftraggeber, setAuftraggeber] = useState<Aufgabe | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -45,19 +44,12 @@ export function GeplanterLaufChat({ aufgabeId, name, gesperrteTools, zurueck, oe
   return (
     <div className="geplant-lauf">
       <div className="geplant-lauf-leiste">
-        <button className="knopf-klein" onClick={zurueck}>
-          <Zeichen name="pfeilLinks" groesse={12} /> {name}
+        <button className="knopf klein leise" onClick={zurueck} title="Zurück zur Aufgabe">
+          <Zeichen name="pfeilLinks" groesse={13} /> {name}
         </button>
-        <span className="leise-text">
-          Freigaben und Rückfragen erledigst du hier oder im{" "}
-          <button className="karten-chat" onClick={zeigePostfach}>
-            Postfach
-          </button>
-          .
-        </span>
         {gesperrteTools.length > 0 && (
-          <span className="leise-text" title="Diese Tools bekommt der Agent in den Läufen dieser Aufgabe nicht (Bearbeiten → Tools in dieser Aufgabe)">
-            Gesperrt: {gesperrteTools.map(toolName).join(", ")}
+          <span className="marke" title={`Bekommt der Agent in diesem Lauf nicht: ${gesperrteTools.map(toolName).join(", ")}`}>
+            {gesperrteTools.length} {gesperrteTools.length === 1 ? "Tool" : "Tools"} gesperrt
           </span>
         )}
       </div>

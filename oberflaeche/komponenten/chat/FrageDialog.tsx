@@ -1,6 +1,8 @@
-// Fragedialog im Chat (E-110): Die Rückfrage des Agenten mit bis zu vier Fragen, je mit Vorschlägen zum
-// Anklicken und einem Feld für eine eigene Antwort. Abgeschickt wird alles zusammen als ein Text – der
-// Agent bekommt ihn als Ergebnis seines Aufrufs. Antworten geht weiterhin auch über das Eingabefeld.
+// Fragedialog (E-110): Die Rückfrage des Agenten mit bis zu vier Fragen, je mit Vorschlägen zum Anklicken und
+// einem Feld für eine eigene Antwort. Abgeschickt wird alles zusammen als ein Text – der Agent bekommt ihn als
+// Ergebnis seines Aufrufs. Im Chat steht er als eigene Karte, im Postfach und in der Lauf-Ansicht eines Workflows
+// eingebettet in den Eintrag (ohne Rahmen und Kopf, die Karte hat beides schon).
+// „Nicht beantworten“ bricht nichts ab – der Agent macht ohne Antwort weiter (E-158).
 import { useState } from "react";
 import type { DialogFrage, PostfachEintrag } from "../../../gemeinsam/typen.ts";
 import { Zeichen } from "../Zeichen.tsx";
@@ -10,16 +12,18 @@ interface Eigenschaften {
   antworten: (text: string) => void;
   verwerfen: () => void;
   beschaeftigt: boolean;
+  /** In einer Postfach-Karte: ohne eigenen Rahmen und Kopf */
+  eingebettet?: boolean;
 }
 
 /** Fragen aus den Argumenten; ältere Rückfragen haben nur `frage` */
-function fragenAus(eintrag: PostfachEintrag): DialogFrage[] {
+export function fragenAus(eintrag: PostfachEintrag): DialogFrage[] {
   const argumente = eintrag.argumente as { frage?: string; fragen?: DialogFrage[] } | null;
   if (Array.isArray(argumente?.fragen) && argumente.fragen.length > 0) return argumente.fragen;
   return [{ frage: String(argumente?.frage ?? "") }];
 }
 
-export function FrageDialog({ eintrag, antworten, verwerfen, beschaeftigt }: Eigenschaften) {
+export function FrageDialog({ eintrag, antworten, verwerfen, beschaeftigt, eingebettet = false }: Eigenschaften) {
   const fragen = fragenAus(eintrag);
   const [gewaehlt, setGewaehlt] = useState<string[][]>(() => fragen.map(() => []));
   const [eigen, setEigen] = useState<string[]>(() => fragen.map(() => ""));
@@ -47,18 +51,14 @@ export function FrageDialog({ eintrag, antworten, verwerfen, beschaeftigt }: Eig
     antworten(text);
   }
 
-  // Im Workflow bzw. bei einem beauftragten Agenten bricht Verwerfen nichts ab – er macht ohne Antwort weiter
-  const ausWorkflow = eintrag.workflowLauf !== null;
-  const verwerfenFrage = ausWorkflow
-    ? "Nicht beantworten? Der Agent macht ohne Antwort weiter."
-    : "Rückfrage verwerfen? Der Agent bricht die Aufgabe dann ab.";
-
   return (
-    <div className="frage-dialog" role="dialog" aria-label="Rückfrage des Agenten">
-      <div className="frage-kopf">
-        <Zeichen name="frage" groesse={15} />
-        <span>Der Agent hat {fragen.length === 1 ? "eine Frage" : `${fragen.length} Fragen`}</span>
-      </div>
+    <div className={eingebettet ? "frage-dialog eingebettet" : "frage-dialog"} role="dialog" aria-label="Rückfrage des Agenten">
+      {!eingebettet && (
+        <div className="frage-kopf">
+          <Zeichen name="frage" groesse={15} />
+          <span>Der Agent hat {fragen.length === 1 ? "eine Frage" : `${fragen.length} Fragen`}</span>
+        </div>
+      )}
 
       {fragen.map((f, i) => (
         <div key={i} className="frage">
@@ -100,8 +100,8 @@ export function FrageDialog({ eintrag, antworten, verwerfen, beschaeftigt }: Eig
       ))}
 
       <div className="frage-fuss">
-        <button className="knopf leise" onClick={() => confirm(verwerfenFrage) && verwerfen()} disabled={beschaeftigt}>
-          {ausWorkflow ? "Nicht beantworten" : "Verwerfen"}
+        <button className="knopf leise" onClick={verwerfen} disabled={beschaeftigt} title="Der Agent macht ohne Antwort weiter">
+          Nicht beantworten
         </button>
         <button className="knopf haupt" onClick={schicke} disabled={!vollstaendig || beschaeftigt}>
           {beschaeftigt ? "Wird gesendet …" : "Antworten"}

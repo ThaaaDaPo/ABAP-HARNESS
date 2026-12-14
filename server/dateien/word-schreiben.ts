@@ -7,7 +7,7 @@ import { schreibeZip } from "./zip.ts";
 
 const esc = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-interface Lauf {
+export interface Lauf {
   text: string;
   fett?: boolean;
   kursiv?: boolean;
@@ -45,12 +45,12 @@ function absatz(laeufe: Lauf[], stil?: string, zusatz = "", laufExtra = ""): str
   return `<w:p>${pPr}${laeufe.map((l) => laufXml(l, laufExtra)).join("")}</w:p>`;
 }
 
-/** Zellen einer Tabellenzeile „| a | b |“ */
-function zellen(zeile: string): string[] {
+/** Zellen einer Tabellenzeile „| a | b |“ (auch für PowerPoint) */
+export function zellen(zeile: string): string[] {
   return zeile.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((z) => z.trim());
 }
 
-const istTrennzeile = (zeile: string) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(zeile);
+export const istTrennzeile = (zeile: string) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(zeile);
 
 function tabelle(zeilen: string[][]): string {
   const spalten = Math.max(...zeilen.map((z) => z.length));

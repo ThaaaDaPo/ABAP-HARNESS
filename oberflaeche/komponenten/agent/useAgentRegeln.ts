@@ -1,7 +1,7 @@
 // Die Regeln eines Agenten je Tool laden und setzen. Eine Änderung schreibt der Server sofort in die Datei des
 // Agenten (regeln:) – unabhängig von „Speichern“ im Formular, und sie wirkt auch in laufenden Chats.
 import { useEffect, useState } from "react";
-import type { ServerRegeln, ToolRegel } from "../../../gemeinsam/typen.ts";
+import type { ServerRegeln, ToolRegel, Umgebung } from "../../../gemeinsam/typen.ts";
 import * as api from "../../api.ts";
 
 export function useAgentRegeln(agentId: string) {
@@ -14,11 +14,11 @@ export function useAgentRegeln(agentId: string) {
   }, [agentId]);
 
   /** tool "*" = Standardregel des Servers; regel "standard" = eigene Regel des Tools entfernen */
-  async function setzeRegel(server: string, tool: string, regel: ToolRegel | "standard") {
+  async function setzeRegel(server: string, tool: string, regel: ToolRegel | "standard", umgebung: Umgebung = "chat") {
     setBeschaeftigt(true);
     setFehler(null);
     try {
-      setRegeln(await api.setzeToolRegel(agentId, server, tool, regel));
+      setRegeln(await api.setzeToolRegel(agentId, server, tool, regel, umgebung));
     } catch (e) {
       setFehler((e as Error).message);
     } finally {

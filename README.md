@@ -5,7 +5,7 @@ verwalten und betreiben.
 
 Stand: **Phase 1, Schritt 4** – Agenten mit eigenem Auftrag, Modell, MCP-Servern, Regeln je Tool,
 Instructions und Skills; Chats mit Live-Ansicht (Markdown), Agent und Modell je Chat wählbar,
-Chats laufen gleichzeitig; Freigaben und Rückfragen im Chat; Verbrauchsanzeige; Einrichtungsseite;
+Chats laufen gleichzeitig; Freigaben und Rückfragen im Chat; Verbrauchsanzeige;
 Simulation und Copilot-Anbindung. Dazu **Phase 3**: der ADT-MCP zum Entwickeln von ABAP, und
 **Workflows**: grafischer Builder mit fünf Bausteinen, Postfach und Zeitsteuerung, und **Sprechen** mit einem Voice
 Agent (siehe unten). Seit 2026-12-07 außerdem: **Dateien anhängen** (fast jede Art, im Chat und in
@@ -53,7 +53,7 @@ ein Drehbuch ab ([server/laufzeit/simulation/drehbuch.json](server/laufzeit/simu
    - `"instructionsOrdner"`: Ordner mit `*.instructions.md` und Skill-Ordnern (je mit `SKILL.md`)
    - `"modell"` und `"agent"`: nur für den allerersten Start – daraus entsteht der Agent „standard“.
      Danach werden Agenten in der App eingestellt.
-3. `npm start`, dann die Seite **Einrichtung** öffnen: Sie zeigt, ob alles da ist.
+3. `npm start`, dann die App im Browser öffnen.
 
 Der Agent darf Dateien nur in seinem Arbeitsordner lesen und schreiben: Jede Aufgabe (Chat, beauftragter
 Agent, Aufgabe eines Workflows) hat einen eigenen unter `<workspaceOrdner>/aufgaben/<id>`. Dazu darf er die
@@ -66,12 +66,13 @@ Im Chat über **Datei …**, durch Ziehen auf das Eingabefeld oder Einfügen (Sc
 Quelltext, Word, Excel, PowerPoint und OpenDocument liest die App aus, PNG/JPEG/GIF/WebP gehen als
 Bild ans Modell; andere Dateien werden abgelegt und benannt. **PDFs nimmt die App nicht an** (E-103).
 Die Dateien liegen im Arbeitsordner unter `eingaben/`. Bis 25 MB je Datei, 10 Dateien je Nachricht. In
-Workflows ebenso über ein Input-Feld „Datei“. Wird ein Chat gelöscht, geht sein Arbeitsordner mit; Reste
-früher gelöschter Chats räumt **Einrichtung → Arbeitsordner** auf.
+Workflows ebenso über ein Input-Feld „Datei“. Wird ein Chat gelöscht, geht sein Arbeitsordner mit.
 
 Umgekehrt stellt der Agent Dateien aus seinem Arbeitsordner mit `datei_bereitstellen` bereit: Sie stehen als
-Download unter seiner Antwort. Word- und Excel-Dateien erzeugt er mit `word_erstellen` (aus Markdown) und
-`excel_erstellen` (`server/dateien/word-schreiben.ts`, `excel-schreiben.ts`) – ohne zusätzliches Paket. Der Knopf oben rechts im Chat öffnet die **Spalte rechts** mit Plan, geänderten
+Download unter seiner Antwort. Word-, Excel- und PowerPoint-Dateien erzeugt er mit `word_erstellen` (aus Markdown),
+`excel_erstellen` und `powerpoint_erstellen` (Folien mit Markdown; `server/dateien/word-schreiben.ts`, `excel-schreiben.ts`,
+`powerpoint-schreiben.ts`) – ohne zusätzliches Paket. Die **Spalte rechts** im Chat ist anfangs zu und geht auf, sobald der
+Agent etwas hineinbringt (Knopf oben rechts schaltet sie); sie zeigt Plan, geänderte
 Dateien und ABAP-Objekten (Klick: groß mit Vorher | Vergleich | Nachher), Downloads, beauftragten Agenten,
 Angehängtem, Projektgedächtnis und Kontext – siehe [docs/20-chat-spalte.md](docs/20-chat-spalte.md).
 
@@ -93,7 +94,7 @@ Chat wissen muss. Danach lieber einen neuen, kurzen Chat anfangen, das spart Cre
 ### Agenten, MCP-Server und Regeln
 
 Eigene MCP-Server stehen in **`daten/mcp.json`**, im selben Format wie bei GitHub Copilot in Eclipse oder
-VS Code – bearbeitet auf der Seite **MCP-Server** („mcp.json bearbeiten“) oder von Hand:
+VS Code – bearbeitet auf der Seite **MCP-Server** („+“ neben „Hinzugefügt“) oder von Hand:
 
 ```json
 {
@@ -128,18 +129,22 @@ beauftragt: ['doku-agent']
 regeln:
   adt/*: freigabe
   adt/aktivieren: melden
+regeln-hintergrund:
+  adt/*: freigabe
 ---
 Du entwickelst ABAP …
 ```
 
 `name`, `description`, `model`, `tools` versteht Copilot; der Rest gilt nur hier (`denkaufwand`, `kontext`,
-`instructions`, `skills`, `workflows`, `beauftragt`, `max-auftraege`, `projekt-tools`, `regeln`). Unter `tools`
+`instructions`, `skills`, `workflows`, `beauftragt`, `max-auftraege`, `projekt-tools`, `regeln`, `regeln-hintergrund`). Unter `tools`
 stehen die MCP-Server dieser App als `server/*`. Beim Import bleibt nur, was die App kennt; was wegfällt
 (z. B. `tools: edit`), zeigt die Seite an. Die Seite hat zwei Modi: **Formular** und **Markdown** (die Datei
 als Text). Von Hand Geändertes gilt sofort, in laufenden Chats ab der nächsten Sitzung. (Bis 2026-12-13 standen
 die Agenten in der Datenbank; der erste Start danach legt sie als Dateien ab und löscht die Tabellen.)
 
-Auf der Seite **Agenten** bekommt jeder Agent seine Server (anhaken) und je Tool eine Regel:
+Auf der Seite **Agenten** bekommt jeder Agent seine Server (anhaken) und je Tool zwei Regeln (E-168): **Chat**
+(`regeln:`) und **Aufgabe/Workflow** (`regeln-hintergrund:`, gilt in geplanten Aufgaben und Workflows samt dort
+beauftragter Agenten; was dort fehlt, gilt wie im Chat):
 
 | Regel | Wirkung |
 |---|---|
@@ -260,10 +265,9 @@ server/                 Backend (Node, TypeScript – wird ohne Bau-Schritt dire
   agenten/              Agenten als Dateien *.agent.md (Format: agent-datei.ts, Ablage: agenten-ordner.ts), Regeln je Tool,
                         Import/Export, Übernahme aus der alten Tabelle; Standard-Agent beim ersten Start, prüfen, kopieren, löschen
   instructions/         Instructions-Ordner: *.instructions.md, Skills mit SKILL.md und ihren Dateien, Import/Export, skript_ausfuehren
-  einrichtung/          Prüfungen für die Einrichtungsseite
   adt/                  ADT in der App: Konfiguration, SSO-Anmeldung über Edge (auch im Hintergrund), eingebauter Server, Keep/Undo, Entwürfe
   outlook/              Outlook in der App: Konfiguration (Übungspostfach | Outlook), eingebauter Server, Verbindung testen
-  arbeitsordner/        Arbeitsordner je Aufgabe (<workspace>/aufgaben/<id>), der Platzhalter {workspace}, Löschen und Aufräumen
+  arbeitsordner/        Arbeitsordner je Aufgabe (<workspace>/aufgaben/<id>), der Platzhalter {workspace}, Löschen
   dateien/              Angehängte Dateien: ablegen, Art erkennen, Text auslesen (Office über eigenen ZIP-Leser), Text für den Agenten
   laufzeit/             Agenten-Laufzeit, austauschbar
     laufzeit.ts         die gemeinsame Schnittstelle

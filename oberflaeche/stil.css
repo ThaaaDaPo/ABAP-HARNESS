@@ -454,6 +454,9 @@ button.nav-hinweis:hover { background: var(--schwebe); color: var(--text); }
 .frage-eigen { background: transparent; border: 1px solid var(--rand); border-radius: 10px; padding: 8px 12px; font-size: 13.5px; }
 .frage-eigen:focus { outline: none; border-color: var(--rand-stark); }
 .frage-fuss { display: flex; justify-content: flex-end; gap: 8px; }
+/* Im Postfach bzw. in der Lauf-Ansicht: in der Karte, ohne eigenen Rahmen */
+.frage-dialog.eingebettet { border: none; background: none; padding: 0; gap: 14px; animation: none; }
+.frage-dialog.eingebettet .frage-fuss { justify-content: flex-end; flex-direction: row-reverse; }
 
 /* Code-Änderungen unter der Antwort: Objekt, +/−, Keep/Undo (E-108) */
 .aenderungen { border: 1px solid var(--rand); border-radius: 12px; overflow: hidden; background: var(--flaeche); }
@@ -680,8 +683,88 @@ details.sprach-beitrag { display: block; }
 .modell-info, .modell-hinweis { color: var(--text-leise); font-size: 12px; }
 .modell-wahl.im-formular { padding: 0; }
 
-/* Postfach-Karten (Postfach-Seite, Workflows) */
-.postfach-seite { max-width: 900px; }
+/* ───────────── Postfach-Seite ─────────────
+   Reiter nach Art (Offen, Meldungen, Fertig, Erledigt), Quelle als farbige Marke:
+   lila = geplante Aufgabe, blau = Workflow. Farbe der Symbole: gelb Freigabe, blau Rückfrage, grau Meldung. */
+.postfach-seite { max-width: 860px; width: 100%; margin: 0 auto; gap: 12px; }
+.pf-seitenkopf { display: flex; align-items: center; gap: 12px; }
+.pf-seitenkopf h2 { flex: 1; }
+.pf-suche { display: flex; align-items: center; gap: 6px; padding: 0 10px; height: 32px; width: 220px; border: 1px solid var(--rand); border-radius: 16px; color: var(--text-sehr-leise); }
+.pf-suche:focus-within { border-color: var(--rand-stark); background: var(--flaeche); }
+.pf-suche input { flex: 1; min-width: 0; border: none; background: none; outline: none; padding: 0; font-size: 13px; }
+.pf-leiste { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--rand); }
+.pf-leiste .modus-umschalter { margin-bottom: 6px; }
+.pf-leiste .modus-umschalter button { display: inline-flex; align-items: center; }
+.pf-leiste > .knopf { margin-bottom: 6px; }
+.pf-reiter { display: flex; gap: 4px; }
+.pf-reiter button { display: inline-flex; align-items: center; gap: 6px; background: none; border: none; border-bottom: 2px solid transparent; padding: 8px 10px 9px; margin-bottom: -1px; color: var(--text-leise); font-size: 13.5px; }
+.pf-reiter button:hover { color: var(--text); }
+.pf-reiter button.aktiv { color: var(--text); border-bottom-color: var(--text); }
+.pf-zahl { min-width: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; line-height: 17px; text-align: center; background: var(--flaeche-3); color: var(--text); }
+.pf-zahl.offen { background: var(--warnung-hell); color: var(--warnung); }
+.pf-zahl.fertig { background: var(--lila-hell); color: var(--lila); }
+.pf-leer { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 64px 0; color: var(--text-sehr-leise); font-size: 13.5px; }
+.pf-liste { display: flex; flex-direction: column; gap: 6px; }
+
+.pf-karte { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 10px 14px; border: 1px solid var(--rand); border-radius: var(--radius); background: var(--flaeche); animation: einblenden 0.15s ease-out; }
+.pf-karte:not(.offen):not(.ungelesen) { background: transparent; }
+.pf-karte:not(.offen):not(.ungelesen) .pf-titel { color: var(--text-leise); }
+/* Ungelesen: Punkt links wie im Mailprogramm */
+.pf-karte.ungelesen::before { content: ""; position: absolute; left: -12px; top: 19px; width: 6px; height: 6px; border-radius: 50%; background: var(--akzent); }
+.pf-kopf { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pf-aufklappen { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; background: none; border: none; padding: 0; text-align: left; }
+.pf-symbol { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0; background: var(--flaeche-3); color: var(--text-leise); }
+.pf-symbol.freigabe { background: var(--warnung-hell); color: var(--warnung); }
+.pf-symbol.rueckfrage { background: var(--info-hell); color: var(--info); }
+.pf-symbol.fertig { background: var(--ok-hell); color: var(--ok); }
+.pf-symbol.fehler, .pf-symbol.abgebrochen { background: var(--fehler-hell); color: var(--fehler); }
+.pf-karte:not(.offen) .pf-symbol.freigabe, .pf-karte:not(.offen) .pf-symbol.rueckfrage { background: var(--flaeche-2); color: var(--text-sehr-leise); }
+.pf-titel { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+.pf-tool, .pf-name { font-weight: 600; flex-shrink: 0; }
+.pf-tool { font-family: var(--schrift-code); font-size: 13px; }
+.pf-kurz { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-leise); }
+.pf-karte.ungelesen .pf-name { color: var(--text); }
+.pf-zeit { font-size: 12px; color: var(--text-sehr-leise); white-space: nowrap; }
+.pf-status { font-size: 11.5px; padding: 1px 7px; border-radius: 6px; white-space: nowrap; background: var(--flaeche-2); color: var(--text-leise); }
+.pf-status.freigegeben { background: var(--ok-hell); color: var(--ok); }
+.pf-status.fehlgeschlagen, .pf-status.fehler, .pf-status.abgebrochen { background: var(--fehler-hell); color: var(--fehler); }
+.pf-karte .symbol-knopf:hover { color: var(--ok); background: var(--ok-hell); }
+
+.pf-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding-left: 36px; font-size: 12.5px; color: var(--text-leise); }
+.pf-quelle { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 1px 8px 1px 6px; border: none; border-radius: 6px; font-size: 12px; background: var(--flaeche-2); color: var(--text-leise); }
+.pf-quelle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-quelle.geplant { background: var(--lila-hell); color: var(--lila); }
+.pf-quelle.workflow { background: var(--info-hell); color: var(--info); }
+.pf-quelle:hover { filter: brightness(1.25); }
+.pf-quelle-nr { opacity: 0.7; }
+.pf-agent { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--text-leise); }
+.pf-leise { color: var(--text-sehr-leise); }
+.pf-nr { margin-left: auto; }
+
+.pf-inhalt { display: flex; flex-direction: column; gap: 12px; padding: 10px 0 2px 36px; }
+.pf-label { font-size: 11.5px; color: var(--text-sehr-leise); margin-bottom: 4px; }
+.pf-label.fehler { color: var(--fehler); }
+.pf-titel.umbruch { display: block; white-space: pre-wrap; font-size: 15px; line-height: 1.5; }
+.pf-anlass { margin: 0; padding: 2px 0 2px 12px; border-left: 2px solid var(--rand-stark); color: var(--text-leise); font-size: 13.5px; white-space: pre-wrap; cursor: pointer; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.pf-anlass.ganz { display: block; cursor: default; }
+.pf-aufruf { padding: 10px 12px; border-radius: 8px; background: var(--hintergrund); border: 1px solid var(--rand); }
+.pf-aufruf .pf-label { font-family: var(--schrift-code); }
+.pf-ergebnis { margin: 0; padding: 8px 10px; background: var(--code-flaeche); border-radius: 6px; white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow-y: auto; font-size: 12.5px; font-family: var(--schrift-code); }
+.pf-ergebnis-text { max-height: 480px; overflow-y: auto; }
+.pf-antwort { margin: 0; white-space: pre-wrap; }
+.pf-kontext-knopf { display: inline-flex; align-items: center; gap: 4px; background: none; border: none; padding: 0; font-size: 12.5px; color: var(--text-sehr-leise); }
+.pf-kontext-knopf:hover { color: var(--text); }
+.pf-kontext-inhalt { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; padding-left: 16px; }
+.pf-auftrag { font-size: 13px; color: var(--text-leise); white-space: pre-wrap; max-height: 200px; overflow-y: auto; }
+.pf-vorher { display: flex; flex-wrap: wrap; gap: 4px; }
+.pf-vorher-tool { font-family: var(--schrift-code); font-size: 11.5px; padding: 1px 6px; border-radius: 5px; background: var(--flaeche-2); color: var(--text-leise); }
+.pf-vorher-tool.fehler { background: var(--fehler-hell); color: var(--fehler); }
+.pf-aktionen { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pf-eingabe { display: flex; align-items: flex-end; gap: 6px; padding: 4px 4px 4px 12px; border: 1px solid var(--rand); border-radius: 18px; background: var(--flaeche-2); }
+.pf-eingabe:focus-within { border-color: var(--rand-stark); }
+.pf-eingabe textarea { flex: 1; min-height: 30px; padding: 6px 0; border: none; background: none; outline: none; resize: none; field-sizing: content; max-height: 160px; }
+
+/* Postfach-Karten (Lauf-Ansicht der Workflows) */
 .postfach-karte { background: var(--flaeche); border: 1px solid var(--rand); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
 .postfach-karte.offen { border-left: 3px solid var(--warnung); }
 .postfach-karte pre { margin: 0; padding: 8px 10px; background: var(--code-flaeche); border-radius: 6px; white-space: pre-wrap; word-break: break-word; max-height: 300px; overflow-y: auto; font-size: 12.5px; font-family: var(--schrift-code); }
@@ -961,16 +1044,6 @@ details.sprach-beitrag { display: block; }
 .kennzahlen > div { display: flex; flex-direction: column; }
 .kennzahl { font-size: 22px; font-weight: 600; }
 
-/* Einrichtung */
-.pruefungen { display: flex; flex-direction: column; gap: 6px; }
-.pruefung { display: flex; gap: 12px; padding: 10px 14px; background: var(--flaeche); border: 1px solid var(--rand); border-radius: 10px; }
-.pruefung-zeichen { width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0; font-size: 12px; }
-.pruefung.ok .pruefung-zeichen { background: var(--ok-hell); color: var(--ok); }
-.pruefung.fehler { border-left: 3px solid var(--fehler); }
-.pruefung.fehler .pruefung-zeichen { background: var(--fehler-hell); color: var(--fehler); }
-.pruefung.info .pruefung-zeichen { background: var(--info-hell); color: var(--info); }
-.pruefung-titel { font-weight: 500; }
-.pruefung-hinweis { color: var(--warnung); font-size: 13px; margin-top: 2px; }
 
 /* ADT-Einstellungen (MCP-Server → ADT) */
 .adt-einstellungen { display: flex; flex-direction: column; gap: 14px; }
@@ -1212,55 +1285,76 @@ fieldset.feld { min-inline-size: 0; }
 details.feld > summary { cursor: pointer; }
 a.knopf { text-decoration: none; color: var(--text); }
 
-/* ───────────── Geplante Aufgaben (seit 2026-12-13) ───────────── */
-/* Ohne Seitenleiste: Liste, Aufgabe und Formular mittig; ein offener Lauf nimmt die ganze Fläche (Chat) */
+/* ───────────── Geplante Aufgaben (seit 2026-12-13, aufgeräumt 2026-12-14) ───────────── */
+/* Ohne Seitenleiste: Liste, Aufgabe und Formular mittig; ein offener Lauf nimmt die ganze Fläche (Chat).
+   Läufe sind gebaut wie die Karten im Postfach (.pf-karte). */
 .geplant-seite { height: 100%; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
 .geplant-seite > .fehlerleiste { flex: none; margin: 10px auto 0; width: min(860px, calc(100% - 40px)); cursor: pointer; }
 .geplant-seite > .geplant-lauf { flex: 1; min-height: 0; }
-.geplant-mitte { width: 100%; max-width: 860px; margin: 0 auto; padding: 28px 24px 40px; display: flex; flex-direction: column; gap: 14px; }
-.geplant-mitte h2 { margin: 0; font-size: 20px; font-weight: 600; }
-.geplant-mitte h3 { margin: 8px 0 0; font-size: 15px; font-weight: 600; }
-.geplant-zurueck { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; }
+.geplant-mitte { width: 100%; max-width: 860px; margin: 0 auto; padding: 24px 28px 40px; display: flex; flex-direction: column; gap: 12px; }
+.geplant-mitte > .formular { max-width: none; }
+.geplant-kopf { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.geplant-kopf h2 { flex: 1; min-width: 0; margin: 0; font-size: 20px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.geplant-kopf .knopf { display: inline-flex; align-items: center; gap: 6px; }
+.geplant-kopf > .knopf-symbol:first-child { margin-left: -6px; }
+.geplant-leer { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 64px 0; color: var(--text-sehr-leise); font-size: 13.5px; }
+
+/* Liste */
 .geplant-zeilen { display: flex; flex-direction: column; gap: 6px; }
-.geplant-zeile { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 12px 14px; background: var(--flaeche); border: 1px solid var(--rand); border-radius: var(--radius); color: var(--text); cursor: pointer; }
+.geplant-zeile { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; background: var(--flaeche); border: 1px solid var(--rand); border-radius: var(--radius); color: var(--text); cursor: pointer; }
 .geplant-zeile:hover { background: var(--flaeche-2); border-color: var(--rand-stark); }
-.geplant-zeile-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.geplant-zeile-name { font-weight: 500; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.geplant-zeile-symbol { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--lila-hell); color: var(--lila); }
+.geplant-zeile.pausiert { background: transparent; }
+.geplant-zeile.pausiert .geplant-zeile-symbol { background: var(--flaeche-2); color: var(--text-sehr-leise); }
+.geplant-zeile.pausiert .geplant-zeile-name { color: var(--text-leise); }
+.geplant-zeile-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.geplant-zeile-name { font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .geplant-zeile-angaben { font-size: 12px; color: var(--text-sehr-leise); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.geplant-zeile-zeit { flex: none; font-size: 12px; color: var(--text-sehr-leise); white-space: nowrap; }
 /* Roter Punkt mit Zähler: neue Ausgaben, noch nicht angesehen */
 .neu-zaehler { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: #e5484d; color: #fff; font-size: 11.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 0 0 3px rgba(229, 72, 77, 0.18); }
 .zaehler.neu { background: #e5484d; color: #fff; }
-.neu-marke { font-size: 10.5px; padding: 1px 6px; border-radius: 6px; background: #e5484d; color: #fff; font-weight: 600; }
-.geplant-lauf-karte.neu { box-shadow: 0 0 0 1px rgba(229, 72, 77, 0.45); }
 .knopf-klein.haupt { background: var(--text); border-color: var(--text); color: #1a1a1a; font-weight: 500; }
-/* Tools in dieser Aufgabe (Formular) */
+
+/* Eine Aufgabe: leise Angaben-Zeile, Prompt als Zitat, Läufe */
+.geplant-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; color: var(--text-leise); }
+.geplant-meta > span, .geplant-meta-link { display: inline-flex; align-items: center; gap: 5px; }
+.geplant-meta .zeichen { color: var(--text-sehr-leise); }
+.geplant-meta-link { background: none; border: none; padding: 0; font-size: 12.5px; color: var(--text-leise); }
+.geplant-meta-link:hover { color: var(--text); text-decoration: underline; }
+.geplant-meta-fehlt { color: var(--warnung); }
+.geplant-prompt { margin: 2px 0 6px; padding: 2px 0 2px 12px; border-left: 2px solid var(--rand-stark); color: var(--text-leise); font-size: 13.5px; white-space: pre-wrap; cursor: pointer; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.geplant-prompt.ganz { display: block; }
+.geplant-abschnitt { display: flex; align-items: baseline; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--rand); font-size: 13.5px; font-weight: 600; }
+.geplant-aeltere { align-self: center; }
+.pf-symbol.laeuft { background: var(--info-hell); color: var(--info); }
+.pf-symbol.wartet { background: var(--warnung-hell); color: var(--warnung); }
+.pf-symbol .kreisel.klein { color: var(--info); }
+.geplant-lauf-karte .pf-name { font-weight: 500; }
+.geplant-lauf-karte .pf-inhalt .antwort { font-size: 14.5px; }
+.geplant-lauf-karte .pf-inhalt .ki-verlauf { margin-top: -4px; }
+.knopf.leise.aktiv { color: var(--text); background: var(--schwebe); }
+.symbol-knopf { background: none; border: none; padding: 4px; border-radius: 6px; color: var(--text-sehr-leise); display: inline-flex; }
+.symbol-knopf:hover { color: var(--fehler); background: var(--fehler-hell); }
+.fehler-klein { padding: 6px 10px; background: var(--fehler-hell); color: var(--fehler); border-radius: 6px; font-size: 13px; white-space: pre-wrap; }
+
+/* Formular: Tools in dieser Aufgabe, Zeitplan mit „Aktiv“ in einer Zeile */
 .geplant-tools > summary { display: flex; gap: 8px; align-items: center; }
+.geplant-tools > summary::before { content: "▶"; font-size: 9px; color: var(--text-leise); transition: transform 0.15s; }
+.geplant-tools[open] > summary::before { transform: rotate(90deg); }
 .geplant-tools-server { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 .geplant-tools-kopf { display: flex; gap: 6px; align-items: center; font-size: 13.5px; }
 .geplant-tool { font-size: 13px; }
 .geplant-tool code { font-size: 12.5px; }
 .zeitplan.ohne-einzug { padding-left: 0; }
-.geplant-angaben { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; font-size: 13.5px; }
-.geplant-angaben dt { color: var(--text-leise); }
-.geplant-angaben dd { margin: 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.geplant-prompt summary, .geplant-ablauf summary { cursor: pointer; color: var(--text-leise); font-size: 13px; }
-.geplant-prompt .antwort { margin-top: 8px; padding: 10px 14px; border: 1px solid var(--rand); border-radius: 8px; font-size: 14px; }
-.geplant-lauf-karte { background: var(--flaeche); border: 1px solid var(--rand); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
-.geplant-lauf-karte.wartet { border-left: 3px solid var(--warnung); }
-.geplant-lauf-karte.fehler, .geplant-lauf-karte.abgebrochen { border-left: 3px solid var(--fehler); }
-.geplant-lauf-karte .karten-kopf { align-items: center; }
-.geplant-lauf-karte .antwort { font-size: 14.5px; }
-.geplant-lauf-zeit { font-weight: 600; }
-.geplant-wartet { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.geplant-ablauf .ki-verlauf { margin-top: 8px; }
-.symbol-knopf { background: none; border: none; padding: 4px; border-radius: 6px; color: var(--text-sehr-leise); display: inline-flex; }
-.symbol-knopf:hover { color: var(--fehler); background: var(--fehler-hell); }
-.fehler-klein { padding: 6px 10px; background: var(--fehler-hell); color: var(--fehler); border-radius: 6px; font-size: 13px; white-space: pre-wrap; }
+.geplant-zeitplan { display: flex; align-items: center; gap: 8px 20px; flex-wrap: wrap; }
 .mitgeschickt-vorschau { margin: 6px 0; padding: 8px 10px; background: var(--flaeche); border: 1px solid var(--rand); border-radius: 8px; white-space: pre-wrap; font-family: var(--schrift-code); font-size: 12px; color: var(--text-leise); }
+
+/* Ein offener Lauf: Leiste zurück zur Aufgabe über dem Chat */
 .geplant-lauf { display: flex; flex-direction: column; min-height: 0; }
 .geplant-lauf > .chat-seite { flex: 1; min-height: 0; height: auto; }
-.geplant-lauf-leiste { flex: none; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid var(--rand); }
-.geplant-lauf-leiste .knopf-klein { display: inline-flex; align-items: center; gap: 4px; }
+.geplant-lauf-leiste { flex: none; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid var(--rand); }
+.geplant-lauf-leiste .knopf { display: inline-flex; align-items: center; gap: 4px; }
 
 /* ───────────── Agenten, Instructions & Skills ───────────── */
 /* Kopf der Liste links: Titel und Symbolknöpfe (Neu, Import) */
@@ -1354,6 +1448,15 @@ a.knopf { text-decoration: none; color: var(--text); }
 .tool-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .tool-text .tool-name { display: flex; align-items: center; gap: 6px; font-family: var(--schrift-code); font-size: 12.5px; }
 .tool-text .tool-beschreibung { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Zwei Regeln je Tool (E-168): Chat | Aufgabe/Workflow. Die Spalten stehen rechts untereinander – in der
+   Server-Zeile vor dem Aufklapp-Pfeil (10 Rand + 14 Pfeil + 12 Abstand), in den Tool-Zeilen ebenso weit innen. */
+.regel-paar { display: inline-flex; gap: 8px; flex-shrink: 0; }
+.regel-paar .regel-wahl { width: 156px; max-width: none; }
+.regel-paar.ohne-pfeil { margin-right: 26px; }
+.regel-kopf { display: flex; justify-content: flex-end; gap: 8px; padding: 9px 36px 7px 12px; border-bottom: 1px solid var(--rand); font-size: 11.5px; color: var(--text-sehr-leise); }
+.regel-kopf span { width: 156px; padding-left: 9px; cursor: help; }
+.regel-tools .tool-zeile { padding-right: 22px; }
 
 /* Regel-Auswahl, farbig nach Regel */
 .regel-wahl { padding: 4px 8px; border: 1px solid var(--rand); border-radius: 7px; background: var(--flaeche-2); font-size: 12.5px; max-width: 170px; }
@@ -1461,3 +1564,23 @@ a.knopf { text-decoration: none; color: var(--text); }
 .gross-inhalt td { vertical-align: top; padding: 0 8px; }
 .gross-inhalt td.nr { width: 52px; text-align: right; color: var(--text-sehr-leise); user-select: none; }
 .gross-inhalt td.code { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ───────────── MCP-Server (E-167) ───────────── */
+/* Gruppen der Liste links: „Eingebaut“ und „Hinzugefügt +“ – auch auf der Agenten-Seite */
+.listen-titel.erster { margin-top: 4px; }
+.listen-titel-text { display: inline-flex; align-items: center; gap: 6px; }
+.listen-knoepfe { display: inline-flex; align-items: center; gap: 2px; }
+.mcp-beschaeftigt { padding: 8px 28px 0; font-size: 12.5px; color: var(--text-leise); }
+.hilfe-zeichen { color: var(--text-sehr-leise); cursor: help; }
+.mcp-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 20px 28px 24px; }
+.mcp-editor .fehlerleiste { margin: 0; }
+.mcp-editor .editor { flex: 1; min-height: 320px; resize: none; border: 1px solid var(--rand); border-radius: var(--radius); background: var(--flaeche); line-height: 1.55; padding: 14px 16px; }
+/* Tools in einem Kasten wie die Zuordnungen; Beschreibung bis zu zwei Zeilen */
+.tool-liste.im-kasten { padding: 2px 14px; }
+.tool-liste.im-kasten .tool-zeile { padding: 9px 0; }
+.tool-liste.im-kasten .tool-beschreibung { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+p.zuordnung-leer { margin: 0; cursor: default; }
+p.zuordnung-leer:hover { background: none; color: var(--text-leise); }
+.modus-umschalter.gegenstelle { align-self: flex-start; }
+.modus-umschalter.gegenstelle button { padding: 5px 14px; font-size: 13px; }
+.modus-umschalter button:disabled { opacity: 0.5; }

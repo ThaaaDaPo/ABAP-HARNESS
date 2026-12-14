@@ -102,13 +102,16 @@ export function routenAgenten(db: Datenbank, chat: ChatDienst, einstellungen: Ei
   });
 
   // Regel für ein Tool setzen. Tool "*" = Standardregel des Servers, Regel "standard" = eigene Regel entfernen.
+  // Body: { regel, umgebung? }.
   // Wirkt sofort, auch für Agenten, die gerade arbeiten (das Gateway liest bei jedem Aufruf neu).
   router.put("/:id/regeln/:server/:tool", async (anfrage, antwort) => {
     const { id, server, tool } = anfrage.params;
     dienst.holeVorhandenen(id);
     const regel = anfrage.body?.regel;
     if (!istRegel(regel) && regel !== "standard") throw new Fehler(400, `Unbekannte Regel ${regel}`);
-    mcp.setzeRegel(id, server, tool, regel);
+    // Ohne Angabe: im Chat; "hintergrund" = geplante Aufgaben und Workflows (E-168)
+    const umgebung = anfrage.body?.umgebung === "hintergrund" ? "hintergrund" : "chat";
+    mcp.setzeRegel(id, server, tool, regel, umgebung);
     // Verbieten bzw. Erlauben ändert, welche Tools angeboten werden – das braucht eine neue Sitzung.
     await chat.konfigurationGeaendert();
     antwort.json(dienst.regelnDesAgenten(id));

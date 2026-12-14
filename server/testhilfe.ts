@@ -70,7 +70,6 @@ export function aufbauen(verhalten: Verhalten = () => {}, ordner = fs.mkdtempSyn
     setzeFort: async (id, einstellungen, empfaenger) => sitzung(id, einstellungen, empfaenger),
     loescheSitzung: async (id) => void geloescht.push(id),
     modelle: async () => testModelle,
-    anmeldung: async () => ({ angemeldet: null, text: "Test" }),
     beenden: async () => {},
   };
   function sitzung(id: string, einstellungen: SitzungsEinstellungen, empfaenger: EreignisEmpfaenger) {

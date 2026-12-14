@@ -6,7 +6,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { holeAlleAufgaben, holeAufgabe, merkeHinweisFuerAgent } from "../datenbank/aufgaben.ts";
 import { holeEreignisse } from "../datenbank/ereignisse.ts";
-import { aufgabenOrdner, loescheArbeitsordner, verwaisteOrdner } from "../arbeitsordner/arbeitsordner.ts";
+import { aufgabenOrdner, loescheArbeitsordner } from "../arbeitsordner/arbeitsordner.ts";
 import { abonniere, uebersichtKanal } from "./live-verteiler.ts";
 import { SimulationsLaufzeit, simulierterTitel } from "../laufzeit/simulation/simulation.ts";
 import { ChatDienst } from "./chat-dienst.ts";
@@ -130,8 +130,8 @@ test("Jede Aufgabe hat ihren eigenen Arbeitsordner unter <workspace>/aufgaben/<i
   assert.ok(fs.existsSync(sitzungsStarts[0].workspaceOrdner), "der Ordner wird angelegt");
 });
 
-test("Löschen nimmt den Arbeitsordner mit; liegengebliebene Ordner findet und löscht das Aufräumen (E-104)", async () => {
-  const { db, chat, einstellungen, status } = aufbauen();
+test("Löschen nimmt den Arbeitsordner mit, und es löscht nur Ordner von Aufgaben (E-104)", async () => {
+  const { chat, einstellungen, status } = aufbauen();
   const { id } = await chat.neueAufgabe();
   await chat.legeDateienAb(id, [{ name: "notiz.txt", daten: Buffer.from("x") }]);
   chat.nimmNachrichtAn(id, "Hallo");
@@ -151,11 +151,10 @@ test("Löschen nimmt den Arbeitsordner mit; liegengebliebene Ordner findet und l
   const bleibt = (await chat.neueAufgabe()).id;
   chat.arbeitsordner(bleibt);
 
-  const bekannt = new Set(holeAlleAufgaben(db).map((a) => a.id));
-  assert.deepEqual(verwaisteOrdner(einstellungen.workspaceOrdner, bekannt), { ids: [path.basename(alt)], bytes: 5 });
   assert.equal(loescheArbeitsordner(einstellungen.workspaceOrdner, path.basename(alt)), true);
+  assert.equal(fs.existsSync(alt), false);
   assert.equal(loescheArbeitsordner(einstellungen.workspaceOrdner, "../.."), false, "nur Aufgaben-IDs");
-  assert.deepEqual(verwaisteOrdner(einstellungen.workspaceOrdner, bekannt), { ids: [], bytes: 0 });
+  assert.equal(loescheArbeitsordner(einstellungen.workspaceOrdner, "nicht-anfassen"), false, "nur Aufgaben-IDs");
   assert.ok(fs.existsSync(fremd) && fs.existsSync(chat.arbeitsordner(bleibt)));
 });
 

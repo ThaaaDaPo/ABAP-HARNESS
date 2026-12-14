@@ -5,7 +5,7 @@
 //                       Beantwortet David sie nicht, macht der Agent ohne Antwort weiter (E-158).
 // - plan_setzen:        der Plan des Agenten als Liste zum Abhaken – rechts in der Chat-Spalte (E-160)
 // - datei_bereitstellen: eine Datei aus dem Arbeitsordner zum Download im Chat (E-159)
-// - word_erstellen, excel_erstellen: Word- bzw. Excel-Datei erzeugen und bereitstellen (E-161, office-werkzeuge.ts)
+// - word_erstellen, excel_erstellen, powerpoint_erstellen: Office-Datei erzeugen und bereitstellen (E-161, E-169, office-werkzeuge.ts)
 // Beide Laufzeiten (Copilot und Simulation) rufen dieselben Funktionen auf.
 // Sie gehören mit den Projekt-Werkzeugen zu den eingebauten Werkzeugen (E-162): Regeln je Agent wie bei
 // MCP-Tools, voreingestellt Erlauben (gemeinsam/eingebaut.ts, angewendet in gateway/eingebaute-werkzeuge.ts).
@@ -167,8 +167,8 @@ function dateiBereitstellen({ melde, arbeitsordner }: PlattformKontext): Plattfo
     beschreibung:
       "Stellt dem Nutzer eine Datei aus deinem Arbeitsverzeichnis im Chat zum Download bereit. Lege die Datei vorher " +
       "im Arbeitsverzeichnis an (z. B. Markdown, CSV, Text, Quelltext, JSON) und rufe dann dieses Werkzeug auf. " +
-      "Nur für Dateien, die der Nutzer haben möchte – nicht für Zwischenstände. Word und Excel erzeugst du mit " +
-      "word_erstellen bzw. excel_erstellen, die stellen ihre Datei selbst bereit.",
+      "Nur für Dateien, die der Nutzer haben möchte – nicht für Zwischenstände. Word, Excel und PowerPoint erzeugst du mit " +
+      "word_erstellen, excel_erstellen bzw. powerpoint_erstellen, die stellen ihre Datei selbst bereit.",
     parameter: {
       type: "object",
       properties: {

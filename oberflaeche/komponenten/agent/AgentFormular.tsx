@@ -11,8 +11,8 @@ import { istSkript, skriptServer, skriptTool } from "../../../gemeinsam/skills.t
 import type { Agent, AgentDaten, InstructionsUebersicht, McpServer, ModellInfo, ServerRegeln, SprachAgentInfo, ToolRegel, WorkflowInfo } from "../../../gemeinsam/typen.ts";
 import { startVon } from "../../../gemeinsam/workflow/pruefen.ts";
 import { ModellWahl } from "../ModellWahl.tsx";
-import { RegelWahl } from "./RegelWahl.tsx";
-import { ServerZeile, toolAn } from "./ServerZeile.tsx";
+import { RegelKopf } from "./RegelPaar.tsx";
+import { ServerRegelPaar, ServerZeile, toolAn } from "./ServerZeile.tsx";
 import { SprachFest, SprachWerkzeuge } from "./SprachAgentFest.tsx";
 import { useAgentRegeln } from "./useAgentRegeln.ts";
 import { WerkzeugKatalog, type KatalogEintrag, type KatalogTool, type Kategorie } from "./WerkzeugKatalog.tsx";
@@ -52,6 +52,7 @@ export function AgentFormular(e: Eigenschaften) {
   const setze = (teil: Partial<AgentDaten>) => setDaten((bisher) => ({ ...bisher, ...teil }));
   const regeln = useAgentRegeln(agent.id);
   const regelnVon = (schluessel: string) => regeln.regeln.find((r) => r.schluessel === schluessel) ?? null;
+  const istEingebauterServer = (schluessel: string) => e.server.some((s) => s.schluessel === schluessel && s.eingebaut);
 
   // Nur Workflows mit „Start durch Agent“ sind wählbar
   const startbar = e.workflows.filter((w) => w.definition && startVon(w.definition).durchAgent);
@@ -80,10 +81,12 @@ export function AgentFormular(e: Eigenschaften) {
   // Zugeordnet, aber nicht (mehr) vorhanden: steht trotzdem in der Leiste, damit es sich entfernen lässt
   const fehlende = (liste: string[], vorhanden: string[]) => liste.filter((x) => !vorhanden.includes(x));
 
+  // Wie auf der MCP-Seite: eingebaute Server (ADT, Outlook) und Werkzeuge oben, darunter die hinzugefügten
+  const server = [...e.server].sort((a, b) => Number(b.eingebaut) - Number(a.eingebaut));
   const katalog: KatalogEintrag[] = [
-    ...e.server.map((s) => ({
+    ...server.map((s) => ({
       kategorie: "werkzeuge" as const,
-      gruppe: "MCP-Server",
+      gruppe: s.eingebaut ? "Eingebaut" : "Hinzugefügt",
       schluessel: `mcp:${s.schluessel}`,
       name: s.name,
       beschreibung: s.tools.length === 0 ? "Tools noch nicht ausgelesen" : undefined,
@@ -94,7 +97,7 @@ export function AgentFormular(e: Eigenschaften) {
     })),
     ...fehlende(daten.mcpServer, e.server.map((s) => s.schluessel)).map((schluessel) => ({
       kategorie: "werkzeuge" as const,
-      gruppe: "MCP-Server",
+      gruppe: "Hinzugefügt",
       schluessel: `mcp:${schluessel}`,
       name: schluessel,
       zeichen: "server" as const,
@@ -266,26 +269,29 @@ export function AgentFormular(e: Eigenschaften) {
             <SprachWerkzeuge info={e.sprachInfo} darfBeauftragen={daten.beauftragt.length > 0} />
           ) : (
             <Bereich titel="Werkzeuge" anzahl={anzahlWerkzeuge} hinzufuegen={() => e.setzeLeiste("werkzeuge")} leerText="Werkzeug hinzufügen">
-              {daten.mcpServer.map((schluessel) => {
-                const s = e.server.find((x) => x.schluessel === schluessel);
-                return (
-                  <ServerZeile
-                    key={schluessel}
-                    name={s?.name ?? schluessel}
-                    fehlt={s ? undefined : "fehlt"}
-                    regeln={regelnVon(schluessel)}
-                    setzeRegel={(tool, regel) => regeln.setzeRegel(schluessel, tool, regel)}
-                    beschaeftigt={regeln.beschaeftigt}
-                  />
-                );
-              })}
+              {anzahlWerkzeuge > 0 && <RegelKopf />}
+              {[...daten.mcpServer]
+                .sort((a, b) => Number(istEingebauterServer(b)) - Number(istEingebauterServer(a)))
+                .map((schluessel) => {
+                  const s = e.server.find((x) => x.schluessel === schluessel);
+                  return (
+                    <ServerZeile
+                      key={schluessel}
+                      name={s?.name ?? schluessel}
+                      fehlt={s ? undefined : "fehlt"}
+                      regeln={regelnVon(schluessel)}
+                      setzeRegel={(tool, regel, umgebung) => regeln.setzeRegel(schluessel, tool, regel, umgebung)}
+                      beschaeftigt={regeln.beschaeftigt}
+                    />
+                  );
+                })}
               {eingebaut && eingebautAn && (
                 <ServerZeile
                   name={eingebaut.name}
                   zeichen="werkzeug"
                   titel="Hat jeder Agent. projekt_* nur in Chats eines Projekts."
                   regeln={eingebaut}
-                  setzeRegel={(tool, regel) => regeln.setzeRegel(eingebautServer, tool, regel)}
+                  setzeRegel={(tool, regel, umgebung) => regeln.setzeRegel(eingebautServer, tool, regel, umgebung)}
                   beschaeftigt={regeln.beschaeftigt}
                 />
               )}
@@ -296,11 +302,11 @@ export function AgentFormular(e: Eigenschaften) {
                   beschreibung={`${skripte.length} ${skripte.length === 1 ? "Skript" : "Skripte"} in den Skills`}
                   titel={`${skripte.join("\n")}\n\nEin Skript kann alles, was dein Windows-Benutzer kann – die Freigabe zeigt deshalb den Quelltext.`}
                   rechts={
-                    <RegelWahl
-                      wert={skriptRegel.regeln[skriptTool] ?? skriptRegel.standardRegel}
-                      aendere={(regel) => regeln.setzeRegel(skriptServer, "*", regel)}
-                      deaktiviert={regeln.beschaeftigt}
-                      ohneVerbieten
+                    <ServerRegelPaar
+                      regeln={skriptRegel}
+                      setzeRegel={(_tool, regel, umgebung) => regeln.setzeRegel(skriptServer, "*", regel, umgebung)}
+                      beschaeftigt={regeln.beschaeftigt}
+                      ohnePfeil
                     />
                   }
                 />
@@ -331,7 +337,7 @@ export function AgentFormular(e: Eigenschaften) {
           kategorie={offen}
           waehle={e.setzeLeiste}
           eintraege={katalog}
-          gruppenTitel={{ Workflows: "Nur Workflows mit „Start durch Agent“", Eingebaut: "Hat jeder Agent. projekt_* nur in Chats eines Projekts." }}
+          gruppenTitel={{ Workflows: "Nur Workflows mit „Start durch Agent“", Hinzugefügt: "MCP-Server aus mcp.json" }}
           oben={{ skills: ordnerFehler, instructions: ordnerFehler, agenten: auftraegeGrenze }}
           beschaeftigt={regeln.beschaeftigt}
           schliessen={() => e.setzeLeiste(null)}

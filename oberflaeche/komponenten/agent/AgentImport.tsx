@@ -51,12 +51,12 @@ export function AgentImport({ deaktiviert, importiert, meldeFehler }: Eigenschaf
       <input ref={eingabe} type="file" accept=".md" hidden onChange={auswahl} />
       <button
         type="button"
-        className="knopf-symbol gross"
+        className="knopf-symbol"
         onClick={() => eingabe.current?.click()}
         disabled={deaktiviert || beschaeftigt}
         title="Agent importieren (.agent.md aus Eclipse, VS Code oder dieser App)"
       >
-        <Zeichen name="hochladen" groesse={16} />
+        <Zeichen name="hochladen" groesse={14} />
       </button>
     </>
   );

@@ -127,3 +127,31 @@ test("Verbieten: abgelehnt, nichts im Postfach, und das Tool wird gar nicht erst
   const server = [{ schluessel: "jira", tools: [{ name: "ticket_lesen" }, { name: "ticket_loeschen" }] }];
   assert.deepEqual(gateway.verboteneTools(server), [{ server: "jira", tool: "ticket_loeschen" }]);
 });
+
+test("Zwei Regeln (E-168): in geplanten Aufgaben und Workflows eigene, sonst wie im Chat; aus bleibt überall aus", () => {
+  const { db } = aufbauen();
+  const hintergrund = new ToolGateway({ db, agentId: "standard", aufgabeId: "a1", melde: () => {}, umgebung: "hintergrund" });
+  const chat = new ToolGateway({ db, agentId: "standard", aufgabeId: "a1", melde: () => {} });
+  const lesen = { server: "jira", tool: "ticket_lesen" };
+  const loeschen = { server: "jira", tool: "ticket_loeschen" };
+
+  // Nichts für den Hintergrund eingestellt: wie im Chat
+  setzeRegel("standard", "jira", standardTool, "erlauben");
+  setzeRegel("standard", "jira", "ticket_loeschen", "melden");
+  assert.equal(hintergrund.regel(lesen), "erlauben");
+  assert.equal(hintergrund.regel(loeschen), "melden");
+
+  // Standardregel des Hintergrunds geht vor den Regeln des Chats, eigene Regel des Tools vor beidem
+  setzeRegel("standard", "jira", standardTool, "freigabe", "hintergrund");
+  assert.equal(hintergrund.regel(lesen), "freigabe");
+  assert.equal(hintergrund.regel(loeschen), "freigabe");
+  setzeRegel("standard", "jira", "ticket_lesen", "erlauben", "hintergrund");
+  assert.equal(hintergrund.regel(lesen), "erlauben");
+  // Der Chat bleibt, wie er war
+  assert.equal(chat.regel(lesen), "erlauben");
+  assert.equal(chat.regel(loeschen), "melden");
+
+  // Im Chat ausgeschaltet = überall aus
+  setzeRegel("standard", "jira", "ticket_lesen", "verbieten");
+  assert.equal(hintergrund.regel(lesen), "verbieten");
+});

@@ -205,3 +205,12 @@ test("Markdown-Modus: geprüft wie das Formular", () => {
   // Ohne name: heißt der Agent wie die Datei
   assert.equal(pruefeText("a", "---\ntools: ['jira/*', 'edit']\n---\nx").name, "a");
 });
+
+test("Regeln für geplante Aufgaben und Workflows stehen unter regeln-hintergrund: und überstehen Lesen und Schreiben", () => {
+  const regeln = { "jira/*": "erlauben", "hintergrund:jira/*": "freigabe", "hintergrund:jira/ticket_lesen": "erlauben" } as const;
+  const text = schreibeAgent(null, daten, { ...regeln }, toolsVon);
+  assert.match(text, /^regeln:\n {2}jira\/\*: erlauben\nregeln-hintergrund:\n {2}jira\/\*: freigabe\n {2}jira\/ticket_lesen: erlauben$/m);
+  assert.deepEqual(leseAgent(text, "a", []).regeln, regeln);
+  // Nur Regeln für den Hintergrund: Die Datei kommt trotzdem aus dieser App
+  assert.equal(leseAgent("---\nregeln-hintergrund:\n  jira/*: melden\n---\nx", "a", []).mitRegeln, true);
+});

@@ -1,7 +1,9 @@
 // Welche Tools der Agent in den Läufen dieser Aufgabe bekommt. Abgewählte Tools gelten im Lauf wie „verbieten“:
 // nicht angeboten und abgelehnt – z. B. damit ein Mail-Agent hier nur liest. Für die übrigen gelten seine Regeln
-// (Freigabe usw.) unverändert. Gezeigt werden die MCP-Server des Agenten mit ihren Tools und seiner Regel je Tool.
+// (Freigabe usw.) unverändert. Gezeigt werden die MCP-Server des Agenten mit ihren Tools und seiner Regel je Tool –
+// der für geplante Aufgaben und Workflows (E-168).
 import { useEffect, useState } from "react";
+import { geltendeRegel } from "../../../gemeinsam/regeln.ts";
 import { skriptServer } from "../../../gemeinsam/skills.ts";
 import type { Agent, ServerRegeln } from "../../../gemeinsam/typen.ts";
 import * as api from "../../api.ts";
@@ -31,7 +33,7 @@ export function ToolSperre({ agent, gesperrt, setze }: Eigenschaften) {
   }, [agent]);
 
   const schluessel = (s: ServerRegeln, tool: string) => `${s.schluessel}/${tool}`;
-  const regelVon = (s: ServerRegeln, tool: string) => s.regeln[tool] ?? s.standardRegel;
+  const regelVon = (s: ServerRegeln, tool: string) => geltendeRegel(s, tool, "hintergrund");
 
   function schalte(eintrag: string, erlaubt: boolean) {
     setze(erlaubt ? gesperrt.filter((g) => g !== eintrag) : [...gesperrt, eintrag]);
@@ -48,15 +50,11 @@ export function ToolSperre({ agent, gesperrt, setze }: Eigenschaften) {
 
   return (
     <details className="feld geplant-tools" open={offen}>
-      <summary className="feld-titel">
-        Tools in dieser Aufgabe {anzahlGesperrt > 0 ? <span className="status-marke wartet">{anzahlGesperrt} gesperrt</span> : <span className="leise-text">– alle des Agenten</span>}
+      <summary className="feld-titel" title="Abgewählte Tools bekommt der Agent in den Läufen dieser Aufgabe nicht – z. B. damit ein Mail-Agent hier nur liest. Für die übrigen gelten seine Regeln.">
+        Tools {anzahlGesperrt > 0 ? <span className="status-marke wartet">{anzahlGesperrt} gesperrt</span> : <span className="leise-text">alle des Agenten</span>}
       </summary>
-      <p className="hinweis">
-        Abgewählte Tools bekommt der Agent in den Läufen dieser Aufgabe nicht – z. B. damit ein Mail-Agent hier nur liest. Für die übrigen gelten seine Regeln
-        wie auf der Agenten-Seite.
-      </p>
       {fehler && <div className="fehler-klein">{fehler}</div>}
-      {server && server.length === 0 && <p className="leer">Der Agent benutzt keinen MCP-Server.</p>}
+      {server && server.length === 0 && <p className="leise-text">Keine Werkzeuge</p>}
       {server?.map((s) => (
         <div key={s.schluessel} className="geplant-tools-server">
           <div className="geplant-tools-kopf">
@@ -73,7 +71,11 @@ export function ToolSperre({ agent, gesperrt, setze }: Eigenschaften) {
               </>
             )}
           </div>
-          {s.tools.length === 0 && <p className="leer">Noch keine Tools ausgelesen – sperren geht, sobald der Server einmal gelaufen ist.</p>}
+          {s.tools.length === 0 && (
+            <p className="leise-text" title="Sperren geht, sobald der Server einmal gelaufen ist">
+              Noch keine Tools ausgelesen
+            </p>
+          )}
           {s.tools.map((t) => {
             const eintrag = schluessel(s, t.name);
             const regel = regelVon(s, t.name);

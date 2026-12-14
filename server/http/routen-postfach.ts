@@ -1,5 +1,6 @@
 // HTTP-Schnittstelle für Vorschläge und Rückfragen. Die Aktionen gelten für Einträge aus Chats wie aus
-// Workflows; die Liste unter GET / (Postfach-Seite) enthält nur die aus Workflows (E-52).
+// Workflows; die Liste unter GET / (Postfach-Seite) enthält nur die aus Workflows und geplanten Aufgaben (E-52),
+// jeweils mit ihrem Kontext (server/postfach/kontext.ts).
 // Jede Aktion liefert diese Liste zurück; der Chat lädt seine Einträge selbst neu.
 import { Router, type Response } from "express";
 import { Fehler } from "../fehler.ts";
@@ -19,6 +20,12 @@ export function routenPostfach(dienst: PostfachDienst): Router {
   // Für den Zähler in der Navigation
   router.get("/anzahl-offen", (_anfrage, antwort) => {
     antwort.json({ anzahl: dienst.anzahlOffen() });
+  });
+
+  // „Alle gelesen“ bei den Meldungen
+  router.post("/meldungen/gelesen", (_anfrage, antwort) => {
+    dienst.alleMeldungenGelesen();
+    liste(antwort);
   });
 
   // Freigeben führt den Aufruf aus und kann daher etwas dauern (z. B. SAP-Cookie holen).

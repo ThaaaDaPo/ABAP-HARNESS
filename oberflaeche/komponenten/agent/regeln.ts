@@ -8,6 +8,14 @@ export const regelTexte: Record<ToolRegel, string> = {
   verbieten: "Verbieten",
 };
 
+/** Kurz – für „Standard (…)“, damit es in die schmale Auswahl passt */
+export const regelKurz: Record<ToolRegel, string> = {
+  erlauben: "Erlauben",
+  melden: "Melden",
+  freigabe: "Freigabe",
+  verbieten: "Verbieten",
+};
+
 export const regelErklaerung: Record<ToolRegel, string> = {
   erlauben: "wird ausgeführt",
   melden: "wird ausgeführt und gemeldet",

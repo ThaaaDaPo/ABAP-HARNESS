@@ -1,16 +1,17 @@
-// Eine geplante Aufgabe: zurück zur Liste, Kopf mit Knöpfen, Zeitplan, Agent, gesperrte Tools und Prompt,
-// darunter alle Läufe, neueste oben. Was hier angezeigt wird, gilt als gesehen: Beendete Läufe verlieren ihren
-// „neu“-Vermerk in der Liste. Auf dieser Seite bleiben sie markiert, bis du sie verlässt.
+// Eine geplante Aufgabe: Kopf mit Zurück, „Ausführen“, Bearbeiten und „⋯“ (Pausieren, Löschen), darunter eine
+// leise Zeile mit Zeitplan, nächstem Lauf, Agent, Projekt und gesperrten Tools, der Prompt als Zitat und alle Läufe,
+// neueste oben. Was hier angezeigt wird, gilt als gesehen: Beendete Läufe verlieren ihren „neu“-Vermerk in der
+// Liste. Auf dieser Seite bleiben sie markiert, bis du sie verlässt.
 import { useCallback, useEffect, useState } from "react";
 import type { GeplanteAufgabe, GeplanterLauf } from "../../../gemeinsam/geplant.ts";
 import type { Projekt } from "../../../gemeinsam/projekt.ts";
 import * as api from "../../api.ts";
 import { useGebuendelt } from "../../live/useGebuendelt.ts";
 import { useUebersicht } from "../../live/useUebersicht.ts";
-import { Markdown } from "../Markdown.tsx";
+import { MehrMenue } from "../MehrMenue.tsx";
 import { Zeichen } from "../Zeichen.tsx";
 import { LaufKarte } from "./LaufKarte.tsx";
-import { standKlasse, standText, toolName, zeitplanText, zeitText } from "./texte.ts";
+import { toolName, zeitplanText, zeitText } from "./texte.ts";
 
 /** So viele Läufe zeigt die Liste zuerst; „Ältere zeigen“ holt jeweils so viele dazu */
 const schritt = 30;
@@ -25,15 +26,15 @@ interface Eigenschaften {
   geaendert: () => void;
   geloescht: () => void;
   oeffne: (laufId: string) => void;
-  zeigePostfach: () => void;
   zeigeProjekt: (id: string) => void;
 }
 
-export function AufgabeUebersicht({ aufgabe: g, agentName, modellName, projekt, zurueck, bearbeiten, geaendert, geloescht, oeffne, zeigePostfach, zeigeProjekt }: Eigenschaften) {
+export function AufgabeUebersicht({ aufgabe: g, agentName, modellName, projekt, zurueck, bearbeiten, geaendert, geloescht, oeffne, zeigeProjekt }: Eigenschaften) {
   const [laeufe, setLaeufe] = useState<GeplanterLauf[]>([]);
   const [anzahl, setAnzahl] = useState(schritt);
   const [fehler, setFehler] = useState<string | null>(null);
   const [beschaeftigt, setBeschaeftigt] = useState(false);
+  const [promptGanz, setPromptGanz] = useState(false);
   /** Läufe, die beim Ansehen neu waren – sie bleiben hier markiert, auch wenn der Server sie schon als gesehen führt */
   const [neuBeimAnsehen, setNeuBeimAnsehen] = useState<Set<string>>(new Set());
 
@@ -86,97 +87,95 @@ export function AufgabeUebersicht({ aufgabe: g, agentName, modellName, projekt, 
 
   return (
     <section className="geplant-mitte">
-      <button className="knopf-klein geplant-zurueck" onClick={zurueck}>
-        <Zeichen name="pfeilLinks" groesse={12} /> Alle geplanten Aufgaben
-      </button>
-      <div className="server-kopf">
+      <header className="geplant-kopf">
+        <button className="knopf-symbol gross" onClick={zurueck} title="Alle geplanten Aufgaben" aria-label="Zurück">
+          <Zeichen name="pfeilLinks" groesse={16} />
+        </button>
         <h2>{g.name}</h2>
-        <div className="knopfreihe">
-          <button
-            className="knopf haupt"
-            disabled={beschaeftigt || laeuftNoch}
-            title={laeuftNoch ? "Der letzte Lauf arbeitet noch oder wartet auf dich" : "Jetzt einen Lauf starten – auch wenn die Aufgabe pausiert ist"}
-            onClick={() => void tue(() => api.fuehreGeplanteAus(g.id))}
-          >
-            <Zeichen name="start" groesse={12} /> Jetzt ausführen
-          </button>
-          <button className="knopf" onClick={bearbeiten} disabled={beschaeftigt}>
-            Bearbeiten
-          </button>
-          <button className="knopf" onClick={() => void tue(() => api.setzeGeplanteAktiv(g.id, !g.aktiv))} disabled={beschaeftigt}>
-            {g.aktiv ? "Pausieren" : "Aktivieren"}
-          </button>
-          <button className="knopf" onClick={() => void loesche()} disabled={beschaeftigt}>
-            Löschen
-          </button>
-        </div>
-      </div>
+        {!g.aktiv && (
+          <span className="marke" title="Startet nicht nach Zeitplan – „Ausführen“ geht trotzdem">
+            pausiert
+          </span>
+        )}
+        <button
+          className="knopf klein haupt"
+          disabled={beschaeftigt || laeuftNoch}
+          title={laeuftNoch ? "Der letzte Lauf arbeitet noch oder wartet auf dich" : "Jetzt einen Lauf starten"}
+          onClick={() => void tue(() => api.fuehreGeplanteAus(g.id))}
+        >
+          <Zeichen name="start" groesse={11} /> Ausführen
+        </button>
+        <button className="knopf-symbol gross" onClick={bearbeiten} disabled={beschaeftigt} title="Bearbeiten">
+          <Zeichen name="stift" groesse={15} />
+        </button>
+        <MehrMenue
+          eintraege={[
+            g.aktiv
+              ? { titel: "Pausieren", zeichen: "pause", aktion: () => void tue(() => api.setzeGeplanteAktiv(g.id, false)), deaktiviert: beschaeftigt }
+              : { titel: "Fortsetzen", zeichen: "start", aktion: () => void tue(() => api.setzeGeplanteAktiv(g.id, true)), deaktiviert: beschaeftigt },
+            { titel: "Löschen", zeichen: "papierkorb", aktion: () => void loesche(), gefaehrlich: true, deaktiviert: beschaeftigt },
+          ]}
+        />
+      </header>
       {fehler && <div className="fehlerleiste">{fehler}</div>}
       {g.hinweis && <div className="warnleiste-klein">{g.hinweis}</div>}
 
-      <dl className="geplant-angaben">
-        <dt>Zeitplan</dt>
-        <dd>
+      <div className="geplant-meta">
+        <span title="Zeitplan">
+          <Zeichen name="uhr" groesse={13} />
           {zeitplanText(g.zeitplan)}
-          {!g.aktiv && <span className="status-marke">pausiert</span>}
-        </dd>
-        <dt>Nächster Lauf</dt>
-        <dd>{g.naechsteAusfuehrung ? zeitText(g.naechsteAusfuehrung) : "–"}</dd>
-        <dt>Agent</dt>
-        <dd>
+        </span>
+        {g.aktiv && g.naechsteAusfuehrung && <span title="Nächster Lauf">als Nächstes {zeitText(g.naechsteAusfuehrung)}</span>}
+        <span title="Agent · Modell">
+          <Zeichen name="agent" groesse={13} />
           {agentName} · {modellName}
-        </dd>
+        </span>
+        {g.projektId &&
+          (projekt ? (
+            <button className="geplant-meta-link" onClick={() => zeigeProjekt(projekt.id)} title="Projekt öffnen">
+              <Zeichen name="ordner" groesse={13} />
+              {projekt.name}
+            </button>
+          ) : (
+            <span className="geplant-meta-fehlt" title="Das Projekt gibt es nicht mehr – Läufe arbeiten ohne Projekt">
+              <Zeichen name="ordner" groesse={13} />
+              Projekt fehlt
+            </span>
+          ))}
         {g.gesperrteTools.length > 0 && (
-          <>
-            <dt>Gesperrte Tools</dt>
-            <dd title="Diese Tools bekommt der Agent in den Läufen dieser Aufgabe nicht">{g.gesperrteTools.map(toolName).join(", ")}</dd>
-          </>
+          <span title={`Bekommt der Agent in den Läufen nicht: ${g.gesperrteTools.map(toolName).join(", ")}`}>
+            <Zeichen name="schild" groesse={13} />
+            {g.gesperrteTools.length} {g.gesperrteTools.length === 1 ? "Tool" : "Tools"} gesperrt
+          </span>
         )}
-        {g.projektId && (
-          <>
-            <dt>Projekt</dt>
-            <dd>
-              {projekt ? (
-                <button className="karten-chat" onClick={() => zeigeProjekt(projekt.id)}>
-                  {projekt.name}
-                </button>
-              ) : (
-                "gibt es nicht mehr – Läufe arbeiten ohne Projekt"
-              )}
-            </dd>
-          </>
-        )}
-        {g.letzterLauf && (
-          <>
-            <dt>Letzter Lauf</dt>
-            <dd>
-              {zeitText(g.letzterLauf.gestartetAm)} <span className={`lauf-status ${standKlasse[g.letzterLauf.stand]}`}>{standText[g.letzterLauf.stand]}</span>
-            </dd>
-          </>
-        )}
-      </dl>
+      </div>
 
-      <details className="geplant-prompt">
-        <summary>Prompt</summary>
-        <div className="antwort">
-          <Markdown text={g.prompt} />
-        </div>
-      </details>
+      <p
+        className={promptGanz ? "geplant-prompt ganz" : "geplant-prompt"}
+        onClick={() => setPromptGanz(!promptGanz)}
+        title={promptGanz ? "Prompt" : "Prompt – klicken für den ganzen Text"}
+      >
+        {g.prompt}
+      </p>
 
-      <h3>Läufe {g.anzahlLaeufe > 0 && <span className="leise-text">({g.anzahlLaeufe})</span>}</h3>
-      {laeufe.length === 0 && <p className="leer">Noch keine Läufe. „Jetzt ausführen“ startet einen sofort.</p>}
-      {laeufe.map((lauf) => (
-        <LaufKarte
-          key={lauf.aufgabeId}
-          lauf={lauf}
-          neu={neuBeimAnsehen.has(lauf.aufgabeId)}
-          oeffnen={() => oeffne(lauf.aufgabeId)}
-          loeschen={() => void loescheLauf(lauf)}
-          zumPostfach={zeigePostfach}
-        />
-      ))}
+      <div className="geplant-abschnitt">
+        Läufe {g.anzahlLaeufe > 0 && <span className="pf-leise">{g.anzahlLaeufe}</span>}
+      </div>
+      {laeufe.length === 0 && <p className="leise-text">Noch keine Läufe.</p>}
+      <div className="pf-liste">
+        {laeufe.map((lauf, i) => (
+          <LaufKarte
+            key={lauf.aufgabeId}
+            lauf={lauf}
+            neu={neuBeimAnsehen.has(lauf.aufgabeId)}
+            anfangsOffen={i === 0}
+            oeffnen={() => oeffne(lauf.aufgabeId)}
+            loeschen={() => void loescheLauf(lauf)}
+          />
+        ))}
+      </div>
       {laeufe.length === anzahl && g.anzahlLaeufe > anzahl && (
-        <button className="knopf" onClick={() => setAnzahl(anzahl + schritt)}>
+        <button className="knopf klein leise geplant-aeltere" onClick={() => setAnzahl(anzahl + schritt)}>
           Ältere zeigen ({g.anzahlLaeufe - anzahl})
         </button>
       )}

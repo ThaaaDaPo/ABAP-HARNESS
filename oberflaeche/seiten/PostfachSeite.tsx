@@ -1,20 +1,38 @@
-// Postfach-Seite: Freigaben, Rückfragen und Meldungen aus Workflows und geplanten Aufgaben, die ohne
-// David laufen (E-52), offene zuerst. Freigaben aus Chats erledigt David im Chat – ebenso die von Workflows, die ein Agent
-// im Chat gestartet hat (E-68). Oben filtern nach Stand und Art und suchen (Nummer, Tool, Lauf,
-// Argumente, Ergebnis, Antwort) – alles in der Oberfläche, die Liste ist ohnehin geladen.
+// Postfach-Seite: alles, was ohne David läuft (Workflows und geplante Aufgaben, E-52), in vier Reitern –
+//   Offen      Freigaben und Rückfragen, auf die ein Agent wartet
+//   Meldungen  ausgeführte Aufrufe mit der Regel „melden“; ungelesene hervorgehoben
+//   Fertig     beendete Läufe geplanter Aufgaben mit ihrem Ergebnis; ungesehene hervorgehoben
+//   Erledigt   entschiedene Freigaben und Rückfragen
+// Jeder Eintrag zeigt, woher er kommt (geplante Aufgabe oder Workflow) und welcher Agent warum handelt.
+// Freigaben aus Chats erledigt David im Chat (E-52, E-68). Gefiltert und gesucht wird in der Oberfläche.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { PostfachArt, PostfachEintrag } from "../../gemeinsam/typen.ts";
+import type { FertigerLauf } from "../../gemeinsam/geplant.ts";
+import type { PostfachEintrag } from "../../gemeinsam/typen.ts";
 import * as api from "../api.ts";
-import { PostfachKarte } from "../komponenten/PostfachKarte.tsx";
+import { EintragKarte } from "../komponenten/postfach/EintragKarte.tsx";
+import { FertigKarte } from "../komponenten/postfach/FertigKarte.tsx";
+import { frageVon, istOffen } from "../komponenten/postfach/texte.ts";
+import { Zeichen, type ZeichenName } from "../komponenten/Zeichen.tsx";
+import { useGebuendelt } from "../live/useGebuendelt.ts";
 import { useUebersicht } from "../live/useUebersicht.ts";
 
-type Stand = "offen" | "erledigt" | "alle";
+type Reiter = "offen" | "meldungen" | "fertig" | "erledigt";
+type Quelle = "alle" | "geplant" | "workflow";
 
-const istOffen = (e: PostfachEintrag) => e.status === "offen" || e.status === "fehlgeschlagen";
+const reiterNamen: Record<Reiter, string> = { offen: "Offen", meldungen: "Meldungen", fertig: "Fertig", erledigt: "Erledigt" };
+const leerZeichen: Record<Reiter, ZeichenName> = { offen: "haken", meldungen: "info", fertig: "uhr", erledigt: "postfach" };
+const leerText: Record<Reiter, string> = { offen: "Nichts offen", meldungen: "Keine Meldungen", fertig: "Noch nichts fertig", erledigt: "Nichts erledigt" };
+
+function gehoertZu(e: PostfachEintrag, reiter: Reiter): boolean {
+  if (reiter === "meldungen") return e.art === "meldung";
+  if (e.art === "meldung") return false;
+  return reiter === "offen" ? istOffen(e) : reiter === "erledigt" && !istOffen(e);
+}
 
 /** Alles, wonach gesucht werden kann, klein geschrieben in einem Text */
 function suchText(e: PostfachEintrag): string {
-  return [`#${e.nr}`, e.server, e.tool, `${e.server}-${e.tool}`, e.aufgabeTitel, JSON.stringify(e.argumente), e.ergebnis ?? "", e.antwort ?? ""]
+  const k = e.kontext;
+  return [`#${e.nr}`, e.server, e.tool, e.aufgabeTitel, frageVon(e), JSON.stringify(e.argumente), e.ergebnis, e.antwort, k?.quelle.name, k?.agent, k?.anlass]
     .join("\n")
     .toLowerCase();
 }
@@ -27,18 +45,24 @@ interface Eigenschaften {
 }
 
 export function PostfachSeite({ zeigeChat, zeigeLauf, zeigeGeplant }: Eigenschaften) {
-  const [eintraege, setEintraege] = useState<PostfachEintrag[]>([]);
+  const [eintraege, setEintraege] = useState<PostfachEintrag[] | null>(null);
+  const [fertige, setFertige] = useState<FertigerLauf[]>([]);
   const [beschaeftigt, setBeschaeftigt] = useState<number | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
-  const [stand, setStand] = useState<Stand>("offen");
-  const [art, setArt] = useState<PostfachArt | "alle">("alle");
+  const [reiter, setReiter] = useState<Reiter | null>(null);
+  const [quelle, setQuelle] = useState<Quelle>("alle");
   const [suche, setSuche] = useState("");
 
   const lade = useCallback(() => {
     api.holePostfach().then(setEintraege).catch((e) => setFehler(e.message));
   }, []);
+  const ladeFertige = useCallback(() => {
+    api.holeFertigeLaeufe().then(setFertige).catch((e) => setFehler(e.message));
+  }, []);
   useEffect(lade, [lade]);
+  useEffect(ladeFertige, [ladeFertige]);
   useUebersicht("postfach", lade);
+  useUebersicht("geplant", useGebuendelt(ladeFertige, 500));
 
   /** Führt eine Aktion aus; der Server antwortet mit der aktuellen Liste. */
   async function handle(nr: number, aktion: () => Promise<PostfachEintrag[]>) {
@@ -53,63 +77,131 @@ export function PostfachSeite({ zeigeChat, zeigeLauf, zeigeGeplant }: Eigenschaf
     }
   }
 
-  const anzahlOffen = eintraege.filter(istOffen).length;
-  const sichtbar = useMemo(() => {
-    const woerter = suche.toLowerCase().split(/\s+/).filter(Boolean);
-    return eintraege.filter((e) => {
-      if (stand === "offen" && !istOffen(e)) return false;
-      if (stand === "erledigt" && istOffen(e)) return false;
-      if (art !== "alle" && e.art !== art) return false;
-      const text = woerter.length > 0 ? suchText(e) : "";
-      return woerter.every((w) => text.includes(w));
-    });
-  }, [eintraege, stand, art, suche]);
+  async function laufGelesen(aufgabeId?: string) {
+    // Sofort sichtbar, der Server bestätigt mit dem nächsten Laden
+    setFertige((vorher) => vorher.map((l) => (!aufgabeId || l.aufgabeId === aufgabeId ? { ...l, neu: false } : l)));
+    await api.markiereLaufGesehen(aufgabeId).catch((e: Error) => setFehler(e.message));
+  }
+
+  const liste = eintraege ?? [];
+  const anzahl: Record<Reiter, number> = {
+    offen: liste.filter((e) => e.art !== "meldung" && istOffen(e)).length,
+    meldungen: liste.filter((e) => e.art === "meldung" && istOffen(e)).length,
+    fertig: fertige.filter((l) => l.neu).length,
+    erledigt: 0,
+  };
+
+  // Ohne Wahl: der erste Reiter, in dem etwas zu tun ist
+  const aktiv: Reiter = reiter ?? (["offen", "meldungen", "fertig"] as Reiter[]).find((r) => anzahl[r] > 0) ?? "offen";
+
+  const woerter = suche.toLowerCase().split(/\s+/).filter(Boolean);
+  const sichtbar = useMemo(
+    () =>
+      liste.filter((e) => {
+        if (!gehoertZu(e, aktiv)) return false;
+        if (quelle === "geplant" && e.geplantId === null) return false;
+        if (quelle === "workflow" && e.workflowLauf === null) return false;
+        const text = woerter.length > 0 ? suchText(e) : "";
+        return woerter.every((w) => text.includes(w));
+      }),
+    [liste, aktiv, quelle, woerter.join(" ")],
+  );
+  const sichtbareFertige = fertige.filter((l) => {
+    const text = woerter.length > 0 ? [l.name, l.agent, l.ergebnis, l.meldung].join("\n").toLowerCase() : "";
+    return woerter.every((w) => text.includes(w));
+  });
+
+  function oeffne(e: PostfachEintrag) {
+    if (e.workflowLauf !== null) zeigeLauf(e.workflowLauf);
+    else if (e.geplantId !== null) zeigeGeplant(e.geplantId, e.aufgabeId);
+    else zeigeChat(e.aufgabeId);
+  }
+
+  const leer = aktiv === "fertig" ? sichtbareFertige.length === 0 : sichtbar.length === 0;
+  const allesGelesen =
+    aktiv === "meldungen" && anzahl.meldungen > 0
+      ? () => handle(-1, api.alleMeldungenGelesen)
+      : aktiv === "fertig" && anzahl.fertig > 0
+        ? () => laufGelesen()
+        : null;
 
   return (
     <div className="detail postfach-seite">
-      <h2>Postfach</h2>
-      <p className="hinweis">
-        {anzahlOffen === 0 ? "Nichts offen." : `${anzahlOffen} offen.`} Freigaben, Rückfragen und Meldungen aus Workflows und geplanten Aufgaben.
-        Was in einem Chat entsteht, erledigst du direkt im Chat.
-      </p>
+      <div className="pf-seitenkopf">
+        <h2>Postfach</h2>
+        <label className="pf-suche">
+          <Zeichen name="suche" groesse={14} />
+          <input type="search" value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Suchen" />
+        </label>
+      </div>
+
+      <div className="pf-leiste">
+        <nav className="pf-reiter">
+          {(Object.keys(reiterNamen) as Reiter[]).map((r) => (
+            <button key={r} className={r === aktiv ? "aktiv" : ""} onClick={() => setReiter(r)}>
+              {reiterNamen[r]}
+              {anzahl[r] > 0 && <span className={`pf-zahl ${r}`}>{anzahl[r]}</span>}
+            </button>
+          ))}
+        </nav>
+        <span className="leiste-luecke" />
+        {allesGelesen && (
+          <button className="knopf klein leise" onClick={allesGelesen} disabled={beschaeftigt !== null}>
+            <Zeichen name="haken" groesse={13} /> Alle gelesen
+          </button>
+        )}
+        {aktiv !== "fertig" && (
+          <div className="modus-umschalter" role="group" aria-label="Quelle">
+            <button className={quelle === "alle" ? "aktiv" : ""} onClick={() => setQuelle("alle")}>
+              Alle
+            </button>
+            <button className={quelle === "geplant" ? "aktiv" : ""} onClick={() => setQuelle("geplant")} title="Geplante Aufgaben">
+              <Zeichen name="uhr" groesse={13} />
+            </button>
+            <button className={quelle === "workflow" ? "aktiv" : ""} onClick={() => setQuelle("workflow")} title="Workflows">
+              <Zeichen name="workflow" groesse={13} />
+            </button>
+          </div>
+        )}
+      </div>
+
       {fehler && <div className="fehlerleiste">{fehler}</div>}
-      {eintraege.length > 0 && (
-        <div className="filterleiste">
-          <select value={stand} onChange={(e) => setStand(e.target.value as Stand)} aria-label="Stand">
-            <option value="offen">Offen ({anzahlOffen})</option>
-            <option value="erledigt">Erledigt</option>
-            <option value="alle">Alle ({eintraege.length})</option>
-          </select>
-          <select value={art} onChange={(e) => setArt(e.target.value as PostfachArt | "alle")} aria-label="Art">
-            <option value="alle">Alle Arten</option>
-            <option value="freigabe">Freigaben</option>
-            <option value="rueckfrage">Rückfragen</option>
-            <option value="meldung">Meldungen</option>
-          </select>
-          <input type="search" value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Suchen: Nummer, Tool, Workflow, Ticket, Text …" />
+
+      {eintraege !== null && leer && (
+        <div className="pf-leer">
+          <Zeichen name={woerter.length > 0 ? "suche" : leerZeichen[aktiv]} groesse={22} />
+          <span>{woerter.length > 0 ? "Nichts gefunden" : leerText[aktiv]}</span>
         </div>
       )}
-      {eintraege.length === 0 && <p className="leer">Noch keine Einträge.</p>}
-      {eintraege.length > 0 && sichtbar.length === 0 && <p className="leer">Nichts gefunden.</p>}
 
-      {sichtbar.map((eintrag) => (
-        <PostfachKarte
-          key={eintrag.nr}
-          eintrag={eintrag}
-          beschaeftigt={beschaeftigt === eintrag.nr}
-          aktionen={{
-            freigeben: () => handle(eintrag.nr, () => api.freigeben(eintrag.nr)),
-            verwerfen: () => handle(eintrag.nr, () => api.verwerfen(eintrag.nr)),
-            zurKenntnis: () => handle(eintrag.nr, () => api.zurKenntnis(eintrag.nr)),
-            antworten: (text) => handle(eintrag.nr, () => api.antworten(eintrag.nr, text)),
-            ...(eintrag.workflowLauf !== null
-              ? { zeigeLauf: () => zeigeLauf(eintrag.workflowLauf!) }
-              : eintrag.geplantId !== null
-                ? { zeigeChat: () => zeigeGeplant(eintrag.geplantId!, eintrag.aufgabeId) }
-                : { zeigeChat: () => zeigeChat(eintrag.aufgabeId) }),
-          }}
-        />
-      ))}
+      <div className="pf-liste">
+        {aktiv === "fertig"
+          ? sichtbareFertige.map((lauf) => (
+              <FertigKarte
+                key={lauf.aufgabeId}
+                lauf={lauf}
+                gelesen={() => laufGelesen(lauf.aufgabeId)}
+                oeffnen={() => {
+                  if (lauf.neu) laufGelesen(lauf.aufgabeId);
+                  zeigeGeplant(lauf.geplantId, lauf.aufgabeId);
+                }}
+              />
+            ))
+          : sichtbar.map((eintrag) => (
+              <EintragKarte
+                key={eintrag.nr}
+                eintrag={eintrag}
+                beschaeftigt={beschaeftigt === eintrag.nr}
+                aktionen={{
+                  freigeben: () => handle(eintrag.nr, () => api.freigeben(eintrag.nr)),
+                  verwerfen: () => handle(eintrag.nr, () => api.verwerfen(eintrag.nr)),
+                  zurKenntnis: () => handle(eintrag.nr, () => api.zurKenntnis(eintrag.nr)),
+                  antworten: (text) => handle(eintrag.nr, () => api.antworten(eintrag.nr, text)),
+                  oeffnen: () => oeffne(eintrag),
+                }}
+              />
+            ))}
+      </div>
     </div>
   );
 }

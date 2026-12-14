@@ -63,8 +63,8 @@ export function ladeEinstellungen(): Einstellungen {
   einstellungen.workflowOrdner = path.resolve(projektOrdner, einstellungen.workflowOrdner);
   fs.mkdirSync(einstellungen.workspaceOrdner, { recursive: true });
   fs.mkdirSync(einstellungen.datenOrdner, { recursive: true });
-  // Einen eingetragenen Instructions-Ordner nicht anlegen: Fehlt er, ist meist der Pfad falsch, und
-  // die Einrichtungsseite zeigt das an. Nur der Standardordner unter daten/ entsteht von selbst.
+  // Einen eingetragenen Instructions-Ordner nicht anlegen: Fehlt er, ist meist der Pfad falsch – ein
+  // angelegter leerer Ordner würde das verdecken. Nur der Standardordner unter daten/ entsteht von selbst.
   if (einstellungen.instructionsOrdner === path.resolve(projektOrdner, standard.instructionsOrdner)) {
     fs.mkdirSync(einstellungen.instructionsOrdner, { recursive: true });
   }

@@ -21,10 +21,9 @@ interface Eigenschaften {
   projekte: Projekt[];
   zeigeProjekt: (id: string) => void;
   zeigeLauf: (nr: number) => void;
-  zeigePostfach: () => void;
 }
 
-export function GeplantSeite({ geplantId, laufId, waehle, projekte, zeigeProjekt, zeigeLauf, zeigePostfach }: Eigenschaften) {
+export function GeplantSeite({ geplantId, laufId, waehle, projekte, zeigeProjekt, zeigeLauf }: Eigenschaften) {
   const [liste, setListe] = useState<GeplanteAufgabe[]>([]);
   const [geladen, setGeladen] = useState(false);
   const [agenten, setAgenten] = useState<Agent[]>([]);
@@ -75,7 +74,6 @@ export function GeplantSeite({ geplantId, laufId, waehle, projekte, zeigeProjekt
         projekte={projekte}
         zeigeProjekt={zeigeProjekt}
         zeigeLauf={zeigeLauf}
-        zeigePostfach={zeigePostfach}
       />
     );
   } else if (formular) {
@@ -112,7 +110,6 @@ export function GeplantSeite({ geplantId, laufId, waehle, projekte, zeigeProjekt
           zeige(null);
         }}
         oeffne={(id) => waehle(gewaehlt.id, id)}
-        zeigePostfach={zeigePostfach}
         zeigeProjekt={zeigeProjekt}
       />
     );

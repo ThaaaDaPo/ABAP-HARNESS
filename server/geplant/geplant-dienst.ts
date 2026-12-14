@@ -12,7 +12,7 @@
 // - Einzelne Tools des Agenten lassen sich je Aufgabe wegnehmen (z. B. Mails nur lesen): Das Tool-Gateway
 //   behandelt sie im Lauf wie „verbieten“, der Agent bekommt sie gar nicht erst angeboten.
 // - Beendete Läufe sind „neu“, bis David die Aufgabe ansieht – die Seite zeigt sie als Zähler.
-import type { GeplantAusloeser, GeplanteAufgabe, GeplanteAufgabeDaten, GeplanterLauf, GeplanterZeitplan } from "../../gemeinsam/geplant.ts";
+import type { FertigerLauf, GeplantAusloeser, GeplanteAufgabe, GeplanteAufgabeDaten, GeplanterLauf, GeplanterZeitplan } from "../../gemeinsam/geplant.ts";
 import { geplantHinweis } from "../../gemeinsam/geplant.ts";
 import type { AufgabenStatus, ModellWahl } from "../../gemeinsam/typen.ts";
 import { AufbauFehler, normalisiereZeitplan } from "../../gemeinsam/workflow/pruefen.ts";
@@ -129,6 +129,33 @@ export class GeplantDienst implements ChatErgaenzung {
   markiereGesehen(id: string): void {
     this.gespeichert(id);
     if (geplante.markiereGesehen(this.db, id) > 0) meldeUebersicht({ bereich: "geplant", id });
+  }
+
+  /** „Fertig“ im Postfach: beendete Läufe aller Aufgaben, neueste zuerst */
+  fertigeLaeufe(anzahl = 50): FertigerLauf[] {
+    return geplante.holeBeendeteLaeufe(this.db, anzahl).map((lauf) => {
+      const aufgabe = holeAufgabe(this.db, lauf.aufgabeId)!;
+      const ereignisse = holeEreignisse(this.db, lauf.aufgabeId);
+      const { stand, ergebnis, meldung } = werteLaufAus(ereignisse, aufgabe.status);
+      const agent = ereignisse.find((e) => e.art === "agent");
+      return {
+        aufgabeId: lauf.aufgabeId,
+        geplantId: lauf.geplantId,
+        name: lauf.name,
+        agent: agent?.art === "agent" ? agent.name : (holeAgent(aufgabe.agentId)?.name ?? null),
+        gestartetAm: lauf.gestartetAm,
+        // Beendet heißt: weder läuft er noch wartet er
+        stand: stand as FertigerLauf["stand"],
+        ergebnis,
+        meldung,
+        neu: !lauf.gesehen,
+      };
+    });
+  }
+
+  /** Einen Lauf als gesehen vermerken – oder alle beendeten, ohne `aufgabeId` („Alle gelesen“ im Postfach) */
+  markiereLaufGesehen(aufgabeId?: string): void {
+    if (geplante.markiereLaufGesehen(this.db, aufgabeId) > 0) meldeUebersicht({ bereich: "geplant" });
   }
 
   /** Für den Zähler in der Navigation: beendete Läufe aller Aufgaben, die David noch nicht gesehen hat */

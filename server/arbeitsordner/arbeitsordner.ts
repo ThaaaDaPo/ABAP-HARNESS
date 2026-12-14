@@ -7,8 +7,7 @@
 // ausgecheckten Quelltexte und die Änderungssätze für „Rückgängig“ ab). Angehängte Dateien liegen
 // darin unter eingaben/.
 //
-// Wird ein Chat gelöscht, geht sein Arbeitsordner mit (E-104). Ordner, die schon vorher liegen geblieben
-// sind, räumt David auf der Seite „Einrichtung“ auf.
+// Wird ein Chat gelöscht, geht sein Arbeitsordner mit (E-104).
 import fs from "node:fs";
 import path from "node:path";
 
@@ -34,7 +33,7 @@ export function setzeWorkspaceEin(text: string, ordner: string): string {
 /**
  * Löscht den Arbeitsordner einer Aufgabe mit allem darin (angehängte Dateien, ausgecheckte Quelltexte,
  * Änderungssätze). Unter Windows kann ein Programm eine Datei kurz noch offen halten – dann wird es ein
- * paar Mal versucht; klappt es nicht, bleibt der Ordner liegen und lässt sich später aufräumen.
+ * paar Mal versucht; klappt es nicht, bleibt der Ordner liegen.
  */
 export function loescheArbeitsordner(workspaceOrdner: string, aufgabeId: string): boolean {
   if (!istAufgabenId(aufgabeId)) return false;
@@ -47,27 +46,7 @@ export function loescheArbeitsordner(workspaceOrdner: string, aufgabeId: string)
   }
 }
 
-/** Aufgaben-IDs sind UUIDs – nur solche Ordner fasst das Aufräumen an, nie etwas anderes im Workspace. */
+/** Aufgaben-IDs sind UUIDs – nur solche Ordner fasst das Löschen an, nie etwas anderes im Workspace. */
 const istAufgabenId = (name: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(name);
 
-function groesse(pfad: string): number {
-  const info = fs.lstatSync(pfad);
-  if (!info.isDirectory()) return info.size;
-  return fs.readdirSync(pfad).reduce((summe, name) => summe + groesse(path.join(pfad, name)), 0);
-}
 
-export interface VerwaisteOrdner {
-  ids: string[];
-  bytes: number;
-}
-
-/** Arbeitsordner, zu denen es keine Aufgabe mehr gibt – meist von Chats, die vor dem Aufräumen gelöscht wurden */
-export function verwaisteOrdner(workspaceOrdner: string, bekannteIds: Set<string>): VerwaisteOrdner {
-  const ordner = aufgabenOrdner(workspaceOrdner);
-  if (!fs.existsSync(ordner)) return { ids: [], bytes: 0 };
-  const ids = fs
-    .readdirSync(ordner, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && istAufgabenId(e.name) && !bekannteIds.has(e.name))
-    .map((e) => e.name);
-  return { ids, bytes: ids.reduce((summe, id) => summe + groesse(path.join(ordner, id)), 0) };
-}

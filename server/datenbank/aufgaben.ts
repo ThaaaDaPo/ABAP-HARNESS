@@ -1,6 +1,6 @@
 // Aufgaben lesen, schreiben und löschen.
 import { randomUUID } from "node:crypto";
-import type { Aufgabe, AufgabenStatus, ModellWahl } from "../../gemeinsam/typen.ts";
+import type { Aufgabe, AufgabenStatus, ModellWahl, Umgebung } from "../../gemeinsam/typen.ts";
 import type { Datenbank } from "./datenbank.ts";
 
 interface AufgabenZeile {
@@ -100,6 +100,21 @@ export function projektDerAufgabe(db: Datenbank, id: string): string | null {
     aufgabe = weiter ? holeAufgabe(db, weiter) : null;
   }
   return null;
+}
+
+/**
+ * Welche Regeln für die Aufgabe gelten (E-168): „hintergrund“ in geplanten Aufgaben und Workflows – auch für
+ * Agenten, die dort beauftragt werden –, sonst „chat“ (auch Agenten, die ein Chat beauftragt).
+ */
+export function umgebungDer(db: Datenbank, id: string): Umgebung {
+  const gesehen = new Set<string>();
+  for (let aufgabe = holeAufgabe(db, id); aufgabe && !gesehen.has(aufgabe.id); ) {
+    gesehen.add(aufgabe.id);
+    if (aufgabe.workflowLauf !== null || aufgabe.herkunft === "geplant" || aufgabe.herkunft === "workflow") return "hintergrund";
+    if (aufgabe.herkunft !== "auftrag" || !aufgabe.elternAufgabe) return "chat";
+    aufgabe = holeAufgabe(db, aufgabe.elternAufgabe);
+  }
+  return "chat";
 }
 
 /** Die Chats eines Projekts (ohne Unter-Chats) */

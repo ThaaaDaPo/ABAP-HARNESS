@@ -3,9 +3,11 @@
 // Einträge aus Workflows: Es wartet nur die betroffene Aufgabe des Laufs im Aufruf (wie im Chat).
 // Ablehnen bricht nirgends ab – der Agent erfährt es und macht ohne den Schritt weiter (E-158).
 // Offene Freigaben im Chat zeigt die kompakte FreigabeKarte (E-157), nicht diese Karte.
+// Offene Rückfragen zeigen den Fragedialog mit den Vorschlägen des Agenten zum Anklicken (wie im Chat).
 import { useState } from "react";
 import type { PostfachEintrag, PostfachStatus } from "../../gemeinsam/typen.ts";
 import { ArgumenteAnzeige } from "./ArgumenteAnzeige.tsx";
+import { FrageDialog } from "./chat/FrageDialog.tsx";
 import { Zeichen } from "./Zeichen.tsx";
 
 export interface PostfachAktionen {
@@ -64,7 +66,9 @@ export function PostfachKarte({ eintrag, aktionen, beschaeftigt }: Eigenschaften
 
   // Bei offenen Freigaben und Rückfragen ist das Antwortfeld immer da, sonst auf Knopfdruck.
   // Abgeschlossene Workflow-Einträge haben kein Antwortfeld – dort wartet niemand mehr.
-  const antwortImmerDa = offen && eintrag.art !== "meldung";
+  // Offene Rückfragen beantwortet der Fragedialog
+  const dialog = offen && eintrag.art === "rueckfrage";
+  const antwortImmerDa = offen && eintrag.art === "freigabe";
   const antwortMoeglich = eintrag.workflowLauf === null || offen;
 
   const ergebnis = eintrag.ergebnis;
@@ -92,7 +96,9 @@ export function PostfachKarte({ eintrag, aktionen, beschaeftigt }: Eigenschaften
         </button>
       )}
 
-      {eintrag.art === "rueckfrage" ? (
+      {dialog ? (
+        <FrageDialog eintrag={eintrag} eingebettet antworten={aktionen.antworten} verwerfen={verwirf} beschaeftigt={beschaeftigt} />
+      ) : eintrag.art === "rueckfrage" ? (
         <p className="karten-frage">{String((eintrag.argumente as { frage?: string })?.frage ?? "")}</p>
       ) : (
         <>
@@ -129,13 +135,6 @@ export function PostfachKarte({ eintrag, aktionen, beschaeftigt }: Eigenschaften
           </div>
           <p className="hinweis">{freigabeHinweis()}</p>
         </>
-      )}
-      {offen && eintrag.art === "rueckfrage" && (
-        <div className="knopfreihe">
-          <button className="knopf" onClick={verwirf} disabled={beschaeftigt}>
-            Nicht beantworten
-          </button>
-        </div>
       )}
       {offen && eintrag.art === "meldung" && (
         <div className="knopfreihe">

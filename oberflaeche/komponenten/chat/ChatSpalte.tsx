@@ -1,7 +1,8 @@
 // Spalte rechts im Chat (E-160): was in diesem Chat entstanden ist und was dazugehört – Plan des Agenten,
 // geänderte Dateien, ABAP-Objekte, Downloads, beauftragte Agenten, angehängte Dateien, Projektgedächtnis,
 // Kontext und Verbrauch. Ein Abschnitt erscheint nur, wenn er etwas enthält. Dateien und Objekte öffnen
-// sich groß über dem Chat (GrossAnsicht). Geht über den Knopf oben rechts im Chat auf und zu.
+// sich groß über dem Chat (GrossAnsicht). Geht über den Knopf oben rechts im Chat auf und zu; von selbst
+// auf, sobald etwas hineinkommt (spaltenInhalt).
 import { useEffect, useMemo, useState } from "react";
 import { findeAenderungsId } from "../../../gemeinsam/aenderungs-hinweis.ts";
 import type { ProjektDatei } from "../../../gemeinsam/projekt.ts";
@@ -17,7 +18,8 @@ import type { AnzeigeEreignis } from "./runden.ts";
 
 interface Eigenschaften {
   aufgabeId: string;
-  ereignisse: AnzeigeEreignis[];
+  /** Was sich aus dem Verlauf ablesen lässt (ausDemVerlauf) */
+  aus: AusDemVerlauf;
   dateiStaende: DateiStand[];
   entwuerfe: AdtEntwurf[];
   /** Projekt des Chats, sonst null */
@@ -101,37 +103,47 @@ function Plan({ schritte, aktiv }: { schritte: PlanSchritt[]; aktiv: boolean }) 
   );
 }
 
-export function ChatSpalte(e: Eigenschaften) {
-  const { aufgabeId, ereignisse, dateiStaende, entwuerfe, projektId, verbrauch, kontext, aktiv, oeffne, zeigeChat } = e;
+export type AusDemVerlauf = ReturnType<typeof ausDemVerlauf>;
 
-  // Alles, was sich aus dem Verlauf ablesen lässt
-  const aus = useMemo(() => {
-    let plan: PlanSchritt[] = [];
-    const downloads = new Map<string, BereitgestellteDatei>();
-    const angehaengt: AngehaengteDatei[] = [];
-    const auftraege = new Map<string, AuftragsDaten>();
-    const aenderungIds: string[] = [];
-    let adtStand = 0;
-    let toolEnden = 0;
-    for (const x of ereignisse) {
-      if (x.art === "plan") plan = x.schritte;
-      else if (x.art === "datei_bereitgestellt") downloads.set(x.datei.pfad, x.datei);
-      else if (x.art === "nutzer_nachricht") angehaengt.push(...(x.dateien ?? []));
-      else if (x.art === "auftrag_start") auftraege.set(x.auftragId, { auftragId: x.auftragId, aufgabeId: x.aufgabeId, agentName: x.agentName, auftrag: x.auftrag });
-      else if (x.art === "auftrag_ende") {
-        const a = auftraege.get(x.auftragId);
-        if (a) a.ende = { erfolgreich: x.erfolgreich, ergebnis: x.ergebnis, abgebrochen: x.abgebrochen };
-      } else if (x.art === "tool_ende") {
-        toolEnden++;
-        const id = x.erfolgreich ? findeAenderungsId(x.ergebnis) : null;
-        if (id && !aenderungIds.includes(id)) aenderungIds.push(id);
-      } else if (x.art === "adt_behalten") {
-        adtStand++;
-        for (const id of x.aenderungIds) if (!aenderungIds.includes(id)) aenderungIds.push(id);
-      } else if (x.art === "adt_zurueckgenommen" || x.art === "adt_entwurf_verworfen") adtStand++;
-    }
-    return { plan, downloads: [...downloads.values()], angehaengt, auftraege: [...auftraege.values()], aenderungIds, adtStand, toolEnden };
-  }, [ereignisse]);
+/** Alles, was sich für die Spalte aus dem Verlauf ablesen lässt */
+export function ausDemVerlauf(ereignisse: AnzeigeEreignis[]) {
+  let plan: PlanSchritt[] = [];
+  const downloads = new Map<string, BereitgestellteDatei>();
+  const angehaengt: AngehaengteDatei[] = [];
+  const auftraege = new Map<string, AuftragsDaten>();
+  const aenderungIds: string[] = [];
+  let adtStand = 0;
+  let toolEnden = 0;
+  for (const x of ereignisse) {
+    if (x.art === "plan") plan = x.schritte;
+    else if (x.art === "datei_bereitgestellt") downloads.set(x.datei.pfad, x.datei);
+    else if (x.art === "nutzer_nachricht") angehaengt.push(...(x.dateien ?? []));
+    else if (x.art === "auftrag_start") auftraege.set(x.auftragId, { auftragId: x.auftragId, aufgabeId: x.aufgabeId, agentName: x.agentName, auftrag: x.auftrag });
+    else if (x.art === "auftrag_ende") {
+      const a = auftraege.get(x.auftragId);
+      if (a) a.ende = { erfolgreich: x.erfolgreich, ergebnis: x.ergebnis, abgebrochen: x.abgebrochen };
+    } else if (x.art === "tool_ende") {
+      toolEnden++;
+      const id = x.erfolgreich ? findeAenderungsId(x.ergebnis) : null;
+      if (id && !aenderungIds.includes(id)) aenderungIds.push(id);
+    } else if (x.art === "adt_behalten") {
+      adtStand++;
+      for (const id of x.aenderungIds) if (!aenderungIds.includes(id)) aenderungIds.push(id);
+    } else if (x.art === "adt_zurueckgenommen" || x.art === "adt_entwurf_verworfen") adtStand++;
+  }
+  return { plan, downloads: [...downloads.values()], angehaengt, auftraege: [...auftraege.values()], aenderungIds, adtStand, toolEnden };
+}
+
+/**
+ * Wie viel in der Spalte steht, das der Agent erzeugt hat – wächst die Zahl, geht die Spalte auf. Kontext,
+ * Verbrauch, Projektgedächtnis und selbst Angehängtes zählen nicht: Die sind fast immer da bzw. schon bekannt.
+ */
+export function spaltenInhalt(aus: AusDemVerlauf, dateiStaende: DateiStand[], entwuerfe: AdtEntwurf[]): number {
+  return (aus.plan.length > 0 ? 1 : 0) + aus.downloads.length + aus.auftraege.length + aus.aenderungIds.length + dateiStaende.length + entwuerfe.length;
+}
+
+export function ChatSpalte(e: Eigenschaften) {
+  const { aufgabeId, aus, dateiStaende, entwuerfe, projektId, verbrauch, kontext, aktiv, oeffne, zeigeChat } = e;
 
   // ABAP-Änderungen des ganzen Chats, je Objekt zusammengefasst
   const [aenderungen, setAenderungen] = useState<AdtAenderung[]>([]);

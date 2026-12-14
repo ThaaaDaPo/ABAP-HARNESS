@@ -1,6 +1,6 @@
 // Verwaltung der MCP-Server: mcp.json speichern und einlesen, Tools auslesen, Regeln setzen.
 import path from "node:path";
-import type { McpServerDaten, McpUebersicht, ToolRegel } from "../../gemeinsam/typen.ts";
+import type { McpServerDaten, McpUebersicht, ToolRegel, Umgebung } from "../../gemeinsam/typen.ts";
 import { setzeWorkspaceEin } from "../arbeitsordner/arbeitsordner.ts";
 import { holeAlleAgenten } from "../agenten/agenten-ordner.ts";
 import * as regeln from "../agenten/tool-regeln.ts";
@@ -80,14 +80,18 @@ export async function leseTools(schluessel: string, workspaceOrdner: string): Pr
   }
 }
 
-/** Setzt die Regel eines Agenten für ein Tool oder (tool = "*") die Standardregel. "standard" entfernt die eigene Regel. */
-export function setzeRegel(agentId: string, server: string, tool: string, regel: ToolRegel | "standard"): void {
+/**
+ * Setzt die Regel eines Agenten für ein Tool oder (tool = "*") die Standardregel – im Chat oder für geplante
+ * Aufgaben/Workflows (umgebung "hintergrund"). "standard" entfernt die eigene Regel; bei der Standardregel des
+ * Hintergrunds heißt das „wie im Chat“.
+ */
+export function setzeRegel(agentId: string, server: string, tool: string, regel: ToolRegel | "standard", umgebung: Umgebung = "chat"): void {
   // „skills“ ist kein MCP-Server, sondern die Regel für skript_ausfuehren; „eingebaut“ die Werkzeuge der App
   if (!liste.holeServer(server) && server !== skriptServer && server !== eingebautServer) throw new Fehler(404, "Server nicht gefunden");
   if (regel === "standard") {
-    if (tool === regeln.standardTool) throw new Fehler(400, "Die Standardregel braucht einen Wert.");
-    regeln.entferneRegel(agentId, server, tool);
+    if (tool === regeln.standardTool && umgebung === "chat") throw new Fehler(400, "Die Standardregel braucht einen Wert.");
+    regeln.entferneRegel(agentId, server, tool, umgebung);
   } else {
-    regeln.setzeRegel(agentId, server, tool, regel);
+    regeln.setzeRegel(agentId, server, tool, regel, umgebung);
   }
 }

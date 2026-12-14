@@ -51,7 +51,7 @@ und Oberfläche unter `gemeinsam/workflow/`.
 Hintergrund** (eigenes Edge-Profil, Zertifikat automatisch), **Dateien fast aller Art** im Chat und in
 Workflows (`server/dateien/`). Vorschläge V-38 bis V-44 offen. **Am Abend nachgebessert (E-102 bis
 E-106)**: Tool-Karten im Chat lesbar wie das Postfach, **PDF komplett raus** (`unpdf` entfernt),
-Arbeitsordner gehen beim Löschen eines Chats mit (Reste: Einrichtung → Aufräumen), Kopier-Icon an
+Arbeitsordner gehen beim Löschen eines Chats mit, Kopier-Icon an
 Antworten und Workflow-Ergebnissen. Verzweigen, Suche und Export für später gemerkt. Stand und
 Abnahme in [docs/13-luecken-geschlossen.md](docs/13-luecken-geschlossen.md).
 **Neue Oberfläche (2026-12-08, E-107 bis E-113)**: dunkles Design wie Claude/ChatGPT, Seitenleiste mit
@@ -93,24 +93,36 @@ Postfach, Ablehnen lässt den Agenten weitermachen (`server/geplant/`, Zeitsteue
 `server/zeitsteuerung/`). Vorschläge V-64 bis V-75, Frage G1. **Am Abend umgebaut (E-153 bis E-155)**: Seite ohne Seitenleiste, mittig alle Aufgaben
 mit rotem Punkt und Zähler neuer Ausgaben (auch in der Navigation), Klick zeigt alle Läufe; Freigaben im Chat des Laufs oder
 im Postfach; **Tools je Aufgabe wegnehmen** (gelten im Lauf wie „verbieten“, `gesperrt` im Tool-Gateway). Vorschläge V-110
-bis V-114 offen. Stand und Abnahme in [docs/16-geplante-aufgaben.md](docs/16-geplante-aufgaben.md).
+bis V-114 offen. **Aufgeräumt (2026-12-14, E-165)**: nur Oberfläche – ohne Erklärtexte, Kopf mit Ausführen/Stift/„⋯“, Läufe als
+Karten wie im Postfach (`oberflaeche/komponenten/geplant/`). Stand und Abnahme in [docs/16-geplante-aufgaben.md](docs/16-geplante-aufgaben.md).
 **Agenten, Instructions & Skills aufgeräumt (2026-12-14, E-156)**: nur Oberfläche – keine Erklärtexte mehr (Tooltips),
 Agent bekommt „Werkzeuge“ (MCP-Server, Workflows, Projekt-Werkzeuge), hinzufügen über die Leiste rechts, seltene
 Aktionen im „⋯“-Menü (`oberflaeche/komponenten/agent/`, `MehrMenue.tsx`).
 **Chat ausgebaut (2026-12-14, E-157 bis E-160)**: Freigabe-Karte kompakt (eine Zeile, Details aufklappbar,
 `chat/FreigabeKarte.tsx`); **Ablehnen bricht nicht mehr ab** – der Agent macht ohne den Schritt weiter (auch im
-Chat, Stopp hält an); Werkzeuge `datei_bereitstellen` (Download-Karte unter der Antwort) und `plan_setzen`; **Word und Excel erzeugen**
-(`word_erstellen` aus Markdown, `excel_erstellen`, ohne neues Paket, E-161);
-**Spalte rechts im Chat** (Knopf oben rechts): Plan, geänderte Dateien (Stand vor dem Schreiben in `datei_staende`,
+Chat, Stopp hält an); Werkzeuge `datei_bereitstellen` (Download-Karte unter der Antwort) und `plan_setzen`; **Word, Excel und PowerPoint
+erzeugen** (`word_erstellen` aus Markdown, `excel_erstellen`, `powerpoint_erstellen` mit Folien aus Markdown, ohne neues Paket, E-161, E-169);
+**Spalte rechts im Chat** (Knopf oben rechts; anfangs zu, geht auf, sobald der Agent etwas hineinbringt, E-170): Plan, geänderte Dateien (Stand vor dem Schreiben in `datei_staende`,
 `server/dateien/datei-staende.ts`), ABAP-Objekte, Downloads, Agenten, Angehängtes, Projekt, Kontext; Klick öffnet
 die Großansicht über dem Chat mit Vorher | Vergleich | Nachher (`chat/ChatSpalte.tsx`, `chat/GrossAnsicht.tsx`).
-**Eingebaute Werkzeuge (E-162)**: `rueckfrage_stellen`, `plan_setzen`, `datei_bereitstellen`, Word/Excel und
+**Eingebaute Werkzeuge (E-162)**: `rueckfrage_stellen`, `plan_setzen`, `datei_bereitstellen`, Word/Excel/PowerPoint und
 Projekt-Werkzeuge hat jeder Agent; auf der Agenten-Seite als zugeklappte Zeile „Eingebaute Werkzeuge“ mit Regel je Tool
 (Erlauben voreingestellt, `regeln: eingebaut/<tool>`, `projekt-tools:` entfällt; `gemeinsam/eingebaut.ts`,
 `server/gateway/eingebaute-werkzeuge.ts`). **Agenten-Seite ohne Doppeltes (E-163)**: zuordnen nur über die Leiste rechts
 (MCP-Server/eingebaute Werkzeuge aufklappbar, Tools an/aus = Verbieten), Mitte nur Werkzeuge mit Freigabe-Regeln;
 Skill-Dateien als Balken rechts.
+**Seite „Einrichtung“ entfernt (E-171)** samt Prüfungen und Aufräumen alter Arbeitsordner.
 Vorschläge V-115 bis V-120, V-122 bis V-126 offen. Stand und Abnahme in [docs/20-chat-spalte.md](docs/20-chat-spalte.md).
+**Postfach neu (2026-12-14, E-164)**: Reiter Offen | Meldungen | Fertig | Erledigt, Quelle als farbige Marke (geplante
+Aufgabe/Workflow), Kontext je Eintrag aus dem Verlauf (Agent, Anlass, Auftrag, Tools davor; `server/postfach/kontext.ts`),
+fertige Läufe geplanter Aufgaben im Postfach (`oberflaeche/komponenten/postfach/`). Offene Rückfragen dort und in der Workflow-Lauf-Ansicht
+mit dem Fragedialog samt Vorschlägen zum Anklicken (E-166, `chat/FrageDialog.tsx` mit `eingebettet`). Stand und Abnahme in
+[docs/21-postfach.md](docs/21-postfach.md).
+**MCP-Seite neu und zwei Freigabe-Regeln (2026-12-14, E-167, E-168)**: MCP-Seite und Agenten-Liste getrennt in
+**Eingebaut | Hinzugefügt** („+“ öffnet bei MCP den Editor für `mcp.json`), Server-Ansicht clean (`oberflaeche/komponenten/mcp/`);
+je Tool **zwei Regeln: Chat und Aufgabe/Workflow** (geplante Aufgaben, Workflows und dort beauftragte Agenten; fehlt etwas,
+gilt der Chat; `regeln-hintergrund:` in der Agenten-Datei, `gemeinsam/regeln.ts`, `umgebungDer` in `aufgaben.ts`). Stand
+und Abnahme in [docs/22-mcp-und-zwei-regeln.md](docs/22-mcp-und-zwei-regeln.md).
 **MCP-Server in `mcp.json` (2026-12-13, E-139)**: eigene Server stehen in `daten/mcp.json` im Format von
 GitHub Copilot (`"servers": { … }`), Editor auf der Seite MCP-Server; nicht mehr in der Datenbank (Tabelle
 `mcp_server` wird beim ersten Start übernommen und gelöscht). ADT bleibt eingebaut, Tools nur im Speicher
@@ -159,7 +171,8 @@ Zuerst diese Dateien lesen, in dieser Reihenfolge:
    [13-luecken-geschlossen](docs/13-luecken-geschlossen.md), [14-oberflaeche-neu](docs/14-oberflaeche-neu.md),
    [15-projekte](docs/15-projekte.md), [16-geplante-aufgaben](docs/16-geplante-aufgaben.md),
    [17-skills-editor](docs/17-skills-editor.md), [18-agenten-als-dateien](docs/18-agenten-als-dateien.md),
-   [19-outlook](docs/19-outlook.md), [20-chat-spalte](docs/20-chat-spalte.md)
+   [19-outlook](docs/19-outlook.md), [20-chat-spalte](docs/20-chat-spalte.md), [21-postfach](docs/21-postfach.md),
+   [22-mcp-und-zwei-regeln](docs/22-mcp-und-zwei-regeln.md)
 
 ## Referenzcode
 

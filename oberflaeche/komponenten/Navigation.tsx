@@ -14,7 +14,7 @@ import { ChatListe } from "./ChatListe.tsx";
 import { ProjektListe } from "./ProjektListe.tsx";
 import { Zeichen, type ZeichenName } from "./Zeichen.tsx";
 
-export type SeitenName = "chat" | "projekt" | "workflows" | "geplant" | "postfach" | "agenten" | "instructions" | "mcp" | "verbrauch" | "einrichtung";
+export type SeitenName = "chat" | "projekt" | "workflows" | "geplant" | "postfach" | "agenten" | "instructions" | "mcp" | "verbrauch";
 
 /** Was die Liste in der Seitenleiste zeigt */
 export type ListenBereich = "chats" | "projekte";
@@ -29,7 +29,6 @@ const eintraege: { name: Exclude<SeitenName, "chat" | "projekt">; titel: string;
   { name: "instructions", titel: "Instructions & Skills", zeichen: "buch" },
   { name: "mcp", titel: "MCP-Server", zeichen: "server" },
   { name: "verbrauch", titel: "Verbrauch", zeichen: "verbrauch" },
-  { name: "einrichtung", titel: "Einrichtung", zeichen: "einstellungen" },
 ];
 
 interface Eigenschaften {

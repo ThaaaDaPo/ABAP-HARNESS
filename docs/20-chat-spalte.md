@@ -38,18 +38,25 @@ Grundlage: Auftrag David vom 2026-12-14, Entscheidungen E-157 bis E-162, Vorschl
 - Code: [plattform-tools.ts](../server/postfach/plattform-tools.ts), `Downloads` in
   [Verlauf.tsx](../oberflaeche/komponenten/Verlauf.tsx).
 
-### Word und Excel erzeugen (E-161)
+### Word, Excel und PowerPoint erzeugen (E-161, E-169)
 
 - **`word_erstellen`** (`pfad`, `inhalt` als Markdown, optional `titel`): Überschriften, Absätze mit fett/kursiv/Code/Links,
   Aufzählungen (auch verschachtelt und nummeriert), Tabellen mit Kopfzeile, Codeblöcke, Zitate, Trennlinien → `.docx`.
 - **`excel_erstellen`** (`pfad`, `blaetter: [{ name, zeilen }]`): erste Zeile ist Kopfzeile (fett, fixiert, Filter),
   Zahlen bleiben Zahlen, Text mit führender Null (Kundennummern) bleibt Text; Zeilen auch als Objekte → `.xlsx`.
-- Beide schreiben in den Arbeitsordner, ergänzen die Endung und stellen die Datei **gleich bereit** (Download-Karte).
+- **`powerpoint_erstellen`** (`pfad`, optional `titel` und `untertitel` → Titelfolie, `folien: [{ titel, inhalt }]`): Inhalt
+  als Markdown – Aufzählungen und nummerierte Listen (auch eingerückt), Absätze, `###` Zwischenüberschriften, Tabellen,
+  Codeblöcke, Zitate, fett/kursiv/Code. Folie ohne Inhalt = Abschnittsfolie. 16:9, schlichtes Design (dunkelblauer Titel
+  mit Akzentlinie); die Schriftgröße wird je Folie geschätzt (24 bis 12 pt), damit alles passt. Ohne Bilder und
+  Sprechernotizen ([powerpoint-schreiben.ts](../server/dateien/powerpoint-schreiben.ts)).
+- Alle schreiben in den Arbeitsordner, ergänzen die Endung und stellen die Datei **gleich bereit** (Download-Karte).
   Die Großansicht zeigt den ausgelesenen Text.
 - Ohne neues Paket: eigenes Schreiben von Office Open XML über das vorhandene ZIP
   ([word-schreiben.ts](../server/dateien/word-schreiben.ts), [excel-schreiben.ts](../server/dateien/excel-schreiben.ts),
   [office-werkzeuge.ts](../server/dateien/office-werkzeuge.ts)). Hier geprüft: alle XML-Teile wohlgeformt,
-  macOS-`textutil` liest das Word-Dokument; **in Word und Excel selbst nicht geöffnet** (hier nicht installiert).
+  macOS-`textutil` liest das Word-Dokument, die Quick-Look-Vorschau zeigt die Folien; **in Word, Excel und PowerPoint
+  selbst nicht geöffnet** (hier nicht installiert). Die Vorschau von macOS setzt Aufzählungszeichen weiter links als
+  PowerPoint – das ist eine Eigenheit der Vorschau.
 
 ### Eingebaute Werkzeuge auf der Agenten-Seite (E-162)
 
@@ -69,8 +76,10 @@ Grundlage: Auftrag David vom 2026-12-14, Entscheidungen E-157 bis E-162, Vorschl
 
 ### Spalte rechts im Chat (E-160)
 
-Knopf oben rechts im Chat (Zahl = geänderte Dateien); offen/zu gilt für alle Chats und bleibt gemerkt. Abschnitte
-erscheinen nur, wenn sie etwas enthalten:
+Knopf oben rechts im Chat (Zahl = geänderte Dateien). **Anfangs zu (E-170)**: Die Spalte öffnet sich von selbst, sobald
+der Agent etwas hineinbringt – Plan, geänderte Datei, ABAP-Objekt oder Entwurf, Download, beauftragter Agent –, auch beim
+Öffnen eines Chats, der so etwas schon hat, und wieder, wenn nach dem Zuklappen Neues dazukommt. Kontext, Verbrauch,
+Projektgedächtnis und Angehängtes öffnen sie nicht. Abschnitte erscheinen nur, wenn sie etwas enthalten:
 
 | Abschnitt | Inhalt | Klick |
 |---|---|---|
@@ -128,6 +137,12 @@ Code: [ChatSpalte.tsx](../oberflaeche/komponenten/chat/ChatSpalte.tsx),
     Freigabe-Karte vor dem Erzeugen. Bestehender Agent, bei dem Projekt-Werkzeuge abgewählt waren: dort ohne Haken.
 14. Skills, Instructions und „Darf beauftragen“ (mit Höchstzahl) nur noch in der Leiste; Knopf oben rechts öffnet sie.
 15. Instructions & Skills: beim Skill stehen die Dateien als Balken rechts neben dem Editor.
+16. Neuer Chat: Spalte rechts ist zu. Aufgabe mit Plan oder Download → Spalte geht von selbst auf. Zuklappen, weiterarbeiten
+    lassen, bis Neues kommt → geht wieder auf. Chat ohne solche Inhalte öffnen → bleibt zu (E-170).
+17. „Erstelle eine Präsentation mit 5 Folien zum Konzept, eine davon mit einer Tabelle der Objekte“: `.pptx` öffnet in
+    PowerPoint **ohne Reparatur-Meldung**, Titelfolie, Aufzählungszeichen eingerückt unter dem Titel, nummerierte
+    Unterpunkte beginnen bei „a.“, Tabelle mit farbiger Kopfzeile, Text bleibt auf der Folie (E-169).
+18. Navigation: keine Seite „Einrichtung“ mehr (E-171).
 
 ## Vorschläge (offen)
 

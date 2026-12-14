@@ -679,7 +679,8 @@ export class ChatDienst {
     const systemZusaetze = this.ergaenzungen.map((e) => e.systemZusatz?.(aufgabe) ?? null).filter(Boolean);
     const gesperrt = (adresse: ToolAdresse) =>
       this.ergaenzungen.some((e) => e.gesperrteTools?.(aufgabeId).includes(`${adresse.server}/${adresse.tool}`) ?? false);
-    const gateway = new ToolGateway({ ...kontext, agentId: agent.id, gesperrt, ...(probelauf ? { probelauf } : {}) });
+    const umgebung = aufgaben.umgebungDer(this.db, aufgabeId);
+    const gateway = new ToolGateway({ ...kontext, agentId: agent.id, gesperrt, umgebung, ...(probelauf ? { probelauf } : {}) });
     // Stand vor der ersten Änderung merken – für Vorher/Nachher in der Spalte rechts im Chat
     const vorSchreiben = (pfad: string) => {
       const relativ = merkeVorher(this.db, aufgabeId, arbeitsordner, pfad);

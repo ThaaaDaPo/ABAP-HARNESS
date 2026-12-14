@@ -12,7 +12,7 @@ import { skriptServer } from "../../gemeinsam/skills.ts";
 import { Fehler } from "../fehler.ts";
 import { alsName } from "../instructions/austausch.ts";
 import { holeAlleServer } from "../mcp/server-liste.ts";
-import { leseAgent, regelSchluessel, schreibeAgent, serverVon, standardTool, type Regeln } from "./agent-datei.ts";
+import { leseAgent, ohneVorsatz, regelSchluessel, schreibeAgent, serverVon, standardTool, type Regeln } from "./agent-datei.ts";
 import { dateiVon, holeAgent, holeAlleAgenten, kennungsMuster } from "./agenten-ordner.ts";
 
 export type AgentImportErgebnis =
@@ -80,9 +80,9 @@ export function importiereAgent(
   const regeln: Regeln = {};
   if (gelesen.mitRegeln) {
     for (const [schluessel, regel] of Object.entries(gelesen.regeln)) {
-      const s = serverVon(schluessel)!;
+      const s = serverVon(ohneVorsatz(schluessel))!;
       if (bekannteServer.includes(s) || s === skriptServer || s === eingebautServer) regeln[schluessel] = regel;
-      else verworfen.push(`regeln: ${schluessel}`);
+      else verworfen.push(`${schluessel === ohneVorsatz(schluessel) ? "regeln" : "regeln-hintergrund"}: ${ohneVorsatz(schluessel)}`);
     }
   } else {
     for (const s of daten.mcpServer) {
