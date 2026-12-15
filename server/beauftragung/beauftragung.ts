@@ -4,12 +4,13 @@
 // Ein Orchestrator ist ein Agent mit der Liste „darf beauftragen“ (Agenten-Seite). Er hat seinen eigenen
 // Auftrag, sein Modell, Instructions, Skills und Tools wie jeder Agent. Verschachteln geht (E-117): Ist
 // ein beauftragter Agent selbst Orchestrator, beauftragt er weiter – wen, bestimmt allein seine Liste.
-// Gesperrt sind nur Kreise: Wer in der Auftragskette schon weiter oben arbeitet, lässt sich darunter
-// nicht noch einmal beauftragen (A → B → A würde nie enden).
+// Gesperrt sind Kreise: Wer in der Auftragskette schon weiter oben arbeitet, lässt sich darunter
+// nicht noch einmal beauftragen (A → B → A würde nie enden). Und der Einrichter (E-174): ihn spricht nur David an.
 //
 // Gegen Endlosschleifen und Kosten: höchstens `maxAuftraege` Aufträge je Orchestrator – im Chat je
 // Nachricht, als Beauftragter je Auftrag, im Workflow je Ausführung des Bausteins (dort gelten zusätzlich
 // Credit- und Zeitlimit des Laufs).
+import { nurDirekt } from "../../gemeinsam/einrichter.ts";
 import type { Agent } from "../../gemeinsam/typen.ts";
 import { holeAgent } from "../agenten/agenten-ordner.ts";
 import type { PlattformTool } from "../postfach/plattform-tools.ts";
@@ -38,7 +39,8 @@ function kurz(text: string): string {
 export function beauftragbareAgenten(orchestrator: Agent, kette: string[] = []): BeauftragbarerAgent[] {
   return orchestrator.beauftragt.flatMap((id) => {
     const agent = holeAgent(id);
-    if (!agent || agent.id === orchestrator.id || kette.includes(agent.id)) return [];
+    // Den Einrichter beauftragt niemand – er ändert die Konfiguration der App (E-174)
+    if (!agent || agent.id === orchestrator.id || kette.includes(agent.id) || nurDirekt(agent.id)) return [];
     return [{ id: agent.id, name: agent.name, beschreibung: kurz(agent.auftrag) }];
   });
 }

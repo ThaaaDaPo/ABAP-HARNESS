@@ -14,6 +14,7 @@
 // Der frühere Weg ohne Warten (Vorschlag ablegen, weiterarbeiten, E-44/E-45) ist ausgebaut: Jeder
 // Aufruf wartet, im Chat wie im Workflow.
 import { eingebautServer, nurLesendeEingebaute } from "../../gemeinsam/eingebaut.ts";
+import { einrichterId, einrichtungServer } from "../../gemeinsam/einrichter.ts";
 import type { Ereignis, ToolRegel, Umgebung } from "../../gemeinsam/typen.ts";
 import { hatServer } from "../agenten/agenten-ordner.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
@@ -97,6 +98,12 @@ export class ToolGateway {
       const regel = regelFuer(eingebautServer);
       const aendert = !nurLesendeEingebaute.includes(adresse.tool);
       return this.kontext.probelauf && aendert && (regel === "erlauben" || regel === "melden") ? "freigabe" : regel;
+    }
+    // Werkzeuge des Einrichters (E-174): Regel wie bei Tools, voreingestellt Freigabe. Sie gibt es nur in Davids
+    // eigenem Chat, nie im Probelauf – dort wären sie ohnehin gesperrt.
+    if (adresse.server === einrichtungServer) {
+      if (this.kontext.probelauf || this.kontext.agentId !== einrichterId) return "verbieten";
+      return regelFuer(einrichtungServer);
     }
     // Ein Server, der nicht (mehr) eingetragen ist, hat keine Regeln – also gesperrt.
     const server = holeServer(adresse.server);

@@ -142,6 +142,11 @@ Format von GitHub Copilot (Eclipse, VS Code) mit Zusatzangaben dieser App; **Reg
 Verweise ziehen mit). Import/Export einzeln (Import behält nur Bekanntes und meldet den Rest), Agenten-Seite mit
 „Formular | Markdown“ und Feld Beschreibung (`server/agenten/`). Vorschläge V-90 bis V-98, Frage A1. Stand und Abnahme in
 [docs/18-agenten-als-dateien.md](docs/18-agenten-als-dateien.md).
+**Einrichter und Projektseite neu (2026-12-15, E-174, E-175)**: eingebauter Agent „Einrichter“ legt im Chat Skills,
+Instructions, Agenten und geplante Aufgaben an (keine Workflows; schreiben mit Freigabe) – **nur David spricht ihn an**,
+kein Orchestrator, Workflow, Zeitplan oder Sprachassistent (`nurDirekt` in `gemeinsam/einrichter.ts`, `server/einrichter/`).
+Projektseite wie ein Chat mit **Leiste rechts** (Gedächtnis, Notizen, Quellen, Projekt; `projekt/ProjektSpalte.tsx`).
+Vorschläge V-130 bis V-135 offen (in 06-entscheidungen.md).
 **Outlook-MCP (2026-12-13, E-149 bis E-152)**: zweiter eingebauter Server neben ADT (`mcp/outlook/`, `server/outlook/`),
 klassisches Outlook über COM per Windows-PowerShell-Brücke (`outlook.ps1`, Named Pipe), nur das eigene Postfach; 22 Tools
 für Mails (auch `entwurf_erstellen`, `mail_senden`), Kalender, Einladungen, freie Zeiten, Aufgaben – ohne Regel alle auf

@@ -28,6 +28,8 @@ import { Zeitsteuerung } from "./zeitsteuerung/zeitsteuerung.ts";
 import { ProjektDienst } from "./projekte/projekt-dienst.ts";
 import { GeplantDienst } from "./geplant/geplant-dienst.ts";
 import { richteOutlookEin } from "./outlook/outlook-einrichten.ts";
+import { richteEinrichterEin } from "./einrichter/einrichter-agent.ts";
+import { EinrichterDienst } from "./einrichter/einrichter-dienst.ts";
 
 const einstellungen = ladeEinstellungen();
 const db = oeffneDatenbank(einstellungen.datenOrdner);
@@ -45,6 +47,8 @@ uebernimmAgentenAusDatenbank(db, einstellungen.workflowOrdner);
 richteStandardAgentenEin(einstellungen, stellvertreterRegeln);
 // Der Voice Agent wird immer mitgeliefert (Sprechen im Chat).
 richteSprachAgentenEin();
+// Der Einrichter ebenso: Skills, Instructions, Agenten und geplante Aufgaben im Chat anlegen (E-174).
+richteEinrichterEin();
 // ADT-MCP (mcp/adt/) als eingebauter Server; er bekommt keinen Agenten automatisch.
 const adtSchluessel = await richteAdtEin(einstellungen);
 // Outlook-MCP (mcp/outlook/): E-Mail, Kalender, Aufgaben über das klassische Outlook; ebenso eingebaut, ohne Agenten.
@@ -74,6 +78,8 @@ sprache.ladeModelleImHintergrund();
 const projekte = new ProjektDienst(db, einstellungen.workspaceOrdner, chat);
 // Geplante Aufgaben: ein Prompt nach Zeitplan, jeder Lauf ein eigener Chat (eigene Zeitsteuerung)
 const geplant = new GeplantDienst(db, chat);
+// Werkzeuge des Einrichters – nur in Chats, die David selbst mit ihm führt
+new EinrichterDienst(db, chat, geplant, einstellungen.instructionsOrdner);
 const { app, vite } = await erstelleHttpServer(
   einstellungen,
   db,

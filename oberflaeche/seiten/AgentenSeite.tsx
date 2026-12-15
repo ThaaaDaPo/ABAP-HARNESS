@@ -1,8 +1,9 @@
-// Agenten-Seite: links die Agenten – oben die eingebauten (Standard, Sprachassistent), darunter die
+// Agenten-Seite: links die Agenten – oben die eingebauten (Standard, Sprachassistent, Einrichter), darunter die
 // hinzugefügten mit Import und „+“ –, in der Mitte der gewählte mit den Freigabe-Regeln seiner Werkzeuge, rechts
 // die Leiste, über die alles zugeordnet wird: Werkzeuge (Tools einzeln an/aus), Skills, Instructions und Agenten. Jeder Agent ist eine Datei agents/<id>.agent.md im Instructions-Ordner
 // (E-145) – im Format von GitHub Copilot, deshalb Import/Export und zwei Ansichten: „Formular“ und „Markdown“.
 import { useEffect, useState } from "react";
+import { einrichterId } from "../../gemeinsam/einrichter.ts";
 import type { Agent, AgentDaten, InstructionsUebersicht, McpServer, ModellInfo, SprachAgentInfo, WorkflowInfo } from "../../gemeinsam/typen.ts";
 import * as api from "../api.ts";
 import { AgentFormular } from "../komponenten/agent/AgentFormular.tsx";
@@ -14,8 +15,12 @@ import { Zeichen } from "../komponenten/Zeichen.tsx";
 
 type Modus = "formular" | "markdown";
 
-/** Bringt die App mit, lassen sich nicht löschen: der Standard-Agent und der Sprachassistent */
-const istFest = (id: string) => id === "standard" || id === "sprache";
+/** Bringt die App mit, lassen sich nicht löschen: der Standard-Agent, der Sprachassistent und der Einrichter */
+const istFest = (id: string) => id === "standard" || id === "sprache" || id === einrichterId;
+const festTitel: Record<string, string> = {
+  sprache: "Die Stimme im Chat (Mikrofon)",
+  [einrichterId]: "Nur im Chat mit dir – kein anderer Agent, Workflow oder Zeitplan kann ihn beauftragen",
+};
 const modusSchluessel = "agenten-modus";
 const leisteSchluessel = "agenten-leiste";
 
@@ -83,7 +88,7 @@ export function AgentenSeite() {
         setFehler(null);
         setMeldung(null);
       }}
-      title={a.id === "sprache" ? "Die Stimme im Chat (Mikrofon)" : undefined}
+      title={festTitel[a.id]}
     >
       <span className="listen-name">
         {a.name}

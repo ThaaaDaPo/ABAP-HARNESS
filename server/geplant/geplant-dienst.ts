@@ -29,6 +29,7 @@ import type { PlattformTool } from "../postfach/plattform-tools.ts";
 import { summeDerAufgabe } from "../datenbank/verbrauch.ts";
 import { Fehler } from "../fehler.ts";
 import { sprachAgentId } from "../sprache/sprach-agent.ts";
+import { nurDirekt } from "../../gemeinsam/einrichter.ts";
 import { Zeitsteuerung, type ZeitsteuerungsQuelle } from "../zeitsteuerung/zeitsteuerung.ts";
 import { werteLaufAus } from "./lauf-auswertung.ts";
 
@@ -73,7 +74,7 @@ export class GeplantDienst implements ChatErgaenzung {
   }
 
   async legeAn(roh: unknown): Promise<GeplanteAufgabe> {
-    const daten = await this.pruefe(roh);
+    const daten = await this.pruefeEingabe(roh);
     const neu = geplante.legeGeplanteAn(this.db, daten);
     meldeUebersicht({ bereich: "geplant" });
     return this.hole(neu.id);
@@ -81,7 +82,7 @@ export class GeplantDienst implements ChatErgaenzung {
 
   async aendere(id: string, roh: unknown): Promise<GeplanteAufgabe> {
     this.gespeichert(id);
-    geplante.aendereGeplante(this.db, id, await this.pruefe(roh));
+    geplante.aendereGeplante(this.db, id, await this.pruefeEingabe(roh));
     meldeUebersicht({ bereich: "geplant", id });
     return this.hole(id);
   }
@@ -284,8 +285,8 @@ export class GeplantDienst implements ChatErgaenzung {
     };
   }
 
-  /** Prüft, was aus dem Browser kommt, und macht daraus gültige Daten. Wirft Fehler 400 mit lesbarer Meldung. */
-  private async pruefe(roh: unknown): Promise<GeplanteAufgabeDaten> {
+  /** Prüft, was aus dem Browser (oder vom Einrichter) kommt, und macht daraus gültige Daten. Wirft Fehler 400 mit lesbarer Meldung. */
+  async pruefeEingabe(roh: unknown): Promise<GeplanteAufgabeDaten> {
     const r = (roh ?? {}) as Record<string, any>;
     const name = String(r.name ?? "").trim();
     const prompt = String(r.prompt ?? "").trim();
@@ -295,6 +296,8 @@ export class GeplantDienst implements ChatErgaenzung {
     if (!prompt) throw new Fehler(400, "Bitte den Prompt angeben – was der Agent tun soll.");
     // Der Sprachassistent redet nur und hat keine Tools – für Aufgaben ohne Gespräch taugt er nicht
     if (!holeAgent(agentId) || agentId === sprachAgentId) throw new Fehler(400, "Bitte einen Agenten wählen.");
+    // Den Einrichter spricht nur David selbst an, nie ein Zeitplan (E-174)
+    if (nurDirekt(agentId)) throw new Fehler(400, "Der Einrichter arbeitet nur im Chat mit dir, nicht nach Zeitplan.");
 
     const modellWahl: ModellWahl = {
       modell: String(r.modellWahl?.modell ?? ""),

@@ -7,6 +7,7 @@
 // Alles geht über dieselben Wege wie die Knöpfe im Chat – es gibt keine Abkürzung am Postfach vorbei.
 // Sichtbar ist alles: Jeder Aufruf steht im Sprach-Panel, die Werkzeuge selbst auf der Agenten-Seite.
 import { stelleDar } from "../../gemeinsam/argumente-darstellung.ts";
+import { nurDirekt } from "../../gemeinsam/einrichter.ts";
 import type { SprachWerkzeugInfo } from "../../gemeinsam/typen.ts";
 import { auftragsWerkzeug, beauftragbareAgenten } from "../beauftragung/beauftragung.ts";
 import type { AuftragsAusgang, ChatAuftraege } from "../beauftragung/chat-auftraege.ts";
@@ -75,9 +76,14 @@ export function standText(db: Datenbank, aufgabeId: string): string {
   return zeilen.join("\n");
 }
 
-/** Die Agenten, die einen Chat bearbeiten können – alle außer dem Sprachassistenten selbst */
+/** Die Agenten, die einen Chat bearbeiten können – außer dem Sprachassistenten selbst und dem Einrichter (nur für David, E-174) */
 function chatAgenten() {
-  return holeAlleAgenten().filter((a) => a.id !== sprachAgentId);
+  return holeAlleAgenten().filter((a) => a.id !== sprachAgentId && !nurDirekt(a.id));
+}
+
+/** Im Chat des Einrichters entscheidet nur David selbst – nicht der Sprachassistent für ihn (E-174) */
+function istEinrichterChat(db: Datenbank, aufgabeId: string): boolean {
+  return nurDirekt(aufgaben.holeAufgabe(db, aufgabeId)?.agentId ?? "");
 }
 
 /** Erster Satz des Auftrags als kurze Beschreibung */
@@ -142,6 +148,7 @@ export function erstelleSprachWerkzeuge(k: SprachWerkzeugKontext): PlattformTool
       },
       async fuehreAus(argumente) {
         const nr = Number(argumente?.nr);
+        if (istEinrichterChat(k.db, k.aufgabeId)) return "Nicht erledigt: Beim Einrichter entscheidet der Nutzer selbst im Chat.";
         const eintrag = holeEintraegeDerAufgabe(k.db, k.aufgabeId).find((e) => e.nr === nr);
         if (!eintrag) return `Fehler: In diesem Chat gibt es keinen Eintrag #${nr}.`;
         try {

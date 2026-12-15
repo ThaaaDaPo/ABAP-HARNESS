@@ -32,6 +32,7 @@ import {
   orchestratorText,
   type BeauftragbarerAgent,
 } from "../../beauftragung/beauftragung.ts";
+import { nurDirekt } from "../../../gemeinsam/einrichter.ts";
 import { holeAgent } from "../../agenten/agenten-ordner.ts";
 import * as laeufe from "../../datenbank/workflow-laeufe.ts";
 import { ergebnisAnweisung, fuehreAufgabeAus } from "./aufgabe.ts";
@@ -63,6 +64,7 @@ export async function orchestratorAusfuehren(knoten: KnotenVon<"orchestrator">, 
   const { db } = k.umgebung;
   const orchestrator = holeAgent(c.agentId);
   if (!orchestrator) throw new KnotenFehler("technisch", `Den Agenten „${c.agentId}“ gibt es nicht.`);
+  if (nurDirekt(orchestrator.id)) throw new KnotenFehler("technisch", `„${orchestrator.name}“ arbeitet nur im Chat mit dir, nicht im Workflow.`);
   if (!istOrchestrator(orchestrator)) throw new KnotenFehler("technisch", `„${orchestrator.name}“ darf keine anderen Agenten beauftragen (Agenten-Seite).`);
   const oben = beauftragung(orchestrator, k.schluessel, element ? 2 : 1, [orchestrator.id]);
   if (oben.agenten.length === 0) throw new KnotenFehler("technisch", `„${orchestrator.name}“ hat keine Agenten, die er beauftragen kann.`);

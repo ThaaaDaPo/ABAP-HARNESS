@@ -1,8 +1,10 @@
-// Neues Projekt anlegen: Name, Beschreibung, Instructions für alle Agenten im Projekt, dazu gleich Dateien
-// (Quellen). Links (Confluence, Jira) kommen in die Beschreibung (E-131). Die App legt daraus den Projektordner mit PROJEKT.md und den übrigen Gedächtnis-Dateien an.
+// Neues Projekt anlegen: Name, Beschreibung (Links zu Confluence, Jira – E-131), optional Instructions für alle
+// Agenten im Projekt und gleich Dateien (Quellen). Die App legt daraus den Projektordner mit PROJEKT.md und den
+// übrigen Gedächtnis-Dateien an.
 import { useState } from "react";
 import * as api from "../../api.ts";
-import { alsBase64, istPdf, maxDateiBytes, pdfMeldung } from "../../dateien-lesen.ts";
+import { alsBase64, groessenText, istPdf, maxDateiBytes, pdfMeldung } from "../../dateien-lesen.ts";
+import { Zeichen } from "../Zeichen.tsx";
 
 interface Eigenschaften {
   angelegt: (id: string) => void;
@@ -11,13 +13,13 @@ interface Eigenschaften {
 export function NeuesProjekt({ angelegt }: Eigenschaften) {
   const [name, setName] = useState("");
   const [beschreibung, setBeschreibung] = useState("");
-  const [instructions, setInstructions] = useState("");
+  const [instructions, setInstructions] = useState<string | null>(null);
   const [dateien, setDateien] = useState<File[]>([]);
   const [fehler, setFehler] = useState<string | null>(null);
   const [beschaeftigt, setBeschaeftigt] = useState(false);
+  const [ziehen, setZiehen] = useState(false);
 
-  function nimmDateien(liste: FileList | null) {
-    const neu = [...(liste ?? [])];
+  function nimmDateien(neu: File[]) {
     if (neu.some(istPdf)) setFehler(pdfMeldung);
     const zuGross = neu.filter((d) => d.size > maxDateiBytes);
     if (zuGross.length > 0) setFehler(`Zu groß (höchstens 25 MB): ${zuGross.map((d) => d.name).join(", ")}`);
@@ -28,12 +30,12 @@ export function NeuesProjekt({ angelegt }: Eigenschaften) {
     setFehler(null);
     setBeschaeftigt(true);
     try {
-      const projekt = await api.legeProjektAn({ name, beschreibung, instructions });
+      const projekt = await api.legeProjektAn({ name, beschreibung, instructions: instructions ?? "" });
       // Danach die Dateien; scheitert hier etwas, gibt es das Projekt trotzdem – dann auf der Projektseite nachholen
       try {
         for (let i = 0; i < dateien.length; i += 10) await api.ladeQuellenHoch(projekt.id, await Promise.all(dateien.slice(i, i + 10).map(alsBase64)));
       } catch (e) {
-        alert(`Das Projekt ist angelegt, aber nicht alles kam an: ${(e as Error).message}\nBitte auf der Projektseite nachholen.`);
+        alert(`Das Projekt ist angelegt, aber nicht alle Dateien kamen an: ${(e as Error).message}`);
       }
       angelegt(projekt.id);
     } catch (e) {
@@ -44,59 +46,88 @@ export function NeuesProjekt({ angelegt }: Eigenschaften) {
   }
 
   return (
-    <section className="detail">
-      <h2>Neues Projekt</h2>
-      <p className="hinweis">
-        Ein Projekt ist ein Thema mit eigenen Chats. Was entschieden ist, was offen ist und wie der Stand ist, steht in Markdown-Dateien des Projekts –
-        jeder Chat darin kennt es, ohne dass du es neu erklärst. So bleiben Chats kurz.
-      </p>
-      {fehler && <div className="fehlerleiste" onClick={() => setFehler(null)}>{fehler}</div>}
+    <section className="projekt-neu">
       <form
-        className="formular"
+        className={`projekt-neu-karte${ziehen ? " ziehen" : ""}`}
         onSubmit={(e) => {
           e.preventDefault();
           void lege();
         }}
+        onDragOver={(e) => {
+          if (!e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          setZiehen(true);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setZiehen(false);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setZiehen(false);
+          nimmDateien([...e.dataTransfer.files]);
+        }}
       >
-        <label>
-          Name
-          <input value={name} onChange={(e) => setName(e.target.value)} autoFocus placeholder="z. B. Rechnungsprüfung Z-Report" />
-        </label>
-        <label>
-          Beschreibung
-          <span className="hinweis">
-            Worum es geht, gern mit Links zu Confluence oder Jira. Steht am Anfang von PROJEKT.md und im Kontext jedes Agenten – was der Agent
-            unter einem Link findet, hält er im Gedächtnis fest.
-          </span>
-          <textarea className="lesbar" rows={4} value={beschreibung} onChange={(e) => setBeschreibung(e.target.value)} />
-        </label>
-        <label>
-          Instructions für das Projekt (optional)
-          <span className="hinweis">Gelten für alle Agenten, die im Projekt arbeiten – zusätzlich zu ihren eigenen, z. B. Paket, Namensraum, Stil.</span>
-          <textarea rows={4} value={instructions} onChange={(e) => setInstructions(e.target.value)} />
-        </label>
+        <h1>Neues Projekt</h1>
+        {fehler && (
+          <div className="fehlerleiste" onClick={() => setFehler(null)}>
+            {fehler}
+          </div>
+        )}
+        <input className="projekt-neu-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus placeholder="Name" />
+        <textarea
+          className="projekt-neu-text"
+          rows={4}
+          value={beschreibung}
+          onChange={(e) => setBeschreibung(e.target.value)}
+          placeholder="Worum geht es? Links zu Confluence oder Jira"
+          title="Steht am Anfang von PROJEKT.md und im Kontext jedes Agenten"
+        />
+        {instructions !== null && (
+          <textarea
+            className="projekt-neu-text"
+            rows={4}
+            value={instructions}
+            onChange={(e) => setInstructions(e.target.value)}
+            placeholder="Instructions für alle Agenten im Projekt, z. B. Paket, Namensraum, Stil"
+            autoFocus
+          />
+        )}
 
-        <div className="feld">
-          <span className="feld-titel">Dateien</span>
-          <span className="hinweis">Spezifikationen, Mails, Excel … (keine PDFs). Text aus Word, Excel, PowerPoint liest die App aus. Die Agenten lesen sie bei Bedarf.</span>
-          <input type="file" multiple onChange={(e) => nimmDateien(e.target.files)} />
-          {dateien.length > 0 && (
-            <ul className="fest-liste">
-              {dateien.map((d, i) => (
-                <li key={`${d.name}-${i}`}>
-                  {d.name}{" "}
-                  <button type="button" className="knopf-klein" onClick={() => setDateien((liste) => liste.filter((_, j) => j !== i))}>
-                    entfernen
-                  </button>
-                </li>
-              ))}
-            </ul>
+        {dateien.length > 0 && (
+          <div className="projekt-neu-dateien">
+            {dateien.map((d, i) => (
+              <span key={`${d.name}-${i}`} className="anhang-marke" title={groessenText(d.size)}>
+                <Zeichen name="bueroklammer" groesse={12} />
+                {d.name}
+                <button type="button" className="anhang-weg" onClick={() => setDateien((liste) => liste.filter((_, j) => j !== i))} title="Entfernen" aria-label={`${d.name} entfernen`}>
+                  <Zeichen name="kreuz" groesse={11} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+
+        <div className="projekt-neu-fuss">
+          <label className="knopf-symbol gross" title="Dateien hinzufügen (oder hierher ziehen) – Spezifikationen, Mails, Excel …, keine PDFs">
+            <Zeichen name="bueroklammer" groesse={16} />
+            <input
+              type="file"
+              multiple
+              hidden
+              onChange={(e) => {
+                nimmDateien([...(e.target.files ?? [])]);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          {instructions === null && (
+            <button type="button" className="knopf-symbol gross" onClick={() => setInstructions("")} title="Instructions für alle Agenten im Projekt">
+              <Zeichen name="schild" groesse={16} />
+            </button>
           )}
-        </div>
-
-        <div className="knopfreihe">
+          <span className="leiste-luecke" />
           <button type="submit" className="knopf haupt" disabled={beschaeftigt || !name.trim()}>
-            {beschaeftigt ? "Lege an …" : "Projekt anlegen"}
+            {beschaeftigt ? "Lege an …" : "Anlegen"}
           </button>
         </div>
       </form>

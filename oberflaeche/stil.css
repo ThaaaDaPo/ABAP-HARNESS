@@ -1275,11 +1275,61 @@ details.sprach-beitrag { display: block; }
 .projekt-neuer-chat:hover { color: var(--text); background: var(--schwebe); }
 /* Im Kopf eines Projekt-Chats */
 .projekt-marke { flex: none; color: var(--text-leise); }
-/* Projektseite */
-.projekt-beschreibung { margin: 0; white-space: pre-wrap; max-width: 860px; }
-.projekt-leer { padding: 2px 10px; margin: 0; font-size: 12.5px; }
+/* Projektseite (E-175): Mitte in Lesebreite, rechts die Leiste wie im Chat */
 .seiten-liste .liste-knopf { align-self: flex-start; margin: 4px 10px 0; }
-.datei-knopf { cursor: pointer; }
+.projekt-seite { position: relative; }
+.projekt-koerper { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 24px 48px; }
+.projekt-mitte-inhalt { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.projekt-kopf-name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 8px; margin-left: -8px; border: none; border-radius: 7px; background: none; color: var(--text); font-size: 14px; }
+.projekt-kopf-name > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.projekt-kopf-name .zeichen { color: var(--text-leise); }
+.projekt-kopf-name:hover:not(:disabled) { background: var(--schwebe); }
+.projekt-kopf-trenner { color: var(--text-sehr-leise); margin: 0 -4px; }
+.projekt-titel { margin: 28px 0 0; font-size: 28px; font-weight: 500; letter-spacing: -0.2px; }
+.projekt-beschreibung { color: var(--text-leise); font-size: 14.5px; line-height: 1.6; margin-top: -6px; }
+.projekt-beschreibung .markdown > :first-child { margin-top: 0; }
+.projekt-beschreibung .markdown > :last-child { margin-bottom: 0; }
+/* „Neuer Chat“ sieht aus wie ein Eingabefeld – ein Klick, und man schreibt */
+.projekt-neuer-chat-feld { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 8px; padding: 16px 18px; border: 1px solid var(--rand-stark); border-radius: 18px; background: var(--flaeche); color: var(--text-sehr-leise); font-size: 15px; text-align: left; transition: border-color 0.15s, background 0.15s; }
+.projekt-neuer-chat-feld:hover { border-color: rgba(255, 255, 255, 0.26); background: var(--flaeche-2); color: var(--text-leise); }
+.projekt-chatliste { display: flex; flex-direction: column; margin-top: 8px; border-top: 1px solid var(--rand); }
+.projekt-chat { display: flex; align-items: center; gap: 10px; padding: 13px 6px; border: none; border-bottom: 1px solid var(--rand); background: none; text-align: left; }
+.projekt-chat:hover { background: var(--schwebe); }
+.projekt-chat-titel { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; }
+.projekt-chat-zeit { flex: none; font-size: 12px; color: var(--text-sehr-leise); }
+.projekt-mitte-inhalt.agent-felder { margin-top: 20px; }
+.agent-felder textarea.kurz { min-height: 96px; }
+.projekt-werkzeuge { display: flex; flex-direction: column; border-top: 1px solid var(--rand); }
+.projekt-werkzeug { border-bottom: 1px solid var(--rand); }
+.projekt-werkzeug summary { display: flex; align-items: center; gap: 10px; padding: 10px 4px; cursor: pointer; list-style: none; }
+.projekt-werkzeug summary::-webkit-details-marker { display: none; }
+.projekt-werkzeug summary .zeichen { color: var(--text-sehr-leise); }
+.projekt-werkzeug-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-leise); font-size: 13px; }
+.projekt-werkzeug[open] .projekt-werkzeug-text { white-space: normal; }
+.projekt-werkzeug > pre { margin: 0 0 10px; }
+.projekt-datei { gap: 10px; padding-top: 6px; }
+.projekt-datei-leiste { display: flex; align-items: center; gap: 6px; min-height: 32px; }
+.projekt-datei-leiste a.knopf-symbol { color: var(--text-leise); }
+.projekt-markdown { font-size: 14.5px; line-height: 1.65; }
+.projekt-editor { min-height: calc(100vh - 170px); border-radius: 12px; line-height: 1.55; }
+.marke.warnung { background: var(--warnung-hell); color: var(--warnung); }
+/* Leiste rechts: Knopf in der Abschnittszeile, gewählte Zeile, Dateien hineinziehen */
+.spalte-abschnitt h3 .spalte-knopf { margin-left: auto; display: inline-flex; }
+.spalte-abschnitt h3 .knopf-symbol { width: 22px; height: 22px; }
+.spalte-zeile.aktiv { background: var(--flaeche-2); color: var(--text); }
+.projekt-spalte label.knopf-symbol { cursor: pointer; }
+.projekt-spalte.ziehen, .projekt-neu-karte.ziehen { box-shadow: inset 0 0 0 2px var(--akzent); }
+/* Neues Projekt: eine ruhige Karte in der Mitte */
+.projekt-neu { display: flex; justify-content: center; overflow-y: auto; padding: 10vh 24px 48px; }
+.projekt-neu-karte { width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: 12px; border-radius: 18px; }
+.projekt-neu-karte h1 { margin: 0 0 8px; font-size: 28px; font-weight: 500; }
+.projekt-neu-name, .projekt-neu-text { width: 100%; padding: 12px 14px; border: 1px solid var(--rand); border-radius: 12px; background: var(--flaeche); }
+.projekt-neu-name { font-size: 16px; }
+.projekt-neu-text { resize: vertical; line-height: 1.55; }
+.projekt-neu-name:focus, .projekt-neu-text:focus { outline: none; border-color: var(--rand-stark); background: var(--flaeche-2); }
+.projekt-neu-dateien { display: flex; flex-wrap: wrap; gap: 6px; }
+.projekt-neu-fuss { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+.projekt-neu-fuss label.knopf-symbol { cursor: pointer; }
 .formular-zeile > input { flex: 1; min-width: 0; }
 /* Fieldsets wachsen sonst mit dem längsten Text über das Formular hinaus */
 fieldset.feld { min-inline-size: 0; }

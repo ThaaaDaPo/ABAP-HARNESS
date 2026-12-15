@@ -5,8 +5,10 @@
 // Gespeichert wird mit „Speichern“; Regeln und An/Aus der Tools wirken dagegen sofort (useAgentRegeln).
 // Der Sprachassistent bekommt keine MCP-Server, Skills oder Workflows – bei ihm stehen seine fest eingebauten
 // Werkzeuge und Regeln (E-112, E-114), dazu Instructions und „Darf beauftragen“ wie bei jedem (E-118).
+// Der Einrichter hat dazu seine Werkzeuge „Einrichtung“ (E-174); ihn selbst bietet „Darf beauftragen“ nirgends an.
 import { useState } from "react";
 import { eingebautServer, eingebautStandardRegel } from "../../../gemeinsam/eingebaut.ts";
+import { einrichtungServer, nurDirekt } from "../../../gemeinsam/einrichter.ts";
 import { istSkript, skriptServer, skriptTool } from "../../../gemeinsam/skills.ts";
 import type { Agent, AgentDaten, InstructionsUebersicht, McpServer, ModellInfo, ServerRegeln, SprachAgentInfo, ToolRegel, WorkflowInfo } from "../../../gemeinsam/typen.ts";
 import { startVon } from "../../../gemeinsam/workflow/pruefen.ts";
@@ -56,13 +58,16 @@ export function AgentFormular(e: Eigenschaften) {
 
   // Nur Workflows mit „Start durch Agent“ sind wählbar
   const startbar = e.workflows.filter((w) => w.definition && startVon(w.definition).durchAgent);
-  const andere = agenten.filter((a) => a.id !== agent.id);
+  // Den Einrichter beauftragt niemand (E-174)
+  const andere = agenten.filter((a) => a.id !== agent.id && !nurDirekt(a.id));
   const skills = instructions?.skills ?? [];
   const alleInstructions = instructions?.instructions ?? [];
   // Skripte in den Skills des Agenten – dann gibt es das Werkzeug skript_ausfuehren
   const skripte = skills.filter((s) => daten.skills.includes(s.pfad)).flatMap((s) => s.dateien.filter(istSkript).map((d) => `${s.name}: ${d}`));
   const skriptRegel = regelnVon(skriptServer);
   const eingebaut = regelnVon(eingebautServer);
+  // Nur beim Einrichter: seine Werkzeuge (E-174)
+  const einrichtung = regelnVon(einrichtungServer);
 
   /**
    * Ein Tool aus- bzw. wieder einschalten. Aus = eigene Regel „Verbieten“. An = eigene Regel weg; ist die
@@ -115,6 +120,19 @@ export function AgentFormular(e: Eigenschaften) {
       zugeordnet: true,
       tools: [...toolsVon(eingebaut, eingebautStandardRegel), ...(skripte.length > 0 ? toolsVon(skriptRegel) : [])],
     },
+    ...(einrichtung
+      ? [
+          {
+            kategorie: "werkzeuge" as const,
+            gruppe: "Eingebaut",
+            schluessel: einrichtungServer,
+            name: einrichtung.name,
+            zeichen: "einstellungen" as const,
+            zugeordnet: true,
+            tools: toolsVon(einrichtung),
+          },
+        ]
+      : []),
     ...startbar.map((w) => ({
       kategorie: "werkzeuge" as const,
       gruppe: "Workflows",
@@ -218,7 +236,8 @@ export function AgentFormular(e: Eigenschaften) {
 
   const skriptAn = skriptRegel !== null && skripte.length > 0 && toolAn(skriptRegel, skriptTool);
   const eingebautAn = eingebaut !== null && eingebaut.tools.some((t) => toolAn(eingebaut, t.name));
-  const anzahlWerkzeuge = daten.mcpServer.length + (eingebautAn ? 1 : 0) + (skriptAn ? 1 : 0);
+  const einrichtungAn = einrichtung !== null && einrichtung.tools.some((t) => toolAn(einrichtung, t.name));
+  const anzahlWerkzeuge = daten.mcpServer.length + (eingebautAn ? 1 : 0) + (skriptAn ? 1 : 0) + (einrichtungAn ? 1 : 0);
 
   return (
     <>
@@ -292,6 +311,16 @@ export function AgentFormular(e: Eigenschaften) {
                   titel="Hat jeder Agent. projekt_* nur in Chats eines Projekts."
                   regeln={eingebaut}
                   setzeRegel={(tool, regel, umgebung) => regeln.setzeRegel(eingebautServer, tool, regel, umgebung)}
+                  beschaeftigt={regeln.beschaeftigt}
+                />
+              )}
+              {einrichtung && einrichtungAn && (
+                <ServerZeile
+                  name={einrichtung.name}
+                  zeichen="einstellungen"
+                  titel="Nur in deinem eigenen Chat mit dem Einrichter"
+                  regeln={einrichtung}
+                  setzeRegel={(tool, regel, umgebung) => regeln.setzeRegel(einrichtungServer, tool, regel, umgebung)}
                   beschaeftigt={regeln.beschaeftigt}
                 />
               )}

@@ -19,6 +19,7 @@ import type { AufgabenStatus } from "../../gemeinsam/typen.ts";
 import type { BuilderUmgebung, ErgebnisAbschnitt, LaufAusloeser, LaufStatus, WorkflowInfo } from "../../gemeinsam/workflow/typen.ts";
 import type { ChatDienst, ChatErgaenzung, SitzungsVorgaben } from "../chat/chat-dienst.ts";
 import { meldeUebersicht } from "../chat/live-verteiler.ts";
+import { nurDirekt } from "../../gemeinsam/einrichter.ts";
 import { holeAgent, holeAlleAgenten } from "../agenten/agenten-ordner.ts";
 import { holeAufgabe, holeAlleAufgaben, type AufgabeIntern } from "../datenbank/aufgaben.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
@@ -103,7 +104,8 @@ export class WorkflowDienst implements AblaufUmgebung, ChatErgaenzung {
 
   /** Agenten mit kurzer Beschreibung und wen sie beauftragen dürfen – was der Builder kennen muss. */
   umgebung(): BuilderUmgebung {
-    const agenten = holeAlleAgenten().map((a) => ({
+    // Den Einrichter kann kein Workflow einsetzen (E-174) – der Builder bietet ihn nicht an, die Prüfung meldet ihn als unbekannt
+    const agenten = holeAlleAgenten().filter((a) => !nurDirekt(a.id)).map((a) => ({
       id: a.id,
       name: a.name,
       beschreibung: a.auftrag.replace(/\s+/g, " ").trim().slice(0, 200),

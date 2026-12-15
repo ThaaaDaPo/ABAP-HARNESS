@@ -6,6 +6,7 @@
 // Den Ordner gibt es einmal je Prozess, wie die MCP-Server (server-liste.ts).
 import fs from "node:fs";
 import path from "node:path";
+import { einrichterId } from "../../gemeinsam/einrichter.ts";
 import type { Agent, AgentDaten } from "../../gemeinsam/typen.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import { Fehler } from "../fehler.ts";
@@ -85,14 +86,14 @@ export function holeAgent(id: string): Agent | null {
   return gespeichert ? { id, ...gespeichert.daten } : null;
 }
 
-/** Standard-Agent zuerst, dann der Sprachassistent, dann nach Namen */
+/** Standard-Agent zuerst, dann der Sprachassistent und der Einrichter, dann nach Namen */
 export function holeAlleAgenten(): Agent[] {
   const ids = fs
     .readdirSync(agentenOrdner(), { withFileTypes: true })
     .filter((e) => e.isFile() && e.name.endsWith(agentEndung))
     .map((e) => e.name.slice(0, -agentEndung.length))
     .filter((id) => kennungsMuster.test(id));
-  const rang = (a: Agent) => (a.id === standardAgentId ? 0 : a.id === sprachAgentId ? 1 : 2);
+  const rang = (a: Agent) => (a.id === standardAgentId ? 0 : a.id === sprachAgentId ? 1 : a.id === einrichterId ? 2 : 3);
   return ids
     .flatMap((id) => holeAgent(id) ?? [])
     .sort((a, b) => rang(a) - rang(b) || a.name.localeCompare(b.name, "de"));

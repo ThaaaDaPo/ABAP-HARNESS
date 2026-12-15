@@ -1,15 +1,18 @@
-// Projektseite (seit 2026-12-10). Links: Übersicht, das Gedächtnis (Markdown-Dateien, die Agenten und David
-// pflegen) und die Quellen (hochgeladen, nur lesen). Rechts die Übersicht – Beschreibung, Instructions,
-// Chats, was die Agenten bekommen – oder die gewählte Datei.
+// Projektseite (seit 2026-12-10, neu gestaltet E-175). In der Mitte das Projekt mit „Neuer Chat“ und seinen
+// Chats – oder, was rechts gewählt ist: eine Datei, die Instructions (Bearbeiten) oder der Kontext der Agenten.
+// Rechts die Leiste wie im Chat: Gedächtnis, Notizen, Quellen, Projekt (ProjektSpalte). Knopf oben rechts schaltet sie.
 // Ohne projektId: neues Projekt anlegen.
 import { useCallback, useEffect, useState } from "react";
 import type { ProjektAnsicht } from "../../gemeinsam/projekt.ts";
 import type { Aufgabe } from "../../gemeinsam/typen.ts";
 import * as api from "../api.ts";
 import { alsBase64, istPdf, maxDateiBytes, pdfMeldung } from "../dateien-lesen.ts";
+import { MehrMenue } from "../komponenten/MehrMenue.tsx";
 import { NeuesProjekt } from "../komponenten/projekt/NeuesProjekt.tsx";
 import { ProjektDateiAnsicht } from "../komponenten/projekt/ProjektDateiAnsicht.tsx";
-import { ProjektUebersicht } from "../komponenten/projekt/ProjektUebersicht.tsx";
+import { ProjektSpalte, type ProjektInhalt } from "../komponenten/projekt/ProjektSpalte.tsx";
+import { ProjektBearbeiten, ProjektKontext, ProjektUebersicht } from "../komponenten/projekt/ProjektUebersicht.tsx";
+import { Zeichen } from "../komponenten/Zeichen.tsx";
 import { useUebersicht } from "../live/useUebersicht.ts";
 
 interface Eigenschaften {
@@ -22,12 +25,16 @@ interface Eigenschaften {
   neuerChat: (projektId: string) => void;
 }
 
+const spaltenSchluessel = "projekt-spalte";
+
 export function ProjektSeite({ projektId, chats, angelegt, geloescht, zeigeChat, neuerChat }: Eigenschaften) {
   const [ansicht, setAnsicht] = useState<ProjektAnsicht | null>(null);
-  /** Gewählte Datei; null = Übersicht */
-  const [pfad, setPfad] = useState<string | null>(null);
+  const [inhalt, setInhalt] = useState<ProjektInhalt>({ art: "uebersicht" });
   const [fehler, setFehler] = useState<string | null>(null);
   const [laedtHoch, setLaedtHoch] = useState(false);
+  // Anfangs offen; zugeklappt bleibt sie zu
+  const [spalteOffen, setSpalteOffen] = useState(() => localStorage.getItem(spaltenSchluessel) !== "zu");
+  useEffect(() => localStorage.setItem(spaltenSchluessel, spalteOffen ? "offen" : "zu"), [spalteOffen]);
 
   const lade = useCallback(() => {
     if (projektId) api.holeProjekt(projektId).then(setAnsicht).catch((e) => setFehler(e.message));
@@ -41,26 +48,24 @@ export function ProjektSeite({ projektId, chats, angelegt, geloescht, zeigeChat,
   if (!projektId) return <NeuesProjekt angelegt={angelegt} />;
   if (!ansicht) return <section className="detail">{fehler ? <div className="fehlerleiste">{fehler}</div> : <div className="leer mitte">Lädt …</div>}</section>;
 
-  const gedaechtnis = ansicht.dateien.filter((d) => d.art === "gedaechtnis");
-  const quellen = ansicht.dateien.filter((d) => d.art === "quelle");
-  const datei = ansicht.dateien.find((d) => d.pfad === pfad) ?? null;
+  const datei = inhalt.art === "datei" ? (ansicht.dateien.find((d) => d.pfad === inhalt.pfad) ?? null) : null;
+  const zurUebersicht = () => setInhalt({ art: "uebersicht" });
 
   async function neueNotiz() {
-    const name = prompt("Name der Notiz (wird zu notizen/<name>.md):");
+    const name = prompt("Name der Notiz:");
     const sauber = name?.trim().replace(/\.md$/i, "").replace(/[\\/:*?"<>|]/g, "-");
     if (!sauber || !projektId) return;
     try {
       await api.speichereProjektDatei(projektId, `notizen/${sauber}.md`, `# ${name!.trim()}\n\n`);
       lade();
-      setPfad(`notizen/${sauber}.md`);
+      setInhalt({ art: "datei", pfad: `notizen/${sauber}.md` });
     } catch (e) {
       setFehler((e as Error).message);
     }
   }
 
-  async function ladeHoch(liste: FileList | null) {
-    if (!projektId) return;
-    const dateien = [...(liste ?? [])];
+  async function ladeHoch(dateien: File[]) {
+    if (!projektId || dateien.length === 0) return;
     if (dateien.some(istPdf)) setFehler(pdfMeldung);
     const passend = dateien.filter((d) => !istPdf(d) && d.size <= maxDateiBytes);
     if (passend.length < dateien.filter((d) => !istPdf(d)).length) setFehler("Dateien über 25 MB nimmt die App nicht an.");
@@ -87,64 +92,80 @@ export function ProjektSeite({ projektId, chats, angelegt, geloescht, zeigeChat,
     }
   }
 
+  // Unter dem Projektnamen im Kopf: wo man gerade ist
+  const ort = datei ? datei.pfad : inhalt.art === "bearbeiten" ? "Bearbeiten" : inhalt.art === "kontext" ? "Kontext der Agenten" : null;
+
   return (
-    <div className="zweispaltig">
-      <aside className="seiten-liste">
-        <button className={pfad === null ? "listen-eintrag aktiv" : "listen-eintrag"} onClick={() => setPfad(null)}>
-          <span className="chat-titel">Übersicht</span>
-        </button>
-
-        <div className="listen-titel">Gedächtnis</div>
-        {gedaechtnis.map((d) => (
-          <button key={d.pfad} className={d.pfad === pfad ? "listen-eintrag aktiv" : "listen-eintrag"} onClick={() => setPfad(d.pfad)} title={d.pfad}>
-            <span className="chat-titel">{d.pfad}</span>
+    <div className="chat-rahmen">
+      <div className="chat-seite projekt-seite">
+        <header className="chat-kopf">
+          {ort && (
+            <button className="knopf-symbol gross" onClick={zurUebersicht} title="Zur Übersicht" aria-label="Zurück">
+              <Zeichen name="pfeilLinks" groesse={16} />
+            </button>
+          )}
+          <button className="projekt-kopf-name" onClick={zurUebersicht} disabled={!ort}>
+            <Zeichen name="ordner" groesse={14} />
+            <span>{ansicht.projekt.name}</span>
           </button>
-        ))}
-        <button className="knopf-klein liste-knopf" onClick={() => void neueNotiz()}>
-          + Notiz
-        </button>
-
-        <div className="listen-titel">Quellen</div>
-        {quellen.length === 0 && <p className="leer projekt-leer">Noch keine.</p>}
-        {quellen.map((d) => (
-          <button key={d.pfad} className={d.pfad === pfad ? "listen-eintrag aktiv" : "listen-eintrag"} onClick={() => setPfad(d.pfad)} title={d.pfad}>
-            <span className="chat-titel">{d.pfad.replace(/^quellen\//, "")}</span>
+          {ort && (
+            <>
+              <span className="projekt-kopf-trenner">/</span>
+              <span className="chat-kopf-titel">{ort}</span>
+            </>
+          )}
+          <span className="leiste-luecke" />
+          <MehrMenue
+            eintraege={[
+              { titel: "Bearbeiten", zeichen: "stift", aktion: () => setInhalt({ art: "bearbeiten" }) },
+              { titel: "Neuer Chat", zeichen: "chat", aktion: () => neuerChat(projektId) },
+              { titel: "Löschen", zeichen: "papierkorb", aktion: () => void loescheProjekt(), gefaehrlich: true },
+            ]}
+          />
+          <button
+            className={`knopf-symbol gross spalten-knopf${spalteOffen ? " offen" : ""}`}
+            onClick={() => setSpalteOffen(!spalteOffen)}
+            title={spalteOffen ? "Leiste schließen" : "Gedächtnis, Notizen, Quellen"}
+          >
+            <Zeichen name="spalte" groesse={16} />
           </button>
-        ))}
-        <label className="knopf-klein liste-knopf datei-knopf">
-          {laedtHoch ? "Lädt hoch …" : "+ Dateien"}
-          <input type="file" multiple hidden disabled={laedtHoch} onChange={(e) => void ladeHoch(e.target.files).then(() => (e.target.value = ""))} />
-        </label>
-      </aside>
+        </header>
 
-      <section className="detail breit">
-        {fehler && (
-          <div className="fehlerleiste" onClick={() => setFehler(null)}>
-            {fehler}
-          </div>
-        )}
-        {datei ? (
-          <ProjektDateiAnsicht
-            key={datei.pfad}
-            projektId={projektId}
-            datei={datei}
-            geaendert={lade}
-            geloescht={() => {
-              setPfad(null);
-              lade();
-            }}
-          />
-        ) : (
-          <ProjektUebersicht
-            ansicht={ansicht}
-            chats={chats}
-            geaendert={lade}
-            loesche={() => void loescheProjekt()}
-            zeigeChat={zeigeChat}
-            neuerChat={() => neuerChat(projektId)}
-          />
-        )}
-      </section>
+        <div className="projekt-koerper">
+          {fehler && (
+            <div className="fehlerleiste projekt-mitte-inhalt" onClick={() => setFehler(null)}>
+              {fehler}
+            </div>
+          )}
+          {inhalt.art === "datei" && datei && (
+            <ProjektDateiAnsicht
+              key={datei.pfad}
+              projektId={projektId}
+              datei={datei}
+              geaendert={lade}
+              geloescht={() => {
+                zurUebersicht();
+                lade();
+              }}
+            />
+          )}
+          {inhalt.art === "datei" && !datei && <div className="leer mitte">Die Datei gibt es nicht mehr.</div>}
+          {inhalt.art === "bearbeiten" && (
+            <ProjektBearbeiten
+              key={JSON.stringify(ansicht.projekt)}
+              ansicht={ansicht}
+              abbrechen={zurUebersicht}
+              gespeichert={() => {
+                lade();
+                zurUebersicht();
+              }}
+            />
+          )}
+          {inhalt.art === "kontext" && <ProjektKontext ansicht={ansicht} />}
+          {inhalt.art === "uebersicht" && <ProjektUebersicht ansicht={ansicht} chats={chats} zeigeChat={zeigeChat} neuerChat={() => neuerChat(projektId)} />}
+        </div>
+      </div>
+      {spalteOffen && <ProjektSpalte ansicht={ansicht} inhalt={inhalt} zeige={setInhalt} neueNotiz={() => void neueNotiz()} ladeHoch={(d) => void ladeHoch(d)} laedtHoch={laedtHoch} />}
     </div>
   );
 }

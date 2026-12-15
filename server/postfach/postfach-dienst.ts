@@ -15,6 +15,7 @@ import { standardAgentId } from "../agenten/agenten-ordner.ts";
 import { holeAufgabe, umgebungDer } from "../datenbank/aufgaben.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import { eingebautServer } from "../../gemeinsam/eingebaut.ts";
+import { einrichtungServer } from "../../gemeinsam/einrichter.ts";
 import { fuehreAufrufAus, skriptServer, type SkriptAufruf } from "../instructions/skript-werkzeug.ts";
 import { holeServer } from "../mcp/server-liste.ts";
 import * as postfach from "../datenbank/postfach.ts";
@@ -62,7 +63,7 @@ export class PostfachDienst {
 
     // skript_ausfuehren ist ein Werkzeug der App, kein eingetragener Server
     const istSkript = eintrag.server === skriptServer;
-    const istEingebaut = eintrag.server === eingebautServer;
+    const istEingebaut = eintrag.server === eingebautServer || eintrag.server === einrichtungServer;
     const server = holeServer(eintrag.server);
     if (!server && !istSkript && !istEingebaut) throw new Fehler(409, `Der Server ${eintrag.server} ist nicht mehr eingetragen.`);
     // Hat David das Tool inzwischen verboten, gilt das auch für alte Vorschläge – nach den Regeln

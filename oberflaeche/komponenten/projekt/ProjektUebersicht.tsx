@@ -1,142 +1,134 @@
-// Übersicht eines Projekts: Name, Beschreibung und Projekt-Instructions (bearbeitbar), die Chats
-// und – damit nichts verborgen bleibt (E-114) – was jeder Agent im Projekt zusätzlich bekommt.
+// Mitte der Projektseite (E-175): Name und Beschreibung (Links anklickbar), „Neuer Chat“ und die Chats des
+// Projekts. Bearbeiten (Name, Beschreibung, Instructions) als eigene Ansicht – ProjektBearbeiten.
 import { useState } from "react";
 import type { ProjektAnsicht } from "../../../gemeinsam/projekt.ts";
 import type { Aufgabe } from "../../../gemeinsam/typen.ts";
 import * as api from "../../api.ts";
+import { zeitText } from "../geplant/texte.ts";
+import { Markdown } from "../Markdown.tsx";
 import { Zeichen } from "../Zeichen.tsx";
 
-interface Eigenschaften {
+interface UebersichtsEigenschaften {
   ansicht: ProjektAnsicht;
   chats: Aufgabe[];
-  geaendert: () => void;
-  loesche: () => void;
   zeigeChat: (id: string) => void;
   neuerChat: () => void;
 }
 
-export function ProjektUebersicht({ ansicht, chats, geaendert, loesche, zeigeChat, neuerChat }: Eigenschaften) {
+export function ProjektUebersicht({ ansicht, chats, zeigeChat, neuerChat }: UebersichtsEigenschaften) {
   const { projekt } = ansicht;
-  const [entwurf, setEntwurf] = useState<{ name: string; beschreibung: string; instructions: string } | null>(null);
+  // Neueste zuerst
+  const sortiert = [...chats].sort((a, b) => b.erstelltAm.localeCompare(a.erstelltAm));
+  return (
+    <div className="projekt-mitte-inhalt">
+      <h1 className="projekt-titel">{projekt.name}</h1>
+      {projekt.beschreibung && (
+        <div className="projekt-beschreibung">
+          <Markdown text={projekt.beschreibung} />
+        </div>
+      )}
+
+      <button className="projekt-neuer-chat-feld" onClick={neuerChat} title="Jeder Chat kennt das Gedächtnis des Projekts">
+        <Zeichen name="stift" groesse={15} />
+        <span>Neuer Chat</span>
+      </button>
+
+      {sortiert.length > 0 && (
+        <div className="projekt-chatliste">
+          {sortiert.map((c) => (
+            <button key={c.id} className="projekt-chat" onClick={() => zeigeChat(c.id)}>
+              <span className="projekt-chat-titel">{c.titel}</span>
+              {c.status === "arbeitet" && <span className="kreisel klein" title="Arbeitet" />}
+              {c.status === "wartet" && <span className="roter-punkt" title="Wartet auf dich" />}
+              <span className="projekt-chat-zeit">{zeitText(c.erstelltAm)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface BearbeitenEigenschaften {
+  ansicht: ProjektAnsicht;
+  gespeichert: () => void;
+  abbrechen: () => void;
+}
+
+/** Name, Beschreibung und Instructions des Projekts */
+export function ProjektBearbeiten({ ansicht, gespeichert, abbrechen }: BearbeitenEigenschaften) {
+  const { projekt } = ansicht;
+  const [entwurf, setEntwurf] = useState({ name: projekt.name, beschreibung: projekt.beschreibung, instructions: projekt.instructions });
   const [fehler, setFehler] = useState<string | null>(null);
+  const [beschaeftigt, setBeschaeftigt] = useState(false);
+  const geaendert = entwurf.name !== projekt.name || entwurf.beschreibung !== projekt.beschreibung || entwurf.instructions !== projekt.instructions;
 
   async function speichere() {
-    if (!entwurf) return;
     setFehler(null);
+    setBeschaeftigt(true);
     try {
       await api.aendereProjekt(projekt.id, entwurf);
-      setEntwurf(null);
-      geaendert();
+      gespeichert();
     } catch (e) {
       setFehler((e as Error).message);
+    } finally {
+      setBeschaeftigt(false);
     }
   }
 
   return (
-    <>
-      <div className="server-kopf">
-        <h2>{projekt.name}</h2>
-        <div className="knopfreihe">
-          {!entwurf && (
-            <button className="knopf" onClick={() => setEntwurf({ name: projekt.name, beschreibung: projekt.beschreibung, instructions: projekt.instructions })}>
-              Bearbeiten
-            </button>
-          )}
-          <button className="knopf" onClick={loesche}>
-            Löschen
-          </button>
-        </div>
-      </div>
+    <form
+      className="projekt-mitte-inhalt agent-felder"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void speichere();
+      }}
+    >
       {fehler && <div className="fehlerleiste">{fehler}</div>}
+      <label>
+        <span>Name</span>
+        <input value={entwurf.name} onChange={(e) => setEntwurf({ ...entwurf, name: e.target.value })} />
+      </label>
+      <label title="Steht am Anfang von PROJEKT.md und im Kontext jedes Agenten">
+        <span>Beschreibung</span>
+        <textarea className="kurz" value={entwurf.beschreibung} onChange={(e) => setEntwurf({ ...entwurf, beschreibung: e.target.value })} placeholder="Worum geht es? Links zu Confluence oder Jira" />
+      </label>
+      <label title="Gelten für alle Agenten im Projekt, zusätzlich zu ihren eigenen – ab der nächsten Nachricht">
+        <span>Instructions</span>
+        <textarea value={entwurf.instructions} onChange={(e) => setEntwurf({ ...entwurf, instructions: e.target.value })} placeholder="z. B. Paket, Namensraum, Stil" />
+      </label>
+      <div className="knopfreihe">
+        <span className="leiste-luecke" />
+        <button type="button" className="knopf leise" onClick={abbrechen} disabled={beschaeftigt}>
+          Abbrechen
+        </button>
+        <button type="submit" className="knopf haupt" disabled={beschaeftigt || !geaendert || !entwurf.name.trim()}>
+          Speichern
+        </button>
+      </div>
+    </form>
+  );
+}
 
-      {entwurf ? (
-        <form
-          className="formular"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void speichere();
-          }}
-        >
-          <label>
-            Name
-            <input value={entwurf.name} onChange={(e) => setEntwurf({ ...entwurf, name: e.target.value })} />
-          </label>
-          <label>
-            Beschreibung
-            <textarea className="lesbar" rows={4} value={entwurf.beschreibung} onChange={(e) => setEntwurf({ ...entwurf, beschreibung: e.target.value })} />
-          </label>
-          <label>
-            Instructions für das Projekt
-            <span className="hinweis">Gelten für alle Agenten im Projekt, zusätzlich zu ihren eigenen. Wirkt ab der nächsten Nachricht in jedem Chat des Projekts.</span>
-            <textarea rows={6} value={entwurf.instructions} onChange={(e) => setEntwurf({ ...entwurf, instructions: e.target.value })} />
-          </label>
-          <div className="knopfreihe">
-            <button type="submit" className="knopf haupt" disabled={!entwurf.name.trim()}>
-              Speichern
-            </button>
-            <button type="button" className="knopf" onClick={() => setEntwurf(null)}>
-              Verwerfen
-            </button>
-          </div>
-        </form>
-      ) : (
-        <>
-          {projekt.beschreibung ? <p className="projekt-beschreibung">{projekt.beschreibung}</p> : <p className="leer">Keine Beschreibung.</p>}
-          {projekt.instructions && (
-            <details className="parameter">
-              <summary>Instructions für das Projekt</summary>
-              <pre className="fest-text">{projekt.instructions}</pre>
-            </details>
-          )}
-        </>
-      )}
-
-      <div className="feld">
-        <div className="knopfreihe">
-          <h3>Chats</h3>
-          <span className="leiste-luecke" />
-          <button className="knopf haupt klein" onClick={neuerChat}>
-            <Zeichen name="stift" groesse={13} /> Neuer Chat
-          </button>
-        </div>
-        <span className="hinweis">Jeder Chat kennt das Gedächtnis des Projekts. Lieber mehrere kurze Chats als einen langen – vorher „Stand sichern“.</span>
-        {chats.length === 0 && <span className="leer">Noch keine Chats im Projekt.</span>}
-        {chats.map((c) => (
-          <button key={c.id} className="listen-eintrag" onClick={() => zeigeChat(c.id)}>
-            <Zeichen name="chat" groesse={13} />
-            <span className="chat-titel">{c.titel}</span>
-            {c.status === "arbeitet" && <span className="kreisel klein" />}
-            {c.status === "wartet" && <span className="roter-punkt" />}
-            <span className="leise-text">{new Date(c.erstelltAm).toLocaleDateString("de-DE")}</span>
-          </button>
+/** Was jeder Agent im Projekt zusätzlich bekommt – nichts davon ist verborgen (E-114) */
+export function ProjektKontext({ ansicht }: { ansicht: ProjektAnsicht }) {
+  return (
+    <div className="projekt-mitte-inhalt">
+      <pre className="fest-text" title="Steht im Systemprompt hinter Auftrag und Instructions des Agenten">
+        {ansicht.kontext}
+      </pre>
+      <div className="projekt-werkzeuge">
+        {ansicht.werkzeuge.map((w) => (
+          <details key={w.name} className="projekt-werkzeug">
+            <summary>
+              <Zeichen name="werkzeug" groesse={14} />
+              <span className="tool-name">{w.name}</span>
+              <span className="projekt-werkzeug-text">{w.beschreibung}</span>
+            </summary>
+            <pre className="fest-text">{JSON.stringify(w.parameter, null, 2)}</pre>
+          </details>
         ))}
       </div>
-
-      <details className="feld">
-        <summary className="feld-titel">Was jeder Agent im Projekt zusätzlich bekommt</summary>
-        <span className="hinweis">
-          Hinter Auftrag und Instructions des Agenten im Systemprompt – hier mit allen Projekt-Werkzeugen; welche ein Agent hat, steht auf der Agenten-Seite.
-          Andere Dateien liest der Agent nur bei Bedarf. Im Chat steht der Text unter der ersten Nachricht einer Sitzung.
-        </span>
-        <pre className="fest-text">{ansicht.kontext}</pre>
-        <span className="feld-titel">Projekt-Werkzeuge</span>
-        <table className="tabelle">
-          <tbody>
-            {ansicht.werkzeuge.map((w) => (
-              <tr key={w.name}>
-                <td className="tool-name">{w.name}</td>
-                <td>
-                  {w.beschreibung}
-                  <details className="parameter">
-                    <summary>Argumente</summary>
-                    <pre>{JSON.stringify(w.parameter, null, 2)}</pre>
-                  </details>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </details>
-    </>
+    </div>
   );
 }

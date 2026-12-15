@@ -19,6 +19,7 @@
 // David den Chat ab oder löscht ihn, gilt das auch für die beauftragten Agenten – verschachtelt bis unten.
 import { randomUUID } from "node:crypto";
 import type { AufgabenStatus, Ereignis, KontextStand, LiveStand, ModellInfo, ModellWahl } from "../../gemeinsam/typen.ts";
+import { nurDirekt } from "../../gemeinsam/einrichter.ts";
 import { holeAgent, standardAgentId } from "../agenten/agenten-ordner.ts";
 import { chatDesLaufs, istProbelauf } from "../datenbank/workflow-laeufe.ts";
 import * as aufgaben from "../datenbank/aufgaben.ts";
@@ -57,8 +58,8 @@ const ablaufRelevant = new Set<Ereignis["art"]>(["tool_start", "tool_ende", "age
  * Kreis gibt. Es kann mehrere geben (Workflows, Aufträge im Chat).
  */
 export interface ChatErgaenzung {
-  /** Zusätzliche Tools der Sitzung (workflow_starten, ergebnis_melden, agent_beauftragen …) */
-  zusatzWerkzeuge(aufgabe: aufgaben.AufgabeIntern): PlattformTool[];
+  /** Zusätzliche Tools der Sitzung (workflow_starten, ergebnis_melden, agent_beauftragen …). `gateway`: für eigene Regeln (Einrichter) */
+  zusatzWerkzeuge(aufgabe: aufgaben.AufgabeIntern, gateway?: ToolGateway): PlattformTool[];
   /** Tools, die der Aufgabe weggenommen sind ("server/tool"), z. B. im Lauf einer geplanten Aufgabe. Bei jedem Aufruf neu gefragt. */
   gesperrteTools?(aufgabeId: string): string[];
   /** Nach jedem gemeldeten Modellaufruf, z. B. für das Credit-Limit eines Laufs */
@@ -231,6 +232,10 @@ export class ChatDienst {
   setzeAgent(aufgabeId: string, agentId: string): aufgaben.AufgabeIntern {
     if (!aufgaben.holeAufgabe(this.db, aufgabeId)) throw new Fehler(404, "Aufgabe nicht gefunden");
     if (!holeAgent(agentId)) throw new Fehler(400, `Den Agenten ${agentId} gibt es nicht.`);
+    const aufgabe = aufgaben.holeAufgabe(this.db, aufgabeId)!;
+    if (nurDirekt(agentId) && (aufgabe.herkunft !== "chat" || aufgabe.workflowLauf !== null || aufgabe.elternAufgabe)) {
+      throw new Fehler(403, "Den Einrichter gibt es nur in einem Chat, den du selbst führst.");
+    }
     aufgaben.setzeAgent(this.db, aufgabeId, agentId);
     if (this.sitzungen.has(aufgabeId)) this.veraltet.add(aufgabeId);
     meldeUebersicht({ bereich: "aufgaben" });
@@ -294,6 +299,8 @@ export class ChatDienst {
    */
   nimmNachrichtAn(aufgabeId: string, text: string, abgelegt: Abgelegt[] = [], quelle: LaufQuelle = ""): void {
     const aufgabe = this.pruefeAnnahme(aufgabeId);
+    // Den Einrichter spricht nur David selbst an – nicht der Sprachassistent für ihn (E-174)
+    if (nurDirekt(aufgabe.agentId) && quelle !== "") throw new Fehler(403, "Der Einrichter nimmt nur Nachrichten an, die du selbst schreibst.");
     const wartend = this.entscheidungen.vonAufgabe(aufgabeId);
 
     this.benenneVorlaeufig(aufgabe, text || abgelegt.map((a) => a.datei.name).join(", "));
@@ -534,6 +541,7 @@ export class ChatDienst {
   async arbeiteAn(aufgabeId: string, text: string, bilder: string[] = []): Promise<SchrittAntwort> {
     const aufgabe = aufgaben.holeAufgabe(this.db, aufgabeId);
     if (!aufgabe) throw new Fehler(404, "Aufgabe nicht gefunden");
+    if (nurDirekt(aufgabe.agentId)) throw new Fehler(403, "Den Einrichter kann kein Workflow und kein anderer Agent beauftragen.");
     if (this.istBeschaeftigt(aufgabeId)) throw new Fehler(409, "Der Agent arbeitet schon an dieser Aufgabe.");
     this.melde(aufgabeId, { art: "nutzer_nachricht", text });
     const vorher = holeEreignisse(this.db, aufgabeId).at(-1)?.nr ?? 0;
@@ -674,13 +682,13 @@ export class ChatDienst {
     const skills = skillsFuerSitzung(ordner, agent.skills);
     // Text zum Workflow bzw. zum Auftrag; Tools wie ergebnis_melden, agent_beauftragen, workflow_starten
     const vorgaben = this.ergaenzungen.map((e) => e.sitzungsVorgaben?.(aufgabe) ?? null).find((v) => v !== null) ?? null;
-    const zusatz = this.ergaenzungen.flatMap((e) => e.zusatzWerkzeuge(aufgabe));
     // Gilt immer, auch wenn die Vorgaben den Auftrag ersetzen – z. B. der Projektkontext
     const systemZusaetze = this.ergaenzungen.map((e) => e.systemZusatz?.(aufgabe) ?? null).filter(Boolean);
     const gesperrt = (adresse: ToolAdresse) =>
       this.ergaenzungen.some((e) => e.gesperrteTools?.(aufgabeId).includes(`${adresse.server}/${adresse.tool}`) ?? false);
     const umgebung = aufgaben.umgebungDer(this.db, aufgabeId);
     const gateway = new ToolGateway({ ...kontext, agentId: agent.id, gesperrt, umgebung, ...(probelauf ? { probelauf } : {}) });
+    const zusatz = this.ergaenzungen.flatMap((e) => e.zusatzWerkzeuge(aufgabe, gateway));
     // Stand vor der ersten Änderung merken – für Vorher/Nachher in der Spalte rechts im Chat
     const vorSchreiben = (pfad: string) => {
       const relativ = merkeVorher(this.db, aufgabeId, arbeitsordner, pfad);

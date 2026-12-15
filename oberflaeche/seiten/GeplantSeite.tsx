@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { GeplanteAufgabe } from "../../gemeinsam/geplant.ts";
 import type { Projekt } from "../../gemeinsam/projekt.ts";
 import type { Agent, ModellInfo } from "../../gemeinsam/typen.ts";
+import { nurDirekt } from "../../gemeinsam/einrichter.ts";
 import * as api from "../api.ts";
 import { AufgabenListe } from "../komponenten/geplant/AufgabenListe.tsx";
 import { AufgabeUebersicht } from "../komponenten/geplant/AufgabeUebersicht.tsx";
@@ -48,7 +49,7 @@ export function GeplantSeite({ geplantId, laufId, waehle, projekte, zeigeProjekt
 
   useEffect(() => {
     // Der Sprachassistent redet nur – für Aufgaben ohne Gespräch taugt er nicht
-    api.holeAgenten().then((a) => setAgenten(a.filter((x) => x.id !== "sprache"))).catch((e: Error) => setFehler(e.message));
+    api.holeAgenten().then((a) => setAgenten(a.filter((x) => x.id !== "sprache" && !nurDirekt(x.id)))).catch((e: Error) => setFehler(e.message));
     api.holeModelle().then(setModelle).catch(() => setModelle([]));
   }, []);
 

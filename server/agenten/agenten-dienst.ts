@@ -1,5 +1,7 @@
 // Verwaltung der Agenten: Standard-Agent beim ersten Start, Eingaben prüfen, anlegen, kopieren, löschen.
 import { alleEingebauten, eingebautServer, nurLesendeEingebaute } from "../../gemeinsam/eingebaut.ts";
+import { einrichterId, einrichtungServer, nurDirekt, nurLesendeEinrichtung } from "../../gemeinsam/einrichter.ts";
+import { einrichtungsBeschreibungen } from "../einrichter/einrichter-werkzeuge.ts";
 import type { Agent, AgentDaten, ServerRegeln } from "../../gemeinsam/typen.ts";
 import type { Datenbank } from "../datenbank/datenbank.ts";
 import { holeAlleServer } from "../mcp/server-liste.ts";
@@ -64,6 +66,7 @@ export function pruefeEingabe(roh: any, id?: string): AgentDaten {
   };
   if (!daten.name) throw new Fehler(400, "Bitte einen Namen angeben.");
   if (!(daten.maxAuftraege >= 1 && daten.maxAuftraege <= maxAuftraegeGrenze)) throw new Fehler(400, `Höchstzahl der Aufträge: 1 bis ${maxAuftraegeGrenze}.`);
+  if (daten.beauftragt.some(nurDirekt)) throw new Fehler(400, "Den Einrichter darf kein anderer Agent beauftragen.");
   const unbekannteAgenten = daten.beauftragt.filter((a) => !agenten.holeAgent(a));
   if (unbekannteAgenten.length > 0) throw new Fehler(400, `Unbekannte Agenten: ${unbekannteAgenten.join(", ")}`);
   // Was der Agent schon hatte, bleibt erlaubt: Ein Server, der gerade nicht in mcp.json steht (oder dort
@@ -107,6 +110,7 @@ export function loesche(db: Datenbank, id: string): void {
   holeVorhandenen(id);
   if (id === agenten.standardAgentId) throw new Fehler(409, "Der Standard-Agent lässt sich nicht löschen.");
   if (id === sprachAgentId) throw new Fehler(409, "Der Sprachassistent gehört zum Mikrofon im Chat und lässt sich nicht löschen.");
+  if (id === einrichterId) throw new Fehler(409, "Der Einrichter gehört zur App und lässt sich nicht löschen.");
   agenten.loescheAgent(db, id);
 }
 
@@ -128,7 +132,8 @@ export function holeVorhandenen(id: string): Agent {
 /**
  * Alle eingetragenen Server mit den Regeln dieses Agenten – auch die, die er (noch) nicht benutzt. Dazu
  * „skills“: die Regel für skript_ausfuehren (Skripte aus Skills, voreingestellt Freigabe), und „eingebaut“:
- * die Werkzeuge der App, die jeder Agent mitbekommt (voreingestellt Erlauben, E-162).
+ * die Werkzeuge der App, die jeder Agent mitbekommt (voreingestellt Erlauben, E-162). Beim Einrichter dazu
+ * „einrichtung“ (E-174).
  */
 export function regelnDesAgenten(agentId: string): ServerRegeln[] {
   const server = holeAlleServer().map((server) => ({
@@ -150,5 +155,14 @@ export function regelnDesAgenten(agentId: string): ServerRegeln[] {
     tools: alleEingebauten.map((name) => ({ name, beschreibung: beschreibungen[name] ?? "", nurLesend: nurLesendeEingebaute.includes(name) })),
     ...holeRegeln(agentId, eingebautServer),
   };
-  return [...server, skripte, eingebaut];
+  // Nur beim Einrichter: seine Werkzeuge (E-174), voreingestellt lesen erlaubt, schreiben mit Freigabe
+  if (agentId !== einrichterId) return [...server, skripte, eingebaut];
+  const einrichtungsTexte = einrichtungsBeschreibungen();
+  const einrichtung: ServerRegeln = {
+    schluessel: einrichtungServer,
+    name: "Einrichtung",
+    tools: Object.entries(einrichtungsTexte).map(([name, beschreibung]) => ({ name, beschreibung, nurLesend: nurLesendeEinrichtung.includes(name) })),
+    ...holeRegeln(agentId, einrichtungServer),
+  };
+  return [...server, skripte, eingebaut, einrichtung];
 }
